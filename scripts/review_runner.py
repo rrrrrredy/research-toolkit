@@ -283,6 +283,17 @@ def run_reviewer(config: dict, request: dict, cwd: Path) -> dict:
                        "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--setting-sources", ""]
             if config["model"] != "claude-configured":
                 command += ["--model", config["model"]]
+    if backend == "command" and request.get("role") == "auditor" and request.get("contract_version") in (2, 3):
+        # Examples travel on stdin only. Saved assignments and their hashes stay valid.
+        request = {**request, "response_schema_hints": {
+            "usage": "Examples only. Supply your own findings and evidence. Use an empty open_issues list when clear.",
+            "basis": "Give the report or source location and the basis for your judgment.",
+            "open_issues": [{"issue": "Describe a remaining defect.", "location": "Point to the passage.",
+                             "required_fix": "State the necessary correction."}],
+            "sample_checks": [{"location": "Identify the passage.", "selection_reason": "Why check it?",
+                               "evidence": "What did the source show?", "result": "defect",
+                               "expansion": "Name the related locations examined and what you found."}],
+        }}
     timeout = None
     wire = json.dumps(request, ensure_ascii=False)
     if kind in {"codex-jsonl", "claude-json"}:

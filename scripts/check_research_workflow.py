@@ -1125,6 +1125,23 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(json.loads(result["content"]), request)
         self.assertEqual(result["capture"]["exit_code"], 0)
 
+        import host_review
+        audit = {"role": "auditor", "contract_version": 3, "input_version": "frozen",
+                 "assignment_version": "signed"}
+        response = run_reviewer({"backend": "command", "id": "audit", "model": "synthetic",
+                                 "command": [sys.executable, "-X", "utf8", str(worker)]}, audit, self.workspace)
+        wire = json.loads(response["content"])
+        hints = wire.pop("response_schema_hints")
+        self.assertEqual(wire, audit)
+        self.assertEqual(set(hints["open_issues"][0]), {"issue", "location", "required_fix"})
+        sample = hints["sample_checks"][0]
+        self.assertEqual(sample["result"], "defect")
+        host_review.check_samples([sample])
+        with self.assertRaisesRegex(ValueError, r"sample_checks.*expansion"):
+            host_review.check_samples([{k: v for k, v in sample.items() if k != "expansion"}])
+        with self.assertRaisesRegex(ValueError, r"open_issues must be a list"):
+            host_review.validate_result({**audit, "basis": "Table 1", "open_issues": {}}, audit)
+
     def test_invalid_stderr_bytes_preserve_success_and_raw_evidence(self):
         command = [sys.executable, "-c", "import sys;sys.stderr.buffer.write(b'warning: \\xff');"
                    "print('{\"execution_id\":\"encoding-control\",\"content\":\"{}\"}')"]
