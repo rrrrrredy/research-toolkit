@@ -559,6 +559,13 @@ def _evaluate_case(
     final_text = read_text(run_dir / "final.md")
     if not final_text:
         findings.append("Missing final.md, so content checks could not run.")
+        draft = run_dir / "reports/current.md"
+        delivery = case.get("delivery_check")
+        receipt = delivery.get("receipt", "state/final_delivery.json") if isinstance(delivery, dict) else "state/final_delivery.json"
+        if (draft.is_file() and draft.stat().st_size and (run_dir / "logs/review.jsonl").is_file()
+                and not (run_dir / receipt).is_file()):
+            conformance_flags.append("incomplete_delivery_gate")
+            findings.append("A working draft (reports/current.md) and review log exist. No final delivery receipt was found.")
         return {
             "result_schema_version": 2,
             "delivery_contract_version": delivery_contract_version,

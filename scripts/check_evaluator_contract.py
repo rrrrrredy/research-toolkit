@@ -418,6 +418,28 @@ class EvaluatorContractTests(unittest.TestCase):
                 if unreadable:
                     self.assertIn("invalid_evaluation_input", rows[0]["conformance_flags"])
 
+    def test_cli_exports_reviewed_draft_without_a_delivery_receipt(self):
+        workspace = Path(self.temp.name)
+        evals, runs = workspace / "evals", workspace / "runs"
+        (evals / "cases").mkdir(parents=True)
+        for case_id in ("draft", "empty"):
+            write_json(evals / "cases" / (case_id + ".json"), {"case_id": case_id})
+        draft = runs / "draft"
+        (draft / "reports").mkdir(parents=True)
+        (draft / "reports/current.md").write_text("A pending manuscript.", encoding="utf-8")
+        (draft / "logs").mkdir()
+        (draft / "logs/review.jsonl").write_text('{"report_verdict":"needs_revision"}\n', encoding="utf-8")
+        md, data = workspace / "out/report.md", workspace / "out/report.json"
+        result = subprocess.run([sys.executable, str(REPO / "scripts/run_evals.py"),
+                                 "--evals-dir", str(evals), "--runs-dir", str(runs),
+                                 "--report", str(md), "--json-report", str(data)], capture_output=True)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        reviewed, empty = json.loads(data.read_text(encoding="utf-8"))
+        self.assertEqual([r["conformance_status"] for r in (reviewed, empty)], ["missing_output"] * 2)
+        self.assertIn("incomplete_delivery_gate", reviewed["conformance_flags"])
+        self.assertNotIn("incomplete_delivery_gate", empty["conformance_flags"])
+        self.assertIn("reports/current.md", md.read_text(encoding="utf-8"))
+
     def test_csv_source_matches_require_same_record(self):
         sources = {"S001": {"title": "Alpha Publication"}, "S002": {"title": "Beta Publication"}}
         ids = list(sources)

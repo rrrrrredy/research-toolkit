@@ -637,7 +637,7 @@ def check_samples(value):
         if item.get("result") not in {"clear", "defect"}:
             raise ValueError("Sample result must be clear or defect.")
         if item["result"] == "defect" and not item.get("expansion"):
-            raise ValueError("A sample defect needs the actual related-source/metric/branch expansion.")
+            raise ValueError("sample_checks entries with result 'defect' need expansion describing the related locations examined and the outcome.")
 
 
 def decision_map(value, field, expected, choices, group_field=None):
@@ -709,8 +709,10 @@ def validate_result(value, request):
                     or item["path"] not in paths for item in evidence)):
             raise ValueError("Blind verification needs an independent judgment with actual locations in the supplied originals.")
         return
-    if not nonempty(value.get("basis")) or not isinstance(value.get("open_issues"), list):
-        raise ValueError("Independent audit/acceptance needs a located basis and open_issues list.")
+    if not nonempty(value.get("basis")):
+        raise ValueError("basis must be nonempty text explaining the judgment at an identifiable location.")
+    if not isinstance(value.get("open_issues"), list):
+        raise ValueError("open_issues must be a list. Use [] when clear, or list the remaining issues with their locations and necessary corrections.")
     check_samples(value.get("sample_checks"))
     if role == "acceptance":
         if value.get("result") not in {"pass", "fail"}:
