@@ -9,6 +9,7 @@ import json
 import re
 import uuid
 from difflib import SequenceMatcher
+from contextlib import nullcontext
 from pathlib import Path
 
 from task_storage import digest, load, nonempty, raw_sha256, safe_path, save, save_text
@@ -508,7 +509,9 @@ def assignment(root, plan, slot, selected, *, persist=True):
                 "If the agent task is unavailable, give this retained work to a new independent context.")
     if slot.get("domain"):
         request["domain"] = slot["domain"]
-    if plan.get("purpose") == "review_only":
+    if plan.get("route") == "standard":
+        request["route"] = "standard"
+    elif plan.get("purpose") == "review_only":
         request["purpose"] = "review_only"
     elif role == "reviewer":
         from research_workflow import REVIEW_INSTRUCTIONS
@@ -615,6 +618,8 @@ for defects), and open_issues (list). Pass requires no necessary corrections.
                     "current-version continuation, not a new blind assessment. Return prior_final_reconciliation for "
                     "each prior_final_issue_ids entry (decision resolved, no_change or unresolved; reason; evidence). "
                     "Pass only if substantive checks and all earlier issues are resolved or need no change.")
+    if plan.get("route"):
+        request["route"] = plan["route"]
     request["instructions"] += "\nReturn input_version and assignment_version exactly as supplied, alongside the requested assessment fields."
     request["assignment_version"] = digest(request)
     name = f"{run_prefix(plan['input_version'])}/jobs/{slot['slot_id']}-{request['assignment_version'][:16]}.json"
@@ -699,6 +704,9 @@ def validate_result(value, request):
     if any(value.get(k) != request[k] for k in ("input_version", "assignment_version")):
         raise ValueError("The response must quote this assignment's input_version and assignment_version.")
     role = request["role"]
+    if request.get("route") == "standard":
+        from standard_review import validate
+        return validate(value, request)
     if request.get("purpose") == "review_only":
         if value.get("report_verdict") not in ("pass", "needs_revision") or not nonempty(value.get("opinion")):
             raise ValueError("Independent review needs a pass/needs_revision verdict and a nonempty final opinion.")
@@ -800,11 +808,18 @@ def accept_result(root, progress, plan, slot, request, request_ref, supplied, se
             raise ValueError("Different review groups, audit, verification and acceptance need different agent contexts.")
         if (phase == "blind" or slot["role"] == "verifier") and row.get("status") == "completed":
             raise ValueError("A blind assessment or verification needs a fresh agent context.")
+        if plan.get("route") == "standard" and row.get("input_version") != plan["input_version"]:
+            raise ValueError("A new standard version needs a fresh independent context.")
     previous = selected.get(result_key(slot))
     if previous:
         audit = effective_audit(selected).get("result_data", {})
         invalid = audit.get("review_checks", {}).get(slot["slot_id"], {}).get("result") == "invalid"
-        if not invalid:
+        retry = False
+        if plan.get("route") == "standard":
+            from standard_review import coverage_gaps
+            value = previous["result_data"]
+            retry = value["verdict"] == "inconclusive" or bool(coverage_gaps(value, request["assignment"]))
+        if not invalid and not retry:
             raise ValueError("This assignment already has a completed result. Retain valid negative results; revise the draft instead of rerunning it.")
     attempt = uuid.uuid4().hex
     prefix = f"{run_prefix(plan['input_version'])}/results/{attempt[:16]}"
@@ -834,7 +849,9 @@ def accept_result(root, progress, plan, slot, request, request_ref, supplied, se
         row.update(status="completed", result_data=value)
         if expanded is not None:
             row["expanded_decisions"] = expanded
-        if request.get("purpose") == "review_only":
+        if request.get("route") == "standard":
+            row["report_verdict"] = value["verdict"]
+        elif request.get("purpose") == "review_only":
             row["report_verdict"] = value["report_verdict"]
         elif slot["role"] == "reviewer":
             row.update({k: value[k] for k in ("report_verdict", "coverage", "findings")})
@@ -897,6 +914,12 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
     from check_delivery import sha256_file
     if progress.get("route") == "review_only" and purpose != "review_only":
         raise ValueError('Use purpose="review_only" for this route and select the supplied manuscript.')
+    if progress.get("route") == "standard":
+        from standard_review import review as review_standard
+        if (purpose != "report_delivery" or scope != "full_report" or (audit is not None and audit is not False)
+                or perspectives is not None or domains not in (None, [])):
+            raise ValueError("Standard uses one report_delivery exit review. Omit additional perspectives, domains and audit.")
+        return review_standard(root, progress, evidence_paths, artifact, include_assignment, host_result)
     if purpose == "review_only":
         from review_opinion import review_opinion
         if (scope != "full_report" or perspectives is not None or domains not in (None, [])
@@ -945,13 +968,18 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
         and old.get('purpose') == purpose
         and [s['slot_id'] for s in old['slots'] if s['role'] == 'reviewer' and s.get('dimensions') != ['domain']] == list(groups))
     packet, bindings = packet_for(root, progress, evidence_paths, artifact, scope, old if same_selection else None)
+    deep = progress.get("route") == "deep"
     version = digest({"packet": packet, "perspectives": dimensions, "domains": domains, "purpose": purpose,
+                      **({"route": "deep"} if deep else {}),
                       **({"review_groups": groups} if version_number == 3 else {})})
     if fresh_final and (not old or old["input_version"] != version or not old.get("final_continuation")
                         or host_result is not None or "acceptance" in selected_results(root, old)):
         raise ValueError("Only an unfinished final correction review can switch to a fresh blind assessment.")
-    if old and old.get("input_version") != version and not revision:
-        raise ValueError("The assignment changed; use revision=true for the current draft. Earlier originals remain retained.")
+    if old and old.get("input_version") != version:
+        if deep and host_result is None:
+            revision = True
+        elif not revision or deep:
+            raise ValueError("The assignment changed; use revision=true for the current draft. Earlier originals remain retained.")
     input_ref = frozen(root, f"{run_prefix(version)}/input.json", packet)
     slots = [{"slot_id": name, "role": "reviewer", "dimensions": lenses} for name, lenses in groups.items()]
     slots += [{"slot_id": "domain-" + str(i + 1), "role": "reviewer", "dimensions": ["domain"], "domain": d} for i, d in enumerate(domains)]
@@ -965,6 +993,8 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
             "input_version": version, "input": input_ref, "bindings": bindings, "domains": domains, "slots": slots,
             "instructions": (old["instructions"] if old and old.get("input_version") == version
                              and "instructions" in old else {role: methods(role) for role in ("reviewer", "auditor", "acceptance")})}
+    if deep:
+        plan["route"] = "deep"
     if version_number == 3:
         plan["blind_input"] = frozen(root, f"{run_prefix(version)}/blind-input.json", blind_input(packet))
     if old and old.get("contract_version") == version_number:
@@ -1067,7 +1097,8 @@ def checked_files(root, plan):
     from record_changes import input_digest
     files = {name for name in plan["bindings"] if not name.startswith("record:")}
     for name, expected in plan["bindings"].items():
-        actual = raw_sha256(safe_path(root, name)) if plan.get("purpose") == "review_only" else input_digest(root, name)
+        raw = plan.get("purpose") == "review_only" or plan.get("route") == "standard"
+        actual = raw_sha256(safe_path(root, name)) if raw else input_digest(root, name)
         if actual != expected:
             raise ValueError(f"Reviewed input changed: {name}.")
     files.add(plan["input"]["path"])
@@ -1100,6 +1131,9 @@ def checked_files(root, plan):
 
 
 def inspect(root, progress, artifact, *, plan=None, require_report_ready=True):
+    if progress.get("route") == "standard":
+        from standard_review import inspect as inspect_standard
+        return inspect_standard(root, progress, artifact)
     # Shared upstreams need one complete inspection per call, never a cached
     # approval across calls that could conceal changed files or review records.
     return _inspect(root, progress, artifact, plan=plan, require_report_ready=require_report_ready,
@@ -1209,17 +1243,21 @@ def _inspect(root, progress, artifact, *, plan, require_report_ready, walk):
 
 
 def run_configured(workflow, root, progress, evidence_paths, artifact, purpose, revision,
-                   include_assignment, host_result, scope, perspectives, domains, config, runner, audit=None):
+                   include_assignment, host_result, scope, perspectives, domains, config, runner, audit=None, *,
+                   access=nullcontext):
     """Optional existing backend bridge; the same assignments and completion contract apply."""
     from review_runner import backend_kind, ReviewFailure
     if any(backend_kind(c) == "self" for c in config["reviewers"]):
         raise ValueError("Author self-review cannot satisfy independent assignments. Use native agents.")
-    result = review(workflow, root, progress, evidence_paths, artifact, purpose, revision,
-                    False, host_result, scope, perspectives, domains, audit, allow_final_continuation=False)
+    def prepare(revision, submission, **options):
+        with access():
+            return review(workflow, root, load(root, "state/progress.json"), evidence_paths, artifact, purpose,
+                revision, False, submission, scope, perspectives, domains, audit, **options)
+
+    result = prepare(revision, host_result, allow_final_continuation=False)
     while result["assignments"]:
         if any(job.get("phase") == "correction_review" for job in result["assignments"]):
-            result = review(workflow, root, load(root, "state/progress.json"), evidence_paths, artifact, purpose,
-                            False, False, None, scope, perspectives, domains, audit, fresh_final=True)
+            result = prepare(False, None, fresh_final=True)
         for job in result["assignments"]:
             request = load_assignment(root, job["assignment_ref"]["path"])
             role = job["role"]
@@ -1235,14 +1273,16 @@ def run_configured(workflow, root, progress, evidence_paths, artifact, purpose, 
             except ReviewFailure as exc:
                 save(root, prefix + "/execution.json", exc.capture)
                 result.update(failure=str(exc), retained_execution=prefix + "/execution.json")
+                if result.get("route") == "standard":
+                    result["verdict"] = "inconclusive"
                 return result
             save_text(root, prefix + "/response.txt", returned["content"])
             save(root, prefix + "/execution.json", {**returned["capture"], "host_task": returned["execution_id"],
                 "status": "completed", "assignment_version": request["assignment_version"]})
-            result = review(workflow, root, load(root, "state/progress.json"), evidence_paths, artifact,
-                purpose, False, False, {"slot_id": job["slot_id"], "host_task": returned["execution_id"],
-                    "response_path": prefix + "/response.txt", "execution_path": prefix + "/execution.json"},
-                scope, perspectives, domains, audit)
+            result = prepare(False, {"slot_id": job["slot_id"], "host_task": returned["execution_id"],
+                "response_path": prefix + "/response.txt", "execution_path": prefix + "/execution.json"})
+            if result.get("route") == "standard" and result["verdict"] == "inconclusive":
+                return result
             if role == 'auditor' and any(item['role'] == 'reviewer' for item in result['assignments']):
                 result['action_required'] = 'repair_review'
                 result['recovery'] = 'The audit identified incomplete or invalid review work. Repair that assignment before continuing; its original result is retained.'

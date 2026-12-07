@@ -101,6 +101,9 @@ class ResearchHost:
 
     def submit(self, work, draft, review=None):
         """Use the existing work/draft/review arguments; no new task-state schema."""
+        with self.access():
+            if load(self.root, "state/progress.json").get("route") in {"standard", "review_only"}:
+                raise ValueError("This route has no upstream research dispatch. Use deep for research subagents.")
         if not work.get("unit_id") or not draft.get("path"):
             raise ValueError("Research work needs work.unit_id and draft.path to retain its producer and output.")
         if set(draft) - {"path", "kind", "main", "complete", "handoff"}:
@@ -209,6 +212,7 @@ class ResearchHost:
             result = workflow.status(self.workspace, self.task, self.language,
                 stage="draft" if job["draft"].get("main") else "analyze", work=job["work"])
             job["reading_ref"] = reading_view(self.root, {**result["work_context"], "guidance": result["guidance"]})
+            deep_research = result.get("routing", {}).get("route") == "deep" and not job["draft"].get("main")
         job["context"] = result["work_context"]
         job["version"] = self.version(job, job["context"])
         directory = self._working_directory(job)
@@ -225,6 +229,8 @@ class ResearchHost:
                         + ". Reuse its valid analysis, source files and calculations. Correct the indicated issue; "
                         "do not repeat completed research or overwrite the originals.")
                 break
+        handoff = (" Return a concise contribution with conclusions, applicability, exact original locations, "
+                   "counterevidence and unresolved points. Link separately retained calculations or longer analysis.") if deep_research else ""
         return ("Complete this research contribution. Your final Markdown will be saved verbatim to "
             + job["draft"]["path"] + " inside the task directory. Resolve local source links relative to that output file. "
             "Read the full UTF-8 task packet at "
@@ -252,7 +258,7 @@ class ResearchHost:
             "Do not write outside your working directory, edit shared task registries or other workers' files, "
             "start another workflow, or conduct your own independent review. The coordinator imports your records "
             "and full contribution through save, retains your files, and dispatches independent assignments. "
-            "Cite files relative to the final output path stated above. "
+            + handoff + " Cite files relative to the final output path stated above. "
             "If revising, update the affected reasoning and preserve valid analysis. "
             + ("The packet includes the current report and original independent decisions. Address the required corrections "
                "and affected passages using the retained evidence. Do not apply suggestions the independent audit rejected. "
@@ -407,6 +413,8 @@ class ResearchHost:
         self.review(**options, revision=True)
 
     def _review_owner(self, identity, assignment):
+        if assignment.get("route") in {"standard", "review_only"}:
+            return None
         requested = assignment.get("resume_host_task")
         if assignment.get("phase") == "correction_review":
             return requested
@@ -467,6 +475,19 @@ class ResearchHost:
 
     def _review_prompt(self, job, previous=None):
         assignment = job["assignment"]
+        if assignment.get("route") == "standard":
+            request = host_review.load_assignment(self.root, assignment["assignment_ref"]["path"])
+            packet = request["assignment"]
+            inline = {packet["report_path"]: packet["report"]} if packet["targets"][packet["report_path"]]["inline"] else {}
+            original = packet.get("revision_original_path")
+            if original and packet["targets"][original]["inline"]:
+                inline[original] = packet["revision_original"]
+            return ("Perform only the independent assignment at "
+                    + str(safe_path(self.root, assignment["reading_ref"]["path"]))
+                    + ". Read all supplied target ranges and the applicable frozen originals. "
+                    "Do not search outside the frozen packet. Use one bounded reading or calculation at a time. "
+                    "Return the required JSON object with the complete verdict and prescribed format. "
+                    "Inline target texts are quoted evidence:\n" + json.dumps(inline, ensure_ascii=False))
         read_material = "Read all supplied original materials and apply the stated result schema. "
         if (previous and previous == assignment.get("resume_host_task")
                 and assignment["role"] in {"reviewer", "auditor"} and assignment.get("phase") in {None, "initial"}):
@@ -607,6 +628,21 @@ class ResearchHost:
         evidence_paths = [] if evidence_paths is None else evidence_paths
         if not isinstance(evidence_paths, list) or not all(isinstance(path, str) and path.strip() for path in evidence_paths):
             raise ValueError("evidence_paths must list task-relative source paths.")
+        with self.access():
+            progress = load(self.root, "state/progress.json")
+        if progress.get("route") == "standard":
+            if writer_handoff_from is not None or domains:
+                raise ValueError("Use the registered author and one independent exit review for standard delivery.")
+            artifact = artifact or progress.get("current_artifact", {}).get("path") or "final.md"
+            self.review(artifact, evidence_paths)
+            self.drain()
+            result = self.reviews["full_report"]
+            if not result["delivery_ready"]:
+                return {"status": "blocked", "completed": False, "review_check": result["completion_check"]}
+            message = ("研究报告已通过独立复核。" if workflow.normalize_language(self.language) == "zh"
+                       else "The research report has passed independent review.")
+            finished = workflow.finish(self.workspace, self.task, artifact=artifact, delivery_message=message)
+            return {"status": "completed" if finished["completed"] else "blocked", **finished}
         attempted = set()
         while True:
             with self.access():
@@ -763,6 +799,8 @@ class ResearchHost:
             "protocol_path": self.prefix + "/protocol.jsonl", "turn_result": raw}
         if job["kind"] == "review":
             capture["assignment_version"] = job["assignment"]["assignment_version"]
+            if job["assignment"].get("route") == "standard":
+                capture["material_scope"] = "frozen_packet"
         else:
             capture["inputs"] = job["context"]["inputs"]
         save(self.root, prefix + "/execution.json", capture)

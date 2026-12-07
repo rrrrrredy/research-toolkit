@@ -99,6 +99,10 @@ def complete_response(prompt, workdir):
     location = "Depot shipment paragraph"
     common = {k: request[k] for k in ("assignment_version", "input_version")}
     report = request["assignment"].get("report", "")
+    if request.get("route") == "standard":
+        from check_research_workflow import standard_response
+        require("Do not search" in prompt, prompt)
+        return json.dumps(standard_response(request)), ("review", None)
     needs_revision = "twenty-four" in report
     coverage = {dimension: {"location": location, "basis": basis}
                 for dimension in request.get("dimensions", []) or workflow.DIMENSIONS}
@@ -352,6 +356,25 @@ def check_completion(workspace):
                 "Reopening verified delivery rewrote the receipt.")
 
 
+def check_routed_completion(workspace):
+    from check_research_workflow import BRIEF
+    topic = "standard-host"
+    started = workflow.start(workspace, topic, BRIEF, route="standard")
+    root = Path(started["task_directory"])
+    saved = workflow.save_records(workspace, topic, draft={"path": "final.md", "host_task": "route-parent",
+                                  "content": "# Findings\nThe supplied decision is supported.\n"})
+    require(saved["ok"], saved)
+    with (patch.object(agent_session, "executable_for", return_value=command("codex", "complete")),
+          research_host.ResearchHost(workspace, topic, host="codex") as executor):
+        before = len(executor.active)
+        status = executor.complete()
+        require(status["completed"] and before == 0, status)
+        starts = [event for event in executor.results if event.get("outcome") == "started"]
+        require(len(starts) == 1 and starts[0]["kind"] == "review", starts)
+        require(starts[0]["execution_id"] != "route-parent", starts)
+    require((root / "state/final_delivery.json").exists(), root)
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="rtk-host-", dir=os.environ.get("IRF_TEST_TMPDIR")) as folder:
         workspace = Path(folder)
@@ -359,6 +382,7 @@ def main():
         check_codex_protocol_failure(workspace)
         check_continuation(workspace)
         check_completion(workspace)
+        check_routed_completion(workspace)
     print("Optional host execution passed readiness, cleanup, two-slot scheduling, revision, and automatic verified delivery.")
 
 

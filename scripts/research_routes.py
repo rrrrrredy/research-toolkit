@@ -72,3 +72,37 @@ def routing_view(progress):
                          "deep": "complete_review_audit_and_acceptance"}[route],
         **({"source_paths": progress["source_paths"], "subject": progress["subject"],
             "external_search": False} if route == "standard" else {})}}
+
+
+def standard_paths(root, progress, requested):
+    if not isinstance(requested, list) or any(not nonempty(name) for name in requested):
+        raise ValueError("evidence_paths must list authorized task-relative files.")
+    allowed = progress["source_paths"]
+    for name in [*allowed, *requested]:
+        _, relative = material_path(root, name)
+        if relative != name or relative not in allowed:
+            raise ValueError(f"Material is outside the authorized standard source_paths: {name}.")
+    return allowed
+
+
+def protected_material(root, progress, target):
+    names = [*progress["source_paths"]]
+    if progress.get("subject"):
+        names.append(progress["subject"]["path"])
+    for name in names:
+        original, _ = material_path(root, name)
+        if target == original or (target.is_file() and original.is_file() and target.samefile(original)):
+            raise ValueError(f"The original material {name} is read-only. Select a distinct manuscript path.")
+
+
+def standard_work(root, progress, work):
+    from task_context import task_inputs
+    if not isinstance(work, dict) or set(work) - {"question", "paths"}:
+        raise ValueError("Standard work accepts question and authorized paths. Use deep for research units and dependencies.")
+    names = standard_paths(root, progress, work.get("paths", []))
+    files = {name: safe_path(root, name).read_text(encoding="utf-8")
+             for name in (work.get("paths") or names)}
+    inputs = task_inputs(root)
+    return {"task": inputs["task"], "requirements": inputs["requirements"],
+            "question": work.get("question", progress["brief"].get("question")),
+            "files": files, "inputs": {name: raw_sha256(safe_path(root, name)) for name in files}}

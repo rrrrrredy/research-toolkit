@@ -17,7 +17,7 @@ from task_context import (current_work, runtime_identity, require_current_artifa
                           task_inputs, source_inputs, prepare_work)
 from task_storage import nonempty, safe_path, load, save, save_text, task_root, file_io_path
 from research_guidance import BRIEF_FIELDS, BRIEF_FIELDS_ZH, STAGE_FILES, normalize_language, guidance
-from research_routes import brief_missing, routing_view, select_route
+from research_routes import brief_missing, routing_view, select_route, standard_work
 
 
 from check_delivery import (REQUIRED_HASH_INPUTS, OPTIONAL_HASH_INPUTS, evaluate_delivery,
@@ -234,7 +234,14 @@ def _status(root, task, language, stage, methods, work):
     missing = brief_missing(progress)
     requirements = ""
     method_guide = guidance(stage or progress.get("stage", "brief"), language, methods)
-    work_packet = prepare_work(root, progress, work, resume_prepared=True) if work is not None else None
+    work_packet = None
+    if work is not None:
+        if progress.get("route") == "standard":
+            work_packet = standard_work(root, progress, work)
+        elif progress.get("route") == "review_only":
+            raise ValueError("Review-only material is prepared by review with purpose=review_only.")
+        else:
+            work_packet = prepare_work(root, progress, work, resume_prepared=True)
     if stage is not None:
         if stage not in {"collect", "analyze", "draft", "revise"}:
             raise ValueError("Review and final stages are entered by review and finish.")
@@ -272,7 +279,8 @@ def _status(root, task, language, stage, methods, work):
                 artifact = receipt["artifact"]
                 require_current_artifact(progress, artifact)
                 safe_path(root, artifact)
-                check_stage_records(root, "draft")
+                if progress.get("route") != "standard":
+                    check_stage_records(root, "draft")
                 check = evaluate_delivery(root, artifact=artifact)
             except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
                 check = {"ok": False, "findings": [f"Cannot verify current delivery: {exc}"]}
@@ -323,26 +331,30 @@ def completion(root, progress, artifact, *, require_report_ready=True):
                                      require_report_ready=require_report_ready)
 
 
-@task_operation
 def review(workspace: Path, task: str, evidence_paths: list[str], artifact="final.md",
            purpose="report_delivery", revision=False, reviewer=None, self_review=None, include_assignment=False,
            host_result=None, scope="full_report", perspectives=None, domains=None, audit=None, *, config=None, runner=run_reviewer) -> dict:
     """Prepare or receive independent agent tool work using the existing review interface."""
     import host_review
     root = task_root(workspace, task)
-    progress = load(root, "state/progress.json")
     if type(include_assignment) is not bool:
         raise ValueError("include_assignment must be true or false.")
     if reviewer == "self" or self_review is not None:
         raise ValueError("Author self-review cannot complete independent review. Use the agent tool's separate agents and submit host_result.")
     if reviewer not in {None, "independent", "external"}:
         raise ValueError("reviewer must be independent or external; omit it for native agents.")
-    if config is not None or backend_configured() or reviewer == "external":
+    with task_lock(root):
+        progress = load(root, "state/progress.json")
+        if config is None and not backend_configured() and reviewer != "external":
+            return host_review.review(sys_module(), root, progress, evidence_paths, artifact, purpose,
+                revision, include_assignment, host_result, scope, perspectives, domains, audit)
         trusted = validate_review_config(config) if config is not None else load_review_config()
-        return host_review.run_configured(sys_module(), root, progress, evidence_paths, artifact, purpose,
-            revision, include_assignment, host_result, scope, perspectives, domains, trusted, runner, audit)
-    return host_review.review(sys_module(), root, progress, evidence_paths, artifact, purpose,
-        revision, include_assignment, host_result, scope, perspectives, domains, audit)
+        if progress.get("route") is None:
+            return host_review.run_configured(sys_module(), root, progress, evidence_paths, artifact, purpose,
+                revision, include_assignment, host_result, scope, perspectives, domains, trusted, runner, audit)
+    return host_review.run_configured(sys_module(), root, progress, evidence_paths, artifact, purpose,
+        revision, include_assignment, host_result, scope, perspectives, domains, trusted, runner, audit,
+        access=lambda: task_lock(root))
 
 
 @task_operation
@@ -508,13 +520,14 @@ def check_draft(workspace: Path, task: str, artifact="final.md") -> dict:
     path = safe_path(root, artifact)
     progress = load(root, "state/progress.json")
     errors = []
-    missing = [key for key in BRIEF_FIELDS if not nonempty(progress.get("brief", {}).get(key))]
+    missing = brief_missing(progress)
     if missing:
         errors.append("Complete the brief fields: " + ", ".join(missing) + ".")
-    try:
-        check_stage_records(root, "draft")
-    except (OSError, ValueError) as exc:
-        errors.append(str(exc))
+    if progress.get("route") not in {"review_only", "standard"}:
+        try:
+            check_stage_records(root, "draft")
+        except (OSError, ValueError) as exc:
+            errors.append(str(exc))
     counts, artifact_hash, report = {}, None, ""
     try:
         report = path.read_text(encoding="utf-8")
@@ -525,7 +538,8 @@ def check_draft(workspace: Path, task: str, artifact="final.md") -> dict:
         artifact_hash = sha256_file(path)
     except (OSError, ValueError) as exc:
         errors.append(f"Cannot read the UTF-8 report: {exc}")
-    checks, length_errors = inspect_length_constraints(root, artifact)
+    checks, length_errors = inspect_length_constraints(root, artifact,
+        measure_pending=progress.get("route") in {"standard", "deep"})
     errors.extend(length_errors)
     warnings = []
     if not checks and not length_errors:
@@ -537,7 +551,7 @@ def check_draft(workspace: Path, task: str, artifact="final.md") -> dict:
                    if errors else "Check claims and decisions against sources, then complete the task's required checks/reviews and finish.")
     pending_lengths = [f"{check['requirement_id']} ({check['actual']} {check['unit']})" for check in checks
                        if check["bounds_met"] and check["status"] == "pending"]
-    if pending_lengths:
+    if pending_lengths and progress.get("route") not in {"standard", "deep"}:
         next_action = ("Measured length is within the recorded bounds for " + ", ".join(pending_lengths) +
                        ", but these requirement records are still pending. Verify that their bounds and counting scope "
                        "match the agreed requirement, then update only those rows in state/requirements.jsonl to "
@@ -572,6 +586,9 @@ def finish(workspace: Path, task: str, message: str | None = None, artifact="fin
         return {"completed": check["ok"], "delivery_check": check,
                 **({"artifact": check["artifact"], "opinion_ref": check["opinion_ref"],
                     "verdict": check["verdict"], "message": intended_message} if check["ok"] else {})}
+    if progress.get("route") == "standard":
+        from standard_review import finish as finish_standard
+        return finish_standard(root, progress, artifact, intended_message)
     if progress.get("review_plan", {}).get("contract_version") not in {2, 3}:
         return {"completed": False, "action_required": "host_agents",
                 "error": "Continue with independent agent review, audit and acceptance. Historical receipts remain readable and unchanged."}
@@ -588,7 +605,8 @@ def finish_recorded(workspace, task, message, artifact):
     require_current_artifact(progress, artifact)
     if progress.get("review_plan", {}).get("purpose") != "report_delivery":
         raise ValueError("Report delivery needs report_delivery reviews. Evaluations end with their review result.")
-    length_checks, length_errors = inspect_length_constraints(root, artifact)
+    measure = progress.get("route") == "deep"
+    length_checks, length_errors = inspect_length_constraints(root, artifact, measure_pending=measure)
     if length_errors:
         return {"completed": False, "errors": length_errors, "length_checks": length_checks}
     try:
@@ -605,6 +623,25 @@ def finish_recorded(workspace, task, message, artifact):
     with tempfile.TemporaryDirectory(prefix="research-delivery-", dir=candidate_parent) as tmp:
         candidate = Path(tmp)/"task"
         shutil.copytree(root, candidate, symlinks=True)
+        requirement_name = "state/requirements.jsonl"
+        requirement_hash = sha256_file(safe_path(candidate, requirement_name)) if measure else None
+        measured_requirements = None
+        measured = {row["requirement_id"]: row for row in length_checks if measure and row["bounds_met"]
+                    and row["status"] in {"pending", "open", "in_progress"}}
+        if measured:
+            requirements, errors = inspect_jsonl(safe_path(candidate, requirement_name), "Requirement")
+            if errors:
+                return {"completed": False, "errors": errors}
+            for row in requirements:
+                check = measured.get(row.get("requirement_id", row.get("id")))
+                if check is not None:
+                    row.update(status="satisfied",
+                               evidence=f"{artifact}: {check['actual']} {check['unit']} over whole_artifact.")
+            measured_requirements = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in requirements)
+            save_text(candidate, requirement_name, measured_requirements)
+            length_checks, length_errors = inspect_length_constraints(candidate, artifact)
+            if length_errors:
+                return {"completed": False, "errors": length_errors, "length_checks": length_checks}
         try:
             checked_review_files(candidate, progress, artifact)
         except (ValueError, OSError, UnicodeError) as exc:
@@ -642,13 +679,16 @@ def finish_recorded(workspace, task, message, artifact):
         for p in required:
             if p in {"state/progress.json", "delivery_message.md"}:
                 continue
-            expected = review_log_hash if p == "logs/review.jsonl" else receipt["artifacts"][p]
+            expected = (review_log_hash if p == "logs/review.jsonl" else requirement_hash
+                        if p == requirement_name and measured_requirements is not None else receipt["artifacts"][p])
             if sha256_file(safe_path(root, p)) != expected:
                 return {"completed": False, "error": "Task inputs changed during delivery verification."}
         if load(root, "state/progress.json") != progress:
             return {"completed": False, "error": "Task state changed during delivery verification."}
         if receipt["artifacts"]["logs/review.jsonl"] != review_log_hash:
             save_text(root, "logs/review.jsonl", safe_path(candidate, "logs/review.jsonl").read_text(encoding="utf-8"))
+        if measured_requirements is not None:
+            save_text(root, requirement_name, measured_requirements)
         save_text(root, "delivery_message.md", message)
         save(root, "state/final_delivery.json", receipt)
         save(root, "state/progress.json", terminal)
