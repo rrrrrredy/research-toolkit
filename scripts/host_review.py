@@ -895,6 +895,8 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
            host_result=None, scope="full_report", perspectives=None, domains=None, audit=None, *,
            fresh_final=False, allow_final_continuation=True):
     from check_delivery import sha256_file
+    if progress.get("route") == "review_only" and purpose != "review_only":
+        raise ValueError('Use purpose="review_only" for this route and select the supplied manuscript.')
     if purpose == "review_only":
         from review_opinion import review_opinion
         if (scope != "full_report" or perspectives is not None or domains not in (None, [])

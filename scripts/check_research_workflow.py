@@ -1160,6 +1160,46 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(base64.b64decode(capture["raw_output_base64"]["stdout"]), b"broken \xff")
 
 
+class RoutedWorkflowTests(unittest.TestCase):
+    def test_cli_route_defaults_and_resume_preserve_legacy(self):
+        with tempfile.TemporaryDirectory() as folder:
+            workspace = Path(folder)
+            started = workflow.dispatch("start", {"task": "standard", "route": "standard",
+                "brief": {"question": "Compare supplied terms", "output": "Decision memo"}}, workspace)
+            self.assertTrue(started["ready_for_collection"])
+            self.assertEqual(started["routing"]["source_paths"], [])
+            resumed = workflow.start(workspace, "standard", {})
+            self.assertEqual(resumed["routing"], started["routing"])
+            self.assertEqual(workflow.status(workspace, "standard", stage="draft")["progress"]["stage"], "draft")
+            with self.assertRaisesRegex(ValueError, "route"):
+                workflow.start(workspace, "standard", {}, route="deep")
+
+            legacy = workflow.start(workspace, "legacy", {"question": "Compare supplied terms"})
+            self.assertNotIn("routing", legacy)
+            self.assertFalse(legacy["ready_for_collection"])
+            chosen = workflow.start(workspace, "legacy", {"output": "Decision memo"}, route="standard")
+            self.assertTrue(chosen["ready_for_collection"])
+            deep = workflow.start(workspace, "deep", BRIEF, route="deep")
+            self.assertTrue(deep["routing"]["research_subagents"])
+            with self.assertRaisesRegex(ValueError, "source_registry"):
+                workflow.status(workspace, "deep", stage="draft")
+            with self.assertRaisesRegex(ValueError, "route"):
+                workflow.start(workspace, "unknown", BRIEF, route="light")
+
+    def test_existing_review_does_not_change_contract_on_route_selection(self):
+        with tempfile.TemporaryDirectory() as folder:
+            workspace = Path(folder)
+            root = Path(workflow.start(workspace, "old", BRIEF)["task_directory"])
+            (root / "supplied.md").write_text("Original supplied manuscript.", encoding="utf-8")
+            before = workflow.review(workspace, "old", [], artifact="supplied.md", purpose="review_only")
+            saved = (root / "state/progress.json").read_bytes()
+            with self.assertRaisesRegex(ValueError, "route"):
+                workflow.start(workspace, "old", {}, route="review_only")
+            after = workflow.review(workspace, "old", [], artifact="supplied.md", purpose="review_only")
+            self.assertEqual(before, after)
+            self.assertEqual((root / "state/progress.json").read_bytes(), saved)
+
+
 class CodexJSONLTransportTests(unittest.TestCase):
     def events(self, text):
         return [{"type": "thread.started", "thread_id": "synthetic-jsonl"},

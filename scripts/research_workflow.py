@@ -17,6 +17,7 @@ from task_context import (current_work, runtime_identity, require_current_artifa
                           task_inputs, source_inputs, prepare_work)
 from task_storage import nonempty, safe_path, load, save, save_text, task_root, file_io_path
 from research_guidance import BRIEF_FIELDS, BRIEF_FIELDS_ZH, STAGE_FILES, normalize_language, guidance
+from research_routes import brief_missing, routing_view, select_route
 
 
 from check_delivery import (REQUIRED_HASH_INPUTS, OPTIONAL_HASH_INPUTS, evaluate_delivery,
@@ -146,7 +147,8 @@ def requirement_input(root):
 
 
 @task_operation
-def start(workspace: Path, task: str, brief: dict, language="en") -> dict:
+def start(workspace: Path, task: str, brief: dict, language="en", route=None,
+          source_paths=None, subject_ref=None) -> dict:
     language = normalize_language(language)
     started_at = now()
     if not isinstance(brief, dict) or any(not isinstance(k, str) for k in brief):
@@ -156,8 +158,9 @@ def start(workspace: Path, task: str, brief: dict, language="en") -> dict:
     root = task_root(workspace, task, create=True)
     progress_file = safe_path(root, "state/progress.json")
     created = not progress_file.exists()
+    progress = {} if created else load(root, "state/progress.json")
+    routing = select_route(root, progress, route, source_paths, subject_ref)
     if progress_file.exists():
-        progress = load(root, "state/progress.json")
         if progress.get("stage") != "brief":
             if brief and any(progress.get("brief", {}).get(k) != v for k, v in brief.items()):
                 raise ValueError("Research already started; reconcile changed scope explicitly in its task records.")
@@ -183,9 +186,10 @@ def start(workspace: Path, task: str, brief: dict, language="en") -> dict:
             "logs/review.jsonl": "", "state/requirements.jsonl": "",
         }.items():
             save_text(root, name, content)
-    missing = [key for key in BRIEF_FIELDS if not nonempty(brief.get(key))]
+    progress.update(routing, brief=brief)
+    missing = brief_missing(progress)
     readiness = review_readiness()
-    progress.update(brief=brief, stage="brief" if missing else "collect",
+    progress.update(stage="brief" if missing else "collect",
                     next_action="Use context to propose concrete coverage and results; clarify only consequential unknowns." if missing else
                     "Collect and read the required evidence.")
     save(root, "state/progress.json", progress)
@@ -201,7 +205,7 @@ def start(workspace: Path, task: str, brief: dict, language="en") -> dict:
             "runtime": runtime_identity(TOOLKIT), "current_work": current_work(root, progress),
             "review_readiness": readiness,
             "missing_fields": missing, "clarification_questions": [(BRIEF_FIELDS_ZH if language == "zh" else BRIEF_FIELDS)[k] for k in missing],
-            **observation, **guidance(progress["stage"], language)}
+            **observation, **guidance(progress["stage"], language), **routing_view(progress)}
 
 
 @task_operation
@@ -227,7 +231,7 @@ def _status(root, task, language, stage, methods, work):
     language = normalize_language(language)
     from record_changes import latest_changes
     progress = load(root, "state/progress.json")
-    missing = [k for k in BRIEF_FIELDS if not nonempty(progress.get("brief", {}).get(k))]
+    missing = brief_missing(progress)
     requirements = ""
     method_guide = guidance(stage or progress.get("stage", "brief"), language, methods)
     work_packet = prepare_work(root, progress, work, resume_prepared=True) if work is not None else None
@@ -239,7 +243,8 @@ def _status(root, task, language, stage, methods, work):
         if stage in {"analyze", "draft"}:
             # A selected branch can proceed while unrelated branches are still
             # reading. Whole-report review and delivery retain the full checks.
-            check_stage_records(root, stage, work_packet)
+            if progress.get("route") not in {"review_only", "standard"}:
+                check_stage_records(root, stage, work_packet)
             requirements = requirement_input(root)
         progress.update(stage=stage, status="in_progress", review_contract=max(2, progress.get("review_contract", 1)),
                         next_action=f"Advance the {stage} work through its actual research dependencies.")
@@ -288,7 +293,7 @@ def _status(root, task, language, stage, methods, work):
             **({"requirements": requirements} if requirements else {}),
             "changes": latest_changes(root),
             **({"work_context": work_packet} if work_packet is not None else {}),
-            **method_guide}
+            **method_guide, **routing_view(progress)}
 
 
 def checked_review(value, dimensions):

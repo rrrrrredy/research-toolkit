@@ -43,16 +43,21 @@ def call(function, *args, **kwargs):
 
 
 @server.tool(structured_output=True)
-def research_start(task: str, brief: dict[str, str], language: str = "en") -> dict[str, Any]:
+def research_start(task: str, brief: dict[str, str], language: str = "en",
+                   route: Literal["review_only", "standard", "deep"] | None = None,
+                   source_paths: list[str] | None = None, subject_ref: str | None = None) -> dict[str, Any]:
     """Create a research task or complete its missing brief. Returns its directory and stage guidance.
     language accepts "en" (English), "zh" or "zh-CN" (the same Chinese methods); checked before task records are written.
     Assemble concrete coverage and expected results from context; brief uses question, audience, scope, output, depth and evidence_standard.
     Returned clarification_questions guide the agent; do not forward them as a questionnaire. Explain consequential alternatives and resolve critical choices with the user.
     Use the complete shared research methods.
     Resume saved materials through research_status; historical receipts remain unchanged.
-    New work uses independent agent review, audit and acceptance. review_readiness defaults to host_native.
+    For a new supplied-manuscript review select review_only. For a bounded report or revision select standard.
+    Standard uses task-relative source_paths (omitted means []), and subject_ref for a read-only revision original.
+    Select deep for extensive research with early independent research and full review, audit and acceptance.
+    Omission preserves the existing workflow or the route already saved. review_readiness defaults to host_native.
     """
-    return call(workflow.start, WORKSPACE, task, brief, language)
+    return call(workflow.start, WORKSPACE, task, brief, language, route, source_paths, subject_ref)
 
 
 @server.tool(structured_output=True)
