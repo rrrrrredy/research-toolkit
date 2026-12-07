@@ -38,6 +38,7 @@ RUNTIME = (
     'scripts/build_plugin.py --check',
     'scripts/check_plugin_build.py',
     'scripts/check_mcp_contract.py',
+    'scripts/check_v3_2_contract.py',
     'scripts/check_blinded_evals.py',
     'scripts/check_blinded_protocol_v2.py',
     'scripts/check_judge_calibration.py --self-test',

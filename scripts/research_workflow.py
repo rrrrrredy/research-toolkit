@@ -257,16 +257,20 @@ def _status(root, task, language, stage, methods, work):
         except (OSError, ValueError, TypeError, AttributeError):
             work["warnings"].append("Historical receipt unreadable; retained without alteration.")
     if progress.get("stage") == "final" or progress.get("status") == "complete":
-        try:
-            name = "state/final_delivery.json"
-            receipt = load(root, name)
-            artifact = receipt["artifact"]
-            require_current_artifact(progress, artifact)
-            safe_path(root, artifact)
-            check_stage_records(root, "draft")
-            check = evaluate_delivery(root, artifact=artifact)
-        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
-            check = {"ok": False, "findings": [f"Cannot verify current delivery: {exc}"]}
+        if (progress.get("review_plan") or {}).get("purpose") == "review_only":
+            from review_opinion import delivery_check
+            check = delivery_check(root, progress)
+        else:
+            try:
+                name = "state/final_delivery.json"
+                receipt = load(root, name)
+                artifact = receipt["artifact"]
+                require_current_artifact(progress, artifact)
+                safe_path(root, artifact)
+                check_stage_records(root, "draft")
+                check = evaluate_delivery(root, artifact=artifact)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+                check = {"ok": False, "findings": [f"Cannot verify current delivery: {exc}"]}
         delivery = {"delivery_check": check, "recorded_status": progress.get("status")}
         if not check["ok"]:
             # Status is a read-only view. Do not rewrite the hash-bound progress
@@ -547,13 +551,22 @@ def check_draft(workspace: Path, task: str, artifact="final.md") -> dict:
 @task_operation
 def finish(workspace: Path, task: str, message: str | None = None, artifact="final.md", *,
            delivery_message: str | None = None) -> dict:
-    progress = load(task_root(workspace, task), "state/progress.json")
-    require_current_artifact(progress, artifact)
+    root = task_root(workspace, task)
+    progress = load(root, "state/progress.json")
+    reviewed_opinion = (progress.get("review_plan") or {}).get("purpose") == "review_only"
+    if not reviewed_opinion:
+        require_current_artifact(progress, artifact)
     if message is not None and delivery_message is not None and message != delivery_message:
         raise ValueError("Provide one delivery message, using message or delivery_message.")
     intended_message = message if message is not None else delivery_message
     if not nonempty(intended_message):
         raise ValueError("Provide the intended user-visible delivery message.")
+    if reviewed_opinion:
+        from review_opinion import delivery_check
+        check = delivery_check(root, progress, artifact)
+        return {"completed": check["ok"], "delivery_check": check,
+                **({"artifact": check["artifact"], "opinion_ref": check["opinion_ref"],
+                    "verdict": check["verdict"], "message": intended_message} if check["ok"] else {})}
     if progress.get("review_plan", {}).get("contract_version") not in {2, 3}:
         return {"completed": False, "action_required": "host_agents",
                 "error": "Continue with independent agent review, audit and acceptance. Historical receipts remain readable and unchanged."}
@@ -681,7 +694,7 @@ def review_summary(result: dict) -> dict:
     summary = {key: result[key] for key in (
         "ok", "error", "submission_recorded", "input_version", "scope", "reviews_complete",
         "delivery_ready", "unit_ready", "evaluation_complete", "evaluation_verdict",
-        "action_required", "failure", "retained_execution", "recovery",
+        "action_required", "failure", "retained_execution", "recovery", "completed", "opinion_ref", "verdict",
     ) if key in result}
     summary.update({key: check[key] for key in (
         "completed_slots", "required_slots", "completed_steps", "required_steps",

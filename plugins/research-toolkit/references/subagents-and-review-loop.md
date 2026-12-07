@@ -50,6 +50,10 @@ Start each review group in a fresh independent context that reads the complete c
 
 Provide the question, reader, effective requirements, actual artifact and input versions, original-material access, assigned perspective and required output. The reviewer reports what was examined, locatable observations and their basis. Each finding identifies its location, applicable requirement, evidence, impact and severity, separating required corrections from optional preferences. When no defect is found, explain the supporting checks instead of returning a generic PASS.
 
+When the user specifies a table, column names or item-by-item verdicts for an independent opinion, write the opinion in that exact structure and check it once before submission.
+
+Recompute table differences and headroom. Check that absolute statements such as zero headroom, disqualifying conditions, and the direction and inclusivity of inequalities in the summary and conclusion match the table. When the prose changes a feasible range and affects a decision, identify the conflict, its table entry and the arithmetic difference.
+
 Reviewers remain read-only. Keep original replies and observable execution identities separate from any structured extraction or author response. Skill-only work can retain them in the agent tool conversation or existing files; managed work uses the [review record interface](../docs/review-completion.md). Do not fabricate a missing session identity or source access.
 
 ## Complete Every Required Review

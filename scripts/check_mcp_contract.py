@@ -132,6 +132,50 @@ async def verify(base):
         for tool in tools.tools:
             assert "profile" not in tool.input_schema.get("properties", {})
             assert tool.input_schema["additionalProperties"] is False
+        topic = "opinion-only"
+        review_start = await call("research_start", {"task": topic, "brief": BRIEF, "language": "zh"})
+        review_root = Path(review_start["task_directory"])
+        original = b"# Terms\r\nA positive addition necessarily exceeds the cap.\r\n"
+        (review_root/"subject.md").write_bytes(original)
+        (review_root/"cost.md").write_text("| Cap | Current | Headroom |\n| --- | --- | --- |\n| 200000 | 198000 | 2000 |\n",
+                                           encoding="utf-8")
+        pure = {"task": topic, "artifact": "subject.md", "evidence_paths": ["cost.md"], "purpose": "review_only",
+                "include_assignment": True}
+        prepared = await call("research_review", pure)
+        assert prepared["completed"] is False and len(prepared["assignments"]) == 1
+        job = prepared["assignments"][0]
+        request = job["assignment"]
+        assert "不等式" in request["instructions"] and "列名" in request["instructions"]
+        assert request["assignment"]["report"].encode("utf-8") == original
+        opinion = "| 位置 | 判词 | 依据 |\r\n| --- | --- | --- |\r\n| 签约建议 | 有误 | 200000 − 198000 = 2000 元。 |\r\n\r\n"
+        response = {"input_version": request["input_version"], "assignment_version": request["assignment_version"],
+                    "report_verdict": "needs_revision", "opinion": opinion}
+        (review_root/"review.json").write_text(json.dumps(response), encoding="utf-8")
+        execution = {"host_task": "independent-opinion", "status": "completed",
+                     "assignment_version": request["assignment_version"]}
+        (review_root/"execution.json").write_text(json.dumps(execution), encoding="utf-8")
+        submitted = {**pure, "host_result": {"slot_id": job["slot_id"], "host_task": "independent-opinion",
+                     "response_path": "review.json", "execution_path": "execution.json"}}
+        (review_root/"subject.md").write_bytes(original.replace(b"\r\n", b"\n"))
+        await call("research_review", submitted, error=True)
+        (review_root/"subject.md").write_bytes(original)
+        await call("research_review", {**submitted, "host_result": {**submitted["host_result"],
+                   "host_task": "author:" + topic}}, error=True)
+        result = await call("research_review", submitted)
+        assert result["completed"] and result["verdict"] == "needs_revision" and not result["assignments"]
+        sealed = Path(result["artifact"])
+        assert sealed.read_bytes() == opinion.encode("utf-8") and (review_root/"subject.md").read_bytes() == original
+        assert cli("check_delivery.py", review_root, "--require-complete", "--json")["ok"]
+        resume = cli("research_workflow.py", "review", "--workspace", workspace, request=pure)
+        assert resume["completed"] and resume["opinion_ref"] == result["opinion_ref"]
+        blocked = await call("research_save", {"task": topic, "draft": {"path": "subject.md", "content": "replace original"}})
+        assert blocked["ok"] is False and (review_root/"subject.md").read_bytes() == original
+        sealed.write_bytes(opinion.replace("\r\n", "\n").encode("utf-8"))
+        assert cli("check_delivery.py", review_root, "--require-complete", "--json", expected_exit=1)["ok"] is False
+        sealed.write_bytes(opinion.encode("utf-8"))
+        (review_root/"subject.md").write_bytes(original.replace(b"\r\n", b"\n"))
+        assert (await call("research_status", {"task": topic}))["progress"]["status"] == "stale"
+        assert cli("check_delivery.py", review_root, "--require-complete", "--json", expected_exit=1)["ok"] is False
         for action, arguments in (("start", {"task": "removed-mode", "brief": BRIEF}),
                                   ("guide", {"stage": "collect"})):
             request = {**arguments, "profile": "lite"}

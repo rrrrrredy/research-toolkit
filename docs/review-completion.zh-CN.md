@@ -57,6 +57,12 @@ Agent 工具运行 Agent，Toolkit 准备输入、保存产出并返回仍待完
 
 另配命令或端点是可选执行方式，见[使用说明](usage-modes.zh-CN.md#评审后端)，同样履行独立性和当前版本要求。历史 `self` 结果继续可读，但属于作者自检，不是当前独立审阅路径。
 
+## 审阅用户提供的原稿
+
+只交付独立审阅意见时，沿用 CLI `review` 或 MCP `research_review`，指定 `purpose: "review_only"`。`artifact` 填写任务目录内的原稿路径，其他文本原件列入 `evidence_paths`。把返回的一份任务派给独立 Agent。Agent 返回任务给出的输入和指派版本、`pass` 或 `needs_revision` 的 `report_verdict`，以及按用户格式写好的完整 Markdown `opinion`。
+
+用 `host_result` 回传原始回复和已完成的执行记录，并沿用原评审输入。成功时，`completed: true` 和 `opinion_ref` 指向封存的意见，直接原样交付该文件。正面、负面意见均可交付。回执绑定原稿与封存意见的原字节 SHA-256，重新查询 `status` 或运行 `check_delivery.py TASK_DIRECTORY --require-complete` 可核验当前绑定。原稿或绑定材料有变化时，用 `revision: true` 准备新一版独立任务。以前的意见继续绑定当时的原稿。
+
 ## 输入与版本绑定
 
 保留各任务实际使用的需求、有效补充要求、报告、来源与主张记录、相关原始材料及方法指令。支持来源和已登记的反证来源一起进入输入，网址列表或作者摘要不能替代必要原文。

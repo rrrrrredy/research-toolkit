@@ -57,6 +57,12 @@ Frozen role requests may contain `shared_input` with the relative path and SHA-2
 
 Configured command/endpoint execution is optional; see [usage](usage-modes.md#reviewer-backends). It must fulfill the same independence and current-version requirements. Legacy `self` results remain readable historical records; they are author checks, not the current independent review route.
 
+## Review a supplied manuscript
+
+When the requested deliverable is an independent opinion, call `review` or MCP `research_review` with `purpose: "review_only"`. Set `artifact` to the task-relative original manuscript and list any additional text originals in `evidence_paths`. Dispatch the one returned assignment to a separate agent. The agent returns the supplied input and assignment versions, a `report_verdict` of `pass` or `needs_revision`, and the complete Markdown `opinion` in the user's requested format.
+
+Submit the original response and completed execution through `host_result`; repeat the same review inputs. On success, `completed: true` and `opinion_ref` identify the sealed opinion. Deliver that file verbatim. Both positive and negative opinions may be delivered. The receipt binds the raw SHA-256 of the subject and the sealed opinion. Reopening `status` or running `check_delivery.py TASK_DIRECTORY --require-complete` checks the current binding. Prepare an updated assignment with `revision: true` if the subject or any bound evidence changes. Earlier opinions stay attached to their original versions.
+
 ## Inputs and version binding
 
 Retain the actual brief, effective requirements, report, source and claim records, selected original sources and method instructions used by each assignment. Supporting and registered counter-evidence sources enter the review input together. A URL list or the author's summary cannot replace necessary source text.

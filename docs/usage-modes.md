@@ -75,6 +75,10 @@ Each matched location also returns `text` (the matched line). The first occurren
 
 After changing local source text, save its ID (for example `{"sources":[{"source_id":"S1"}]}`) to compare evidence-file hashes with the previous save observation, without resending other fields. First observations are explicit and say nothing about earlier changes; old tasks need no migration or reconstructed history. Remote pages are not monitored. Byte-identical files are not rewritten and `updated_files` lists actual writes; plain status can read a read-only archive. If a writer holds the task lock, retry after it finishes. Registering only a new draft keeps the latest record batch and refreshes its body locations; the next record save replaces that summary. This is not a backlog or a new completion requirement.
 
+Use `save` with `draft.content` to put the first complete manuscript on its formal path once calculation and evidence checks are ready. The writer can replace it on the same path before final delivery. Use separate draft paths for brief notes. The `draft_structure` receipt gives the non-whitespace Unicode count and counting rule, headings, table headers and data-row counts. Use it to check the saved draft in one pass.
+
+For optional local arithmetic, run `python scripts/material_calculation.py --request calculation.json`. Supply `context` as the current window's `work_context` or review assignment object, `ref` as an inline text material name, and `query` as a SQL SELECT. The helper uses only the text supplied in that packet. It returns `ok: false` together with the actual tables, columns and allowed references if the calculation fails.
+
 ### Task record fields
 
 Keep the original request and global constraints in `state/task_spec.md`; keep evolving local outlines with the corresponding research-unit analysis. Record substantive follow-up requirements with stable IDs in `state/requirements.jsonl`; closure and explicit scope decisions follow [requirement records](delivery-verification.md#requirement-closure-and-reading-records).
