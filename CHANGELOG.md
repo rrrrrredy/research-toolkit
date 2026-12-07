@@ -8,7 +8,7 @@ Released changes are grouped by tag. `Unreleased` describes work not yet include
 
 ## v3.2.0 — 2026-12-07
 
-Draft for review. Seal an independent opinion verbatim against the original manuscript's SHA-256. Draft saves return Unicode character counts and Markdown structure, and the optional local SQL helper reports the tables and material references it can actually use. Independent review checks table values against prose and thresholds. Offline anchor diagnostics explain four kinds of missed matches.
+Seal an independent opinion verbatim against the original manuscript's SHA-256. Draft saves return Unicode character counts and Markdown structure, and the optional local SQL helper reports the tables and material references it can actually use. Independent review checks table values against prose and thresholds. Offline anchor diagnostics explain four kinds of missed matches.
 
 [English release notes](docs/releases/v3.2.0.md) · [中文发布说明](docs/releases/v3.2.0.zh-CN.md)
 
