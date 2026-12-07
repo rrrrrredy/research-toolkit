@@ -75,6 +75,10 @@ python3 scripts/research_workflow.py save --workspace ../research-work --request
 
 已有来源正文改动后，保存该来源 ID（如 `{"sources":[{"source_id":"S1"}]}`）即可比较本地证据文件与上次保存时的哈希，不必重交其他字段。首次观察会明确标记，不能据此推断更早是否变化；旧任务无需迁移或补建历史。工具不会监控远端网页。内容字节相同的文件不重写，`updated_files` 只列实际写入；普通状态查询可以直接读取只读归档。若任务正由其他操作写入，等写入完成后再查。只登记新稿会沿用最近记录批次并更新正文位置，下一批记录保存会替换该摘要；它不是待办清单，也不新增完成条件。
 
+取证和核算完成后，通过 `save` 的 `draft.content` 将首版完整稿写到正式稿路径。主笔在最终交付前可向同一路径覆盖更新，简短笔记另存于草稿路径。`draft_structure` 回执提供非空白 Unicode 字符数和计数口径、标题、表头及数据行数，便于一次核对当前稿件。
+
+需要时可用本地助手做计算，执行 `python scripts/material_calculation.py --request calculation.json`。`context` 填当前窗口的 `work_context` 或评审任务对象，`ref` 填对应的内联文本材料名，`query` 填 SQL SELECT。助手只读取该数据包中的文本。计算失败时返回 `ok: false`，并列出实际可查的表、列与合法引用。
+
 ### 任务记录字段
 
 原始请求和全局约束保存在 `state/task_spec.md`，持续修改的局部提纲留在对应研究单元的分析中。重要补充要求在 `state/requirements.jsonl` 使用稳定编号；关闭要求和明确的范围变更沿用[需求记录](delivery-verification.zh-CN.md#需求关闭与阅读记录)规则。

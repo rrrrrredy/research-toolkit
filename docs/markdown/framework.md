@@ -346,6 +346,10 @@ Use sources for what they can establish. Distinguish facts, source claims, inter
 
 Write progressively, retaining each contribution's reasoning and support. The assembler reads the full contributions and relevant originals, aligns definitions and connects the parts into a complete argument. A completion message or compressed handoff is not a substitute for reading that material. Review the assembled report as a whole; author checks prepare the draft but do not replace independent review.
 
+Once the evidence and calculations are ready, save the first complete draft at the formal report path. Replace that draft as needed before final delivery. Keep scratch for brief intermediate notes. Use the managed save receipt to check length, headings and table structure in one pass.
+
+For a commissioned review of a supplied manuscript, keep the manuscript read-only and deliver the independent reviewer's opinion verbatim. For a managed task, use [review with `purpose: "review_only"`](docs/review-completion.md#review-a-supplied-manuscript).
+
 <!-- current-review -->Three independent non-author review groups cover seven content perspectives.<!-- /current-review -->
 
 See the [role assignments](references/subagents-and-review-loop.md#assign-work-by-perspective). Add relevant specialist review. Respect available worker slots and continue queued assignments as slots open. An independent auditor adjudicates the findings against original evidence. A separate agent first checks the complete current report independently, then reconciles its findings with the audit and actual fixes. Seek a fresh check for a consequential unresolved disagreement. Keep the actual replies and failures, and repair necessary findings in the report itself.

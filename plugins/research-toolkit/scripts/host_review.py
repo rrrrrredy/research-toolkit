@@ -11,7 +11,7 @@ import uuid
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from task_storage import digest, load, nonempty, safe_path, save, save_text
+from task_storage import digest, load, nonempty, raw_sha256, safe_path, save, save_text
 from task_context import current_work, task_inputs, research_outputs, prepare_work
 from run_observation import now
 
@@ -508,7 +508,9 @@ def assignment(root, plan, slot, selected, *, persist=True):
                 "If the agent task is unavailable, give this retained work to a new independent context.")
     if slot.get("domain"):
         request["domain"] = slot["domain"]
-    if role == "reviewer":
+    if plan.get("purpose") == "review_only":
+        request["purpose"] = "review_only"
+    elif role == "reviewer":
         from research_workflow import REVIEW_INSTRUCTIONS
         request["instructions"] += "\n" + REVIEW_INSTRUCTIONS
         request["instructions"] += ("\nYour assigned perspective is " + slot["slot_id"] +
@@ -697,6 +699,10 @@ def validate_result(value, request):
     if any(value.get(k) != request[k] for k in ("input_version", "assignment_version")):
         raise ValueError("The response must quote this assignment's input_version and assignment_version.")
     role = request["role"]
+    if request.get("purpose") == "review_only":
+        if value.get("report_verdict") not in ("pass", "needs_revision") or not nonempty(value.get("opinion")):
+            raise ValueError("Independent review needs a pass/needs_revision verdict and a nonempty final opinion.")
+        return
     if role == "reviewer":
         checked_review(value, request["dimensions"])
         return
@@ -828,7 +834,9 @@ def accept_result(root, progress, plan, slot, request, request_ref, supplied, se
         row.update(status="completed", result_data=value)
         if expanded is not None:
             row["expanded_decisions"] = expanded
-        if slot["role"] == "reviewer":
+        if request.get("purpose") == "review_only":
+            row["report_verdict"] = value["report_verdict"]
+        elif slot["role"] == "reviewer":
             row.update({k: value[k] for k in ("report_verdict", "coverage", "findings")})
     except (ValueError, UnicodeError, AttributeError, TypeError) as exc:
         row.update(status="incomplete", failure=str(exc))
@@ -887,6 +895,12 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
            host_result=None, scope="full_report", perspectives=None, domains=None, audit=None, *,
            fresh_final=False, allow_final_continuation=True):
     from check_delivery import sha256_file
+    if purpose == "review_only":
+        from review_opinion import review_opinion
+        if (scope != "full_report" or perspectives is not None or domains not in (None, [])
+                or audit is not None and audit is not False or fresh_final):
+            raise ValueError("Use full_report with purpose=review_only and omit report review or audit options.")
+        return review_opinion(root, progress, evidence_paths, artifact, revision, include_assignment, host_result)
     if scope == "full_report":
         workflow.require_current_artifact(progress, artifact)
         current = progress.get("current_artifact", {})
@@ -901,7 +915,7 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
     if any(not nonempty(progress.get("brief", {}).get(k)) for k in workflow.BRIEF_FIELDS):
         raise ValueError("Complete the actual research brief before review.")
     if purpose not in {"report_delivery", "evaluation"}:
-        raise ValueError("purpose must be report_delivery or evaluation.")
+        raise ValueError("purpose must be report_delivery, evaluation or review_only.")
     old = progress.get("review_plan") if scope == "full_report" else progress.get("unit_review_plans", {}).get(scope)
     version_number = 2
     if scope == "full_report":
@@ -1051,7 +1065,8 @@ def checked_files(root, plan):
     from record_changes import input_digest
     files = {name for name in plan["bindings"] if not name.startswith("record:")}
     for name, expected in plan["bindings"].items():
-        if input_digest(root, name) != expected:
+        actual = raw_sha256(safe_path(root, name)) if plan.get("purpose") == "review_only" else input_digest(root, name)
+        if actual != expected:
             raise ValueError(f"Reviewed input changed: {name}.")
     files.add(plan["input"]["path"])
     if reference(root, plan["input"]["path"]) != plan["input"]:

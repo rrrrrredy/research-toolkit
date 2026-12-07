@@ -708,6 +708,24 @@ def evaluate_delivery(
     elif status == "complete" and stage != "final":
         add("invalid_completion_status", "Status 'complete' requires stage 'final'.")
 
+    plan = progress.get("review_plan")
+    if isinstance(plan, dict) and plan.get("purpose") == "review_only":
+        from review_opinion import delivery_check, receipt_path
+        checked = delivery_check(root, progress, artifact)
+        if receipt not in ("state/final_delivery.json", receipt_path(plan)):
+            add("invalid_delivery_path", "Select the receipt bound to the independent opinion.")
+        for flag, finding in zip(checked["flags"], checked["findings"]):
+            add(flag, finding)
+        intended = read_text(Path(checked["artifact"])) if checked["ok"] and actual_message is not None else None
+        observation, issue = inspect_actual_delivery(actual_message, intended)
+        if issue:
+            add(*issue)
+        return {**checked, "ok": not flags, "flags": flags, "findings": findings,
+                "stage": stage, "status": status, "terminal_state": stage == "final" and status == "complete",
+                "delivery_contract_version": contract_version,
+                "current_contract_checked": contract_version == DELIVERY_CONTRACT_VERSION,
+                "semantic_verification": False, "delivery_observation": observation}
+
     message_path = resolve_inside(root, delivery_message)
     receipt_path = resolve_inside(root, receipt)
     artifact_path = resolve_inside(root, artifact)

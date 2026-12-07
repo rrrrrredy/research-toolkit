@@ -72,6 +72,9 @@ def research_save(task: str, sources: list[dict[str, Any]] | None = None,
     put reading locations and notes in locator, e.g. "pp. 2-4; relevant sections only", not appended to the path.
     URL/page locators and supported local-reference forms remain valid; optional evidence_path locates local UTF-8 source text.
     draft uses path, optional content and complete=true for a complete draft; omit content to register an existing file.
+    Use draft.content to write the first complete manuscript and to replace it before final delivery.
+    Use separate draft paths for brief intermediate notes. Successful draft saves return draft_structure with
+    non-whitespace Unicode characters, the counting rule, headings and table headers and data-row counts.
     draft.main=true explicitly selects the current work; include draft.host_task with its actual producing agent task/session ID.
     A missing main producer is reported in current_work.warnings before review. Optional kind is report/comparison/review/analysis.
     For a contribution use kind=analysis, unit_id and the actual producing host_task; question states its research question.
@@ -182,6 +185,9 @@ async def research_review(task: str, evidence_paths: list[str], artifact: str = 
     For report delivery, address necessary corrections with revision=True and preserve the original negative review.
     For purpose=evaluation, a valid positive or negative assessment completes the evaluation. Read evaluation_complete
     and evaluation_verdict (pass or needs_revision). Evaluation does not make a report eligible for delivery.
+    For purpose=review_only, artifact is the read-only supplied manuscript. Dispatch the single independent assignment.
+    A valid pass or needs_revision result seals its original opinion when the manuscript's raw SHA-256 still matches.
+    Deliver the returned opinion_ref verbatim. The result's completed field concerns that opinion.
     reviewer=self and self_review remain recognizable legacy parameters but cannot complete current independent review.
     Explicitly configured external backends execute the same assignments; ordinary use stays in the agent tool.
     """
@@ -203,6 +209,7 @@ async def research_finish(task: str, message: str | None = None, artifact: str =
     To recheck retained completion later, use check_delivery.py <task-directory> --require-complete.
     Independent audit adjudicates no-change decisions; an author's appended disposition cannot clear required findings.
     Evaluation tasks end with evaluation_complete from research_review, without repairing samples.
+    Independent-opinion delivery is sealed by research_review with purpose=review_only. Finish can recheck its receipt.
     """
     return await asyncio.to_thread(call, workflow.finish, WORKSPACE, task, message, artifact,
                                    delivery_message=delivery_message)

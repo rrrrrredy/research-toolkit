@@ -18,6 +18,14 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True).encode('utf-8')).hexdigest()
 
 
+def raw_sha256(path):
+    checksum = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            checksum.update(chunk)
+    return checksum.hexdigest()
+
+
 def file_io_path(path):
     """Keep Windows task files and their longer backup paths accessible."""
     value = str(Path(path).resolve())
@@ -67,12 +75,12 @@ def save(root, name, data):
     save_text(root, name, json.dumps(data, ensure_ascii=False, indent=2) + '\n')
 
 
-def save_text(root, name, content):
+def save_text(root, name, content, *, newline=None):
     path = safe_path(root, name)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
     try:
-        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8',
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline=newline,
                                          dir=path.parent, prefix='.' + path.name + '.', suffix='.tmp', delete=False) as stream:
             temporary = Path(stream.name)
             stream.write(content)

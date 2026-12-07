@@ -194,6 +194,10 @@ def save_records(root, sources=None, claims=None, requirements=None, draft=None,
             if (name.split("/")[0] in protected or target_name.split("/")[0] in protected
                     or path.suffix not in {".md", ".txt"}):
                 raise ValueError("draft.path: use a report .md/.txt path outside state/data/logs/reviews, including resolved link targets; for example, reports/draft.md.")
+            plan = progress.get("review_plan") or {}
+            if (plan.get("purpose") == "review_only" and "content" in draft
+                    and safe_path(root, plan["artifact"]) == path):
+                raise ValueError("The subject of an independent review is read-only. Save any separate revision to another path.")
             if type(draft.get("complete", False)) is not bool:
                 raise ValueError("draft.complete: use true or false.")
             if type(draft.get("main", False)) is not bool:
@@ -315,6 +319,8 @@ def save_records(root, sources=None, claims=None, requirements=None, draft=None,
                 content = path.read_text(encoding="utf-8")
             if not isinstance(content, str) or not content.strip():
                 raise ValueError("draft.content: provide nonempty report text or an existing nonempty UTF-8 file.")
+            from material_calculation import draft_structure
+            structure = draft_structure(content)
             if "content" in draft:
                 plans.append((name, content.encode("utf-8"), original))
                 if original is not None and original != content.encode('utf-8'):
@@ -385,6 +391,8 @@ def save_records(root, sources=None, claims=None, requirements=None, draft=None,
         event["outcome"] = "saved"
         result = {"ok": True, "saved_ids": ids, "updated_files": [p[0] for p in plans if p[1] != p[2]],
                   "backups": [p[0] for p in backups], "next_action": "Continue the research; existing draft, review and delivery checks still apply."}
+        if draft is not None:
+            result["draft_structure"] = structure
         if ids:
             from record_changes import history, summarize_save
             try:
