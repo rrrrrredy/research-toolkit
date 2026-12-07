@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT/"plugins/research-toolkit"
 RUNTIME = ["task_storage.py", "research_guidance.py", "check_delivery.py", "check_review_completion.py", "research_workflow.py", "research_records.py", "record_changes.py", "release_updates.py", "extract_source_text.py", "run_observation.py", "review_runner.py", "review_process.py", "task_lock.py", "task_context.py", "task_reading.py", "host_review.py", "codex_session.py", "agent_session.py", "cli_agent_session.py", "research_host.py", "usage_events.py", "usage_host.py", "install_usage.py", "usage_opencode.mjs"]
 RUNTIME += ["material_calculation.py", "review_opinion.py"]
+RUNTIME += ["research_routes.py", "standard_review.py", "reasoning_guard.py"]
 MANIFEST = ".generated-files.json"
 DISCOVERY_SKILL = "skills/research-toolkit/SKILL.md"
 CODEX_HOOKS = "hooks/codex.json"

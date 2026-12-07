@@ -22,7 +22,11 @@ def capture_usage(capture):
     raw = []
     try:
         if capture.get("backend") == "generic":
-            raw = [json.loads(capture["response"]).get("usage", {})]
+            if "attempts" in capture:
+                raw = [json.loads(item["response"]).get("usage", {}) for item in capture["attempts"]
+                       if type(item.get("prompt_tokens")) is int]
+            else:
+                raw = [json.loads(capture["response"]).get("usage", {})]
         elif capture.get("format") == "codex-jsonl":
             raw = [e.get("usage", {}) for line in capture.get("stdout", "").split("\n") if line.strip()
                    for e in [json.loads(line)] if e.get("type") == "turn.completed"]

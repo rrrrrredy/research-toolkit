@@ -352,9 +352,11 @@ def length_constraint_errors(rule) -> list[str]:
     return problems
 
 
-def inspect_length_constraints(root: Path, artifact: str) -> tuple[list[dict], list[str]]:
+def inspect_length_constraints(root: Path, artifact: str, *, parsed_records=None,
+                               measure_pending=False) -> tuple[list[dict], list[str]]:
     """Measure explicitly declared bounds; never infer a limit from prose or certify depth."""
-    rows, errors = inspect_jsonl(root / "state/requirements.jsonl", "Requirement")
+    rows, errors = (inspect_jsonl(root / "state/requirements.jsonl", "Requirement")
+                    if parsed_records is None else parsed_records)
     constraints = [row for row in rows if "length_constraint" in row]
     if not constraints:
         return [], errors
@@ -394,6 +396,8 @@ def inspect_length_constraints(root: Path, artifact: str) -> tuple[list[dict], l
             if not (isinstance(decision, dict) and all(nonempty_text(decision.get(key))
                                                      for key in ("source_turn", "quote"))):
                 errors.append(f"{label}: {status} needs its existing user_decision source_turn and quote.")
+        elif measure_pending and status in {"pending", "open", "in_progress"} and met:
+            continue
         elif status != "satisfied":
             errors.append(f"{label}: resolve the length requirement before delivery (status: {status or '<missing>'}).")
         else:
@@ -709,6 +713,22 @@ def evaluate_delivery(
         add("invalid_completion_status", "Status 'complete' requires stage 'final'.")
 
     plan = progress.get("review_plan")
+    if progress.get("route") == "standard":
+        from standard_review import delivery_check
+        checked = delivery_check(root, progress, artifact, receipt, delivery_message)
+        for flag, finding in zip(checked["flags"], checked["findings"]):
+            add(flag, finding)
+        if checked["findings"] and not checked["ok"]:
+            findings = [*dict.fromkeys([*findings, *checked["findings"]])]
+        intended = read_text(root / delivery_message) if checked["ok"] and actual_message is not None else None
+        observation, issue = inspect_actual_delivery(actual_message, intended)
+        if issue:
+            add(*issue)
+        return {**checked, "ok": not flags, "flags": flags, "findings": findings,
+                "stage": stage, "status": status, "terminal_state": stage == "final" and status == "complete",
+                "delivery_contract_version": contract_version, "warnings": [],
+                "current_contract_checked": contract_version == DELIVERY_CONTRACT_VERSION,
+                "semantic_verification": False, "delivery_observation": observation}
     if isinstance(plan, dict) and plan.get("purpose") == "review_only":
         from review_opinion import delivery_check, receipt_path
         checked = delivery_check(root, progress, artifact)

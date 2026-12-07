@@ -33,6 +33,8 @@ python3 <skill-directory>/scripts/check_delivery.py <task-directory> --require-c
 
 ## 完成研究交付
 
+常规档须在一次独立出口核查通过后，由 `finish` 封存当前稿。回执绑定正式稿、需求与授权原件的原字节，可在同一回执中量测明确的篇幅边界。`check_delivery.py --require-complete` 重核结果绑定及当前字节。未完成的常规稿可用 `check-draft` 检查。
+
 对照有效要求和证据核对实际回答，完成当前版本独立内容审阅、审计和最终验收，必要修正落实到正文。有效负评表示该审阅完成，交付仍需等待必要问题解决。
 
 当前报告通过独立复查后，用该稿件和交付说明调用 `research_finish`，随后交付成稿。稿件改动后，按受影响范围复查，并对当前完整稿件完成独立最终复查。此时，由工具绑定输入及审阅结果，写入 `state/final_delivery.json`；必需工作完成后才进入 `stage: final` 与 `status: complete`。不手写重复回执，也不由作者写一条全局 PASS 替代独立验收。独立检查器用于查看已保留记录，不额外调用内容评审。

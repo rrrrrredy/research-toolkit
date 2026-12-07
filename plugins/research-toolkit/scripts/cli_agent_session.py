@@ -144,6 +144,7 @@ class CLIAgentSession:
             if self.name == "claude":
                 content = result.get("result", "") if result else ""
                 completed = result and not result.get("is_error") and result.get("subtype") == "success"
+                final_reason = result.get("stop_reason") if result else None
             else:
                 parts = list(text_parts.values())
                 last_message = parts[-1].get("messageID") if parts else None
@@ -158,6 +159,7 @@ class CLIAgentSession:
                     "id": run["turn"], "phase": "final_answer", "text": content})
             self.events.put({"kind": "completed", "session": session, "turn": run["turn"],
                 "status": "completed" if code == 0 and completed and not failure else "failed",
+                "finish_reason": final_reason,
                 "raw": {"exit_code": code, "error": failure, "result": result, "finish_reason": final_reason}})
         except Exception as exc:
             try:

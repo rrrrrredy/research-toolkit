@@ -19,13 +19,13 @@
 
 ## 九个工具何时用、何时可忽略
 
-**使用[统一研究入口](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/conduct-research.zh-CN.md)。** 各 Agent 按当前工作读取方法，完成独立审阅、审计和验收。CLI/MCP 按需接入，请求直接使用统一流程，不提供研究档位参数。
+统一入口支持为新建工具管理任务选档。原稿纯审用 `review_only`，限源报告或修订用 `standard`，广泛取证的深度研究用 `deep`。省略 `route` 沿用任务已有流程。[研究入口](conduct-research.zh-CN.md)
 
 下表适用于选择了本地任务管理的情况，MCP 与[共享 CLI](#只用-skill或使用-cli)均可使用。纯 Skill 保留相同研究和独立审阅职责，不必创建这些登记表或回执。
 
 | 工具 | 何时需要 | 何时可跳过调用 |
 | --- | --- | --- |
-| `research_start` | 创建新的本地任务和需求记录；使用完整方法，无需选择档位。 | 已有任务用 `research_status` 恢复，或直接使用 Skill，不创建工具管理的任务。 |
+| `research_start` | 创建本地任务和需求记录，可传 `route`。常规档可传 `source_paths`，省略表示仅使用需求中的材料。修订用 `subject_ref` 指定原稿。 | 已有任务用 `research_status` 恢复，或直接使用 Skill。 |
 | `research_save` | 保存／更新来源、主张、要求与稿件，由 Agent 处理定位到的格式错误。 | 记录与稿件均无变化。 |
 | `research_status` | 恢复本地任务、查看已保存进度或更新记录中的阶段。 | 无需查看或更新进度时；只使用方法的会话可用自己的笔记。 |
 | `research_guide` | 当前上下文尚未包含所需阶段的方法，需要读取时。 | 已直接阅读相应 `SKILL.md` 和 `references/` 文件。 |
@@ -260,13 +260,17 @@ RESEARCH_TOOLKIT_WORKSPACE = "/absolute/path/to/research-tasks"
 
 直接使用 Codex、Claude Code 等 Agent 工具的子 Agent 能力。`research_review` 准备任务并绑定完整需求、报告和原始证据。按当前可用名额分批完成独立审阅、审计与就绪判断。作者和统稿 Agent 不承担这些独立任务。原生委派沿用 Agent 工具已有访问权限。
 
-新建全稿由三个独立上下文覆盖七项视角。第一组审阅需求、结构与深度、读者用途，第二组审阅证据与对抗推理，第三组审阅过程语言和自然表达。按内容补充相关专审。每条发现标明具体视角，有空位再启动下一项任务。[审阅契约](review-completion.zh-CN.md)说明职责及原始结果。
+深度档和已有完整流程由三个独立上下文覆盖七项视角，随后完成审计及验收。常规档做一次当前版本的独立核查，纯审交付一份独立意见。[审阅契约](review-completion.zh-CN.md)
 
 通过 `review` 提交每次真实回复与执行记录。就绪评估 Agent 先独立阅读完整报告，再核对审计结果及实际修订。审计可要求对重要未决发现独立补查。对前段研究做局部审阅时，指明对应单元，单独保存该范围的判断。
 
 MCP 可传 `summary: true`，CLI 可用 `review --summary`，查看进度数量和下一步。`submission_recorded` 确认本次结果已收录，`delivery_ready` 表示整份报告是否可以交付。
 
 ### 可选的自配执行方式
+
+显式选档任务的通用评审后端可在受信任的评审配置中开启 `reasoning_guard`。`total_tokens` 可选，用于核查窗总额。`read_max_tokens`、`final_max_tokens` 分别限制读算请求和意见请求，默认 16,384 和 32,768。`max_steps` 限制请求次数。受支持的常规档端点可用 `tools: true` 开启对冻结材料的分段读取和本地 SQL。文本 API 核查使用 UTF-8 材料，原生宿主可从核查包读取已冻结的二进制原件。
+
+护栏在发送前校验端点和字段。DeepSeek、Z.ai、LongCat 用 `max_tokens`，Kimi 开放平台用 `max_completion_tokens`。LongCat 的固定思考预算沿用服务端设置。纯推理阶段截断时，在有预算的前提下最多聚焦重试一次，保留全文覆盖和规定格式。推理用量计入输出一次。单元冒烟中作者与独立核查共用预算。[DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/) · [Z.ai](https://docs.z.ai/api-reference/llm/chat-completion) · [Kimi](https://platform.kimi.com/docs/api/chat) · [LongCat](https://longcat.chat/platform/docs/api/model-params)
 
 只在主动选用独立命令或端点执行评审时配置这一节。Agent 工具的原生子 Agent 不需要这些配置。
 

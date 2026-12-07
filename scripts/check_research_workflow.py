@@ -1234,6 +1234,8 @@ class RoutedWorkflowTests(unittest.TestCase):
             (root / "terms.csv").write_text("cap,charge\n200000,198000\n", encoding="utf-8")
             workflow.start(workspace, "revision", BRIEF, route="standard", subject_ref="original.md",
                            source_paths=["terms.csv"])
+            work = workflow.status(workspace, "revision", work={"paths": ["original.md"]})["work_context"]
+            self.assertEqual(work["files"]["original.md"].encode("utf-8"), original)
             self.assertFalse(workflow.save_records(workspace, "revision", draft={
                 "path": "original.md", "main": True, "content": "Replace the original."})["ok"])
             report = ("| Cap | Charge | Headroom |\n| --- | --- | --- |\n| 200000 | 198000 | 2000 |\n\n"
@@ -1248,6 +1250,8 @@ class RoutedWorkflowTests(unittest.TestCase):
                 workflow.review(workspace, "revision", [], audit=True)
             first = workflow.review(workspace, "revision", [], include_assignment=True)
             request = first["assignments"][0]["assignment"]
+            inline = workflow.review(workspace, "revision", [])["assignments"][0]["inline_targets"]
+            self.assertEqual(inline["original.md"].encode("utf-8"), original)
             self.assertNotIn("data/source_registry.csv", request["assignment"]["sources"])
             self.assertEqual(request["assignment"]["revision_original"].encode("utf-8"), original)
             self.assertIn("inequalit", request["instructions"])

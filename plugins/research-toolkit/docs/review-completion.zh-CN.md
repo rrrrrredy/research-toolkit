@@ -2,9 +2,17 @@
 
 [English](review-completion.md) | [简体中文](review-completion.zh-CN.md)
 
-本页说明现有 `research_review` 与完成检查如何保留独立工作；实质方法以[角色规范](https://github.com/rrrrrredy/research-toolkit/blob/main/references/subagents-and-review-loop.zh-CN.md)为准。新研究和继续交付采用当前契约，冻结结果保留原契约与历史。
+现有 `research_review` 按保存的档位准备独立任务。冻结计划继续使用原有指派和完成规则。[角色规范](https://github.com/rrrrrredy/research-toolkit/blob/main/references/subagents-and-review-loop.zh-CN.md)
+
+## 常规档出口核查
+
+新建常规档时显式传入档位和授权的 `source_paths`。对修订任务，先把用户原稿放入任务目录，再用 `subject_ref` 绑定。保存正式稿时附真实作者上下文 `draft.host_task`。核查沿用 `artifact`、`evidence_paths` 和 `host_result` 等参数。派审输入按实际送达范围提供冻结需求和当前稿。
+
+读完当前整稿和修订原稿，按需重开决定性证据，复算余量并对照正文否决条件和不等式。短稿完整内联，长稿记录实际读取的含首尾行段。只有覆盖完整且当前版本相符的 `pass` 才能调用 `finish` 封存。`issues_found` 定位需修订问题，`inconclusive` 表示核查仍未完成。更新正式稿后重新冻结并独立核查。
 
 ## 执行独立工作
+
+以下完整评审、审计和验收链适用于深度档与已有完整流程。
 
 Agent 工具运行 Agent，Toolkit 准备输入、保存产出并返回仍待完成的工作。Codex／Claude Code 子 Agent 使用 Agent 工具已有能力，无需另配 API。
 
@@ -69,7 +77,7 @@ Agent 工具运行 Agent，Toolkit 准备输入、保存产出并返回仍待完
 
 计划与结果绑定稿件及所需输入版本。任务中继续保留输入、指令快照、原始回复和执行记录；文本哈希仅规范换行，不改写原研究记录。文件引用须位于任务内并匹配其哈希。
 
-新全稿任务使用 `progress.review_contract: 3` 和 `review_plan.contract_version: 3`。已保存的 v2 任务沿用七路分派及原交付规则。原始评审回复和 v3 新阶段保留在现有审阅日志及冻结任务里。审阅契约编号与交付检查器编号分别管理。
+完整 v3 流程使用 `progress.review_contract: 3` 和 `review_plan.contract_version: 3`。已保存的 v2 任务沿用七路分派及原交付规则。原始评审回复和 v3 阶段保留在审阅日志及冻结任务中。常规档出口独立标记路线，采用原字节 SHA-256。审阅契约编号与交付检查器编号分别管理。
 
 实质修改后保存新稿或来源版本，使用 `revision: true` 处理受影响审阅，保留之前的任务和回复。最终全稿验收覆盖交付正文；历史结果表示当时检查过什么，不自动批准后来的文字。
 

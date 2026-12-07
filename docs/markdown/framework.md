@@ -336,9 +336,15 @@ Read and use the methods directly. New installations leave basic usage recording
 
 Read the conversation and supplied material. Preserve the question, purpose, report's target readers, required objects and comparisons, sources, dates, language, format, depth and explicit exclusions. Separate the user's requirements from your planning choices. Ask together only consequential questions that the context cannot resolve; proceed with unaffected work while an answer is pending. Do not ask the user to schedule agents, repeat known requirements or supervise internal records.
 
-Maintain a working outline that connects questions to evidence, explanations and the eventual report. Begin bounded research assignments when their input is clear. Use the agent tool's native subagents for research and independent review; delegation does not depend on a separately configured API. The lead retains overall direction and judgment, while workers can investigate, calculate, compare, write and assemble substantive contributions. Designate one writer for the main report.
+For a new managed task, pass the appropriate `route` to `start` or `research_start`. For an existing task, recover its route and plan with `status`. An omitted route keeps the existing workflow.
 
-Proceed through meaningful research units and their dependencies. Read and analyze before developing the corresponding argument; obtain independent scrutiny of consequential premises before dependent work treats them as settled. Update the outline and affected assignments when evidence or instructions change. Preserve domestic/overseas, named-object or other explicit coverage when dividing work by analytical question.
+| Route | Work to do |
+| --- | --- |
+| `review_only` | For a supplied manuscript when the deliverable is an independent opinion, keep the original read-only and go directly to the independent assignment. |
+| `standard` | Choose this for a report or revision with a fixed set of sources. State the plan briefly, analyze the supplied originals in the lead window and save a complete draft. Set `source_paths` to the allowed originals, or omit it for material already supplied in the brief. For a revision, bind the original with `subject_ref`. Send each delivery version for one independent exit review. |
+| `deep` | Choose this for extensive research with independent subquestions. Maintain the outline and evidence records, use native research subagents for bounded work, and reserve separate non-author contexts for the full review, audit and acceptance. |
+
+On the deep route and existing full workflow, divide work by real dependencies. Obtain independent scrutiny of consequential premises before relying on them downstream. Each research agent returns concise conclusions, applicability, original locations, counterevidence and open questions, with references to retained work. Designate a single owner for the main manuscript.
 
 ## Develop the complete answer
 
@@ -350,9 +356,9 @@ Once the evidence and calculations are ready, save the first complete draft at t
 
 For a commissioned review of a supplied manuscript, keep the manuscript read-only and deliver the independent reviewer's opinion verbatim. For a managed task, use [review with `purpose: "review_only"`](docs/review-completion.md#review-a-supplied-manuscript).
 
-<!-- current-review -->Three independent non-author review groups cover seven content perspectives.<!-- /current-review -->
+<!-- current-review -->For deep research and the existing full workflow, three independent non-author review groups cover seven content perspectives.<!-- /current-review -->
 
-See the [role assignments](references/subagents-and-review-loop.md#assign-work-by-perspective). Add relevant specialist review. Respect available worker slots and continue queued assignments as slots open. An independent auditor adjudicates the findings against original evidence. A separate agent first checks the complete current report independently, then reconciles its findings with the audit and actual fixes. Seek a fresh check for a consequential unresolved disagreement. Keep the actual replies and failures, and repair necessary findings in the report itself.
+On the full workflow, assign relevant specialist review, independent audit and a separate initial reading followed by reconciliation. In standard review, the independent window reads the current whole draft and any bound original manuscript, then reopens decisive evidence as needed. Recompute differences and headroom and check their agreement with prose, exclusions and inclusive thresholds. Repair definite issues and independently check the new frozen draft. Keep the actual replies and failed attempts. [Role assignments](references/subagents-and-review-loop.md#assign-work-by-perspective)
 
 ## Load the relevant method
 
@@ -369,7 +375,7 @@ Read the method needed for the current action and reuse guidance already loaded 
 
 Detailed examples remain in those methods for use when relevant. Recurring problems can be diagnosed with [gotchas](references/gotchas.md) and [research design lessons](references/postmortem-lessons.md), rather than loading every reference at startup.
 
-Skill-only research uses the agent tool's agents, existing conversation and accessible files; it does not require CLI/MCP ledgers or receipts. Preserve enough original material and work history for substantive handoff and review. CLI/MCP-managed tasks use `status.work` for shared input, `methods` for guidance and `save` for records and artifacts; the tools maintain the [record contract](docs/usage-modes.md#save-research-records-and-drafts). The same research, review, audit and acceptance responsibilities apply to both paths.
+Skill-only research uses the existing conversation, accessible files and the agent tool's native contexts. Apply the same task boundaries, including the independent exit appropriate to the chosen route. Managed tasks can use `status.work` for shared input, `methods` for guidance and `save` for the formal manuscript and any applicable records. [Managed workflow](docs/usage-modes.md#when-to-use-each-tool)
 
 ## Deliver what was completed
 

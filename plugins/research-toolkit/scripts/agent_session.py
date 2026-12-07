@@ -144,7 +144,8 @@ class CodexAgentSession:
                      "turn": turn_id if isinstance(turn_id, str) else None, "raw": raw}
             if not event["session"] or not event["turn"] or not isinstance(status, str) or not status:
                 return {**event, "kind": "error", "error": "Malformed Codex turn/completed: expected threadId, turn.id and turn.status."}
-            return {**event, "kind": "completed", "status": status}
+            return {**event, "kind": "completed", "status": status,
+                    "finish_reason": turn.get("finish_reason", turn.get("stopReason"))}
 
     def close(self):
         self.client.close()

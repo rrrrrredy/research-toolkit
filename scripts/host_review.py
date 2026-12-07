@@ -816,9 +816,8 @@ def accept_result(root, progress, plan, slot, request, request_ref, supplied, se
         invalid = audit.get("review_checks", {}).get(slot["slot_id"], {}).get("result") == "invalid"
         retry = False
         if plan.get("route") == "standard":
-            from standard_review import coverage_gaps
-            value = previous["result_data"]
-            retry = value["verdict"] == "inconclusive" or bool(coverage_gaps(value, request["assignment"]))
+            from standard_review import inspect
+            retry = inspect(root, progress, plan["artifact"])["verdict"] == "inconclusive"
         if not invalid and not retry:
             raise ValueError("This assignment already has a completed result. Retain valid negative results; revise the draft instead of rerunning it.")
     attempt = uuid.uuid4().hex
@@ -1044,6 +1043,7 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
                          "reading_ref": reading_view(root, {**request, **extra}),
                          "assignment_ref": request_ref, "assignment_version": request["assignment_version"],
                          **({"phase": request["phase"]} if "phase" in request else {}),
+                         **({"route": request["route"]} if "route" in request else {}),
                          **({"resume_host_task": request["resume_host_task"]} if "resume_host_task" in request else {}),
                          **({"assignment": request} if include_assignment else {})})
     evaluation = purpose == "evaluation"

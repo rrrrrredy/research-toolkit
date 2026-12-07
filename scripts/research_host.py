@@ -476,12 +476,7 @@ class ResearchHost:
     def _review_prompt(self, job, previous=None):
         assignment = job["assignment"]
         if assignment.get("route") == "standard":
-            request = host_review.load_assignment(self.root, assignment["assignment_ref"]["path"])
-            packet = request["assignment"]
-            inline = {packet["report_path"]: packet["report"]} if packet["targets"][packet["report_path"]]["inline"] else {}
-            original = packet.get("revision_original_path")
-            if original and packet["targets"][original]["inline"]:
-                inline[original] = packet["revision_original"]
+            inline = assignment["inline_targets"]
             return ("Perform only the independent assignment at "
                     + str(safe_path(self.root, assignment["reading_ref"]["path"]))
                     + ". Read all supplied target ranges and the applicable frozen originals. "
@@ -507,6 +502,10 @@ class ResearchHost:
             "A justified negative assessment is a completed result; do not change it to obtain a pass.")
         if assignment.get("phase") == "blind" or assignment["role"] == "verifier":
             prompt += " Use the supplied reading packet and independent evidence. Do not look up other agents' judgments in task logs."
+        if assignment.get("route"):
+            prompt += (" Check one group of consequential decisions per calculation or reading step. "
+                       "Give located arithmetic and the result in the user's specified structure. "
+                       "每次读取或计算集中核验一组可能改变决策的判断，保留依据和算式，按用户要求完成判词。")
         return prompt
 
     def _queue_revision(self, current, findings, evidence_paths, writer_handoff_from):
@@ -638,7 +637,8 @@ class ResearchHost:
             self.drain()
             result = self.reviews["full_report"]
             if not result["delivery_ready"]:
-                return {"status": "blocked", "completed": False, "review_check": result["completion_check"]}
+                return {"status": "blocked", "completed": False, "review_check": result["completion_check"],
+                        **({"stop_reason": result["stop_reason"]} if "stop_reason" in result else {})}
             message = ("研究报告已通过独立复核。" if workflow.normalize_language(self.language) == "zh"
                        else "The research report has passed independent review.")
             finished = workflow.finish(self.workspace, self.task, artifact=artifact, delivery_message=message)
@@ -730,7 +730,17 @@ class ResearchHost:
         self.active.pop((thread, turn))
         prefix = job["prefix"]
         status = "failed" if kind == "error" else event["status"]
+        truncated = (job["kind"] == "review" and job["assignment"].get("route")
+                     and event.get("finish_reason") in {"length", "max_tokens"})
+        if truncated:
+            status = "incomplete"
         content = self._capture(job, status, event.get("raw"))
+        if truncated:
+            reason = "output_truncated" if content.strip() else "length_without_output"
+            self.reviews[job["options"]["scope"]].update(verdict="inconclusive", stop_reason=reason)
+            job["failed"] = True
+            return self.observe({"outcome": "incomplete", "kind": "review", "identity": job["identity"],
+                                 "stop_reason": reason, "execution": prefix + "/execution.json"})
         try:
             if status != "completed" or not content.strip():
                 detail = event.get("error") or event.get("raw", {}).get("error")

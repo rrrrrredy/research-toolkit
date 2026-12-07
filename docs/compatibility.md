@@ -4,7 +4,7 @@
 
 ## Current review contract
 
-New full-report tasks use review contract 3. They group the seven content perspectives across three independent contexts, add domain specialists where needed and keep audit and final checking independent. Delivery binds the current report and the independent results that establish completion. Saved contract 2 plans retain their own assignments and completion rules.
+The existing full workflow and explicit `deep` use review contract 3 for new reports. Explicit `standard` and `review_only` have their own independent exit. Omit `route` to preserve the current workflow or resume the saved route. Saved plans keep their assignments and completion rules. Choose a different route by starting a separate task when review work is already in progress.
 
 ## The v2 completion contract
 

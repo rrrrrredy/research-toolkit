@@ -60,12 +60,15 @@ def fake_codex(mode):
             content = "Partial observation." if disconnect else "The source supports twelve shipments."
             if mode == "complete":
                 content, roles[thread] = complete_response(params["input"][0]["text"], Path(params["cwd"]))
+            if mode == "routed-truncated":
+                content = ""
             emit(method="item/completed", params={"threadId": thread, "turnId": turn,
                 "item": {"type": "agentMessage", "id": "message", "phase": "final_answer", "text": content}})
             if disconnect:
                 return
             emit(method="turn/completed", params={"threadId": thread,
-                "turn": {"id": turn, "status": "completed"}})
+                "turn": {"id": turn, "status": "completed",
+                         **({"finish_reason": "length"} if mode == "routed-truncated" else {})}})
 
 
 def complete_response(prompt, workdir):
@@ -227,7 +230,7 @@ def check_continuation(workspace):
     root = workspace / "case"
     workflow.start(workspace, "case", {"question": "What did the depot ship?", "audience": "Manager",
         "scope": "A single depot record", "output": "Two notes", "depth": "One paragraph per finding",
-        "evidence_standard": "Read the full supplied depot record."})
+        "evidence_standard": "Read the full supplied depot record."}, route="deep")
     workflow.save_text(root, "depot.md", "The depot shipped twelve units.")
     require(workflow.save_records(workspace, "case", sources=[{"source_id": "S1", "title": "Depot record",
         "url": "https://example.org/depot", "source_type": "primary", "read_scope": "full_text",
@@ -261,7 +264,7 @@ def check_completion(workspace):
     origin = "external:imported-draft"
     workflow.start(workspace, task, {"question": "What did the depot ship?", "audience": "Inventory manager",
         "scope": "A single depot record", "output": "A sourced finding", "depth": "A complete sourced paragraph",
-        "evidence_standard": "Read the full supplied depot record."})
+        "evidence_standard": "Read the full supplied depot record."}, route="deep")
     workflow.save_text(root, "depot.md", "The depot shipped twelve units.")
     require(workflow.save_records(workspace, task,
         sources=[{"source_id": "S1", "title": "Depot record", "url": "https://example.org/depot", "source_type": "primary",
@@ -373,6 +376,15 @@ def check_routed_completion(workspace):
         require(len(starts) == 1 and starts[0]["kind"] == "review", starts)
         require(starts[0]["execution_id"] != "route-parent", starts)
     require((root / "state/final_delivery.json").exists(), root)
+    topic = "standard-host-truncated"
+    workflow.start(workspace, topic, BRIEF, route="standard")
+    workflow.save_records(workspace, topic, draft={"path": "final.md", "host_task": "route-parent",
+                          "content": "# Findings\nThe supplied decision is supported.\n"})
+    with (patch.object(agent_session, "executable_for", return_value=command("codex", "routed-truncated")),
+          research_host.ResearchHost(workspace, topic, host="codex") as executor):
+        status = executor.complete()
+        require(not status["completed"] and status["stop_reason"] == "length_without_output", status)
+        require(executor.reviews["full_report"]["verdict"] == "inconclusive", status)
 
 
 def main():

@@ -9,6 +9,8 @@ For continuation, use [task continuity](task-continuity.md). The [state referenc
 <!-- method:brief -->
 ## 1. Research Brief Gate
 
+For a new managed task, select `review_only` for a supplied manuscript, `standard` for a bounded report or revision, or `deep` for extensive research. Standard records the question, requested output and authorized task-relative sources, then saves the first formal draft. Pure review can go straight to its independent assignment. The staged prerequisites, registries and dependencies below apply to deep and existing full workflows.
+
 Before collecting sources, use the conversation and materials to propose what the research will cover, which questions it will answer, and what the user will receive. Explain coverage with actual subjects and outcomes with concrete comparisons, explanations and evidence. The agent assembles this plan and owns execution; the user supplies decisions that depend on their needs.
 
 Establish the following from context; this is an internal planning checklist, not a questionnaire to send to the user:

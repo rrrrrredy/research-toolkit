@@ -94,7 +94,9 @@ def delivery_check(root, progress, artifact=None):
 
 def review_opinion(root, progress, evidence_paths, artifact, revision, include_assignment, host_result):
     packet, bindings = snapshot(root, artifact, evidence_paths)
-    version = digest({"purpose": "review_only", "bindings": bindings, "packet": packet})
+    explicit = progress.get("route") == "review_only"
+    marker = {"route": "review_only"} if explicit else {}
+    version = digest({"purpose": "review_only", "bindings": bindings, "packet": packet, **marker})
     old = progress.get("review_plan")
     if old is not None and old.get("input_version") != version and (not revision or host_result is not None):
         raise ValueError("The reviewed input changed. Prepare the current version with revision=true before submitting its independent review.")
@@ -107,7 +109,7 @@ def review_opinion(root, progress, evidence_paths, artifact, revision, include_a
         # A single opinion reuses the existing native slot contract without report audit/acceptance slots.
         plan = {"contract_version": 2, "purpose": "review_only", "scope": "review_only", "artifact": artifact,
                 "artifact_sha256": bindings[artifact], "input_version": version, "input": input_ref, "bindings": bindings,
-                "slots": [SLOT], "instructions": {"reviewer": INSTRUCTIONS}, "audit_required": False}
+                "slots": [SLOT], "instructions": {"reviewer": INSTRUCTIONS}, "audit_required": False, **marker}
         if old:
             native.frozen(root, "reviews/plans/" + digest(old) + ".json", old)
         native.frozen(root, "reviews/plans/" + digest(plan) + ".json", plan)
@@ -126,7 +128,7 @@ def review_opinion(root, progress, evidence_paths, artifact, revision, include_a
     if not selected:
         return {**result, "action_required": "host_agents", "assignments": [{
             **SLOT, "assignment_ref": ref, "assignment_version": request["assignment_version"],
-            "reading_ref": reading_view(root, request), **({"assignment": request} if include_assignment else {}),
+            "reading_ref": reading_view(root, request), **marker, **({"assignment": request} if include_assignment else {}),
         }]}
 
     text, receipt = checked_opinion(root, progress, plan)

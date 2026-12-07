@@ -52,7 +52,9 @@ The same sources serve lead agents, research workers, assembling agents and revi
 
 ## Review and acceptance
 
-<!-- current-review -->Three independent non-author review groups cover seven content perspectives.<!-- /current-review -->
+Use the pure review route for a supplied manuscript and a single version-bound independent check for a standard report or revision. The review sequence below applies to deep and existing full workflows. [Select a managed route](usage-modes.md#when-to-use-each-tool)
+
+<!-- current-review -->For deep research and the existing full workflow, three independent non-author review groups cover seven content perspectives.<!-- /current-review -->
 
 See the [review contract](review-completion.md#conduct-the-independent-work). Add domain specialists as needed. A separate auditor checks substantive reviews, consequential findings and passed-content samples. On the first final check, a separate Agent makes an independent assessment of the current full report before seeing earlier verdicts, then checks the audit and actual corrections. The Agent delivers the report when the final check passes.
 

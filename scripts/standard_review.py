@@ -33,7 +33,8 @@ evidence_path and impact; add table_location when applicable), using [] if there
 
 
 def snapshot(root, progress, artifact, evidence_paths):
-    from check_delivery import inspect_jsonl_text
+    from check_delivery import (REQUIREMENT_DECISION_STATUSES, inspect_csv_text, inspect_jsonl_text,
+                                reading_evidence_target)
     if brief_missing(progress):
         raise ValueError("Supply the standard task question and requested output before independent review.")
     current = progress.get("current_artifact", {})
@@ -64,6 +65,26 @@ def snapshot(root, progress, artifact, evidence_paths):
     rows, errors = inspect_jsonl_text(requirements, "Requirement")
     if errors:
         raise ValueError("; ".join(errors))
+    required = [row for row in rows if row.get("status") not in REQUIREMENT_DECISION_STATUSES
+                and ("reading_requirement" in row or "required_source_ids" in row)]
+    required_reading = {}
+    if required:
+        registry = "data/source_registry.csv"
+        source_rows, errors = inspect_csv_text(read(registry).decode("utf-8"), registry, ("source_id",))
+        if errors:
+            raise ValueError("; ".join(errors))
+        by_id = {row["source_id"]: row for row in source_rows}
+        for row in required:
+            references = []
+            for source_id in row.get("required_source_ids", []):
+                source = by_id.get(source_id, {})
+                refs = list(dict.fromkeys(filter(None, [source.get("evidence_path"),
+                    reading_evidence_target(source.get("read_evidence")), reading_evidence_target(source.get("url"))])))
+                if not refs:
+                    raise ValueError(f"Required source {source_id} needs a local original within source_paths.")
+                standard_paths(root, progress, refs)
+                references.append(refs)
+            required_reading[row.get("requirement_id", row.get("id"))] = references
     report = target(artifact)
     subject = progress.get("subject")
     revision = {}
@@ -90,7 +111,7 @@ def snapshot(root, progress, artifact, evidence_paths):
                 raise ValueError(f"Frozen original changed: {name}.")
             originals[name] = {"path": frozen_path, "sha256": bindings[name]}
             bindings[frozen_path] = bindings[name]
-    return {"task": task, "requirements": requirements,
+    return {"task": task, "requirements": requirements, "required_reading_paths": required_reading,
             "effective_requirements": rows, "report_path": artifact, "report": report,
             "targets": targets, **revision, "sources": sources, "source_files": originals,
             "external_search": False}, bindings
@@ -109,6 +130,13 @@ def coverage_gaps(value, packet):
         if end < target["lines"]:
             pending.append(path)
     return pending
+
+
+def target_texts(packet):
+    texts = {packet["report_path"]: packet["report"]}
+    if "revision_original_path" in packet:
+        texts[packet["revision_original_path"]] = packet["revision_original"]
+    return texts
 
 
 def active_requirements(packet):
@@ -149,6 +177,11 @@ def validate(value, request):
                    for row in requirements.values())
             or value["verdict"] == "pass" and requirements.keys() != active):
         raise ValueError("A pass needs a location and basis for every active requirement.")
+    if value["verdict"] == "pass":
+        checked = {item["path"] for item in value["checks"]}
+        for key, references in packet.get("required_reading_paths", {}).items():
+            if any(not checked.intersection(paths) for paths in references):
+                raise ValueError(f"Record the independent checks at each required original for {key}.")
 
 
 def review(root, progress, evidence_paths, artifact, include_assignment, host_result):
@@ -187,10 +220,11 @@ def review(root, progress, evidence_paths, artifact, include_assignment, host_re
     checked = inspect(root, progress, artifact)
     assignments = []
     if not checked["completed_slots"] or checked["verdict"] == "inconclusive":
+        inline = {path: text for path, text in target_texts(packet).items() if packet["targets"][path]["inline"]}
         assignments.append({**SLOT, "route": "standard", "assignment_ref": ref,
                             "assignment_version": request["assignment_version"],
                             "reading_ref": reading_view(root, request),
-                            **({"assignment": request} if include_assignment else {})})
+                            **({"assignment": request} if include_assignment else {"inline_targets": inline})})
     return {"task_directory": str(root), "route": "standard", "scope": "full_report", "input_version": version,
             "assignments": assignments, "reviews_complete": checked["completed_slots"] == 1,
             "delivery_ready": checked["ok"], "verdict": checked["verdict"],
@@ -225,8 +259,16 @@ def inspect(root, progress, artifact):
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         return {**result, "flags": ["standard_review_pending_or_changed"], "findings": [str(exc)]}
     gaps = coverage_gaps(value, request["assignment"])
-    verdict = "inconclusive" if gaps else value["verdict"]
+    missing_evidence = []
+    if "tool_coverage" in capture:
+        delivered = capture["tool_coverage"]
+        gaps = sorted(set(gaps) | set(coverage_gaps({"coverage": delivered}, request["assignment"])))
+        used = {item["path"] for item in value["checks"]} | {item["evidence_path"] for item in value["findings"]}
+        missing_evidence = [name for name in sorted(used) if name in delivered and not delivered[name]]
+    verdict = "inconclusive" if gaps or missing_evidence else value["verdict"]
     findings = (["Incomplete manuscript coverage: " + ", ".join(gaps)] if gaps else [])
+    if missing_evidence:
+        findings.append("Cited material was not delivered to this window: " + ", ".join(missing_evidence))
     findings += [f"{item['location']}: {item['basis']} ({item['impact']})" for item in value["findings"]]
     return {**result, "ok": verdict == "pass", "verdict": verdict, "completed_slots": 1,
             "selected_attempts": {SLOT["slot_id"]: row["attempt_id"]}, "review_response": row["response"],

@@ -74,10 +74,12 @@ def routing_view(progress):
             "external_search": False} if route == "standard" else {})}}
 
 
-def standard_paths(root, progress, requested):
+def standard_paths(root, progress, requested, *, with_subject=False):
     if not isinstance(requested, list) or any(not nonempty(name) for name in requested):
         raise ValueError("evidence_paths must list authorized task-relative files.")
-    allowed = progress["source_paths"]
+    allowed = list(progress["source_paths"])
+    if with_subject and progress.get("subject"):
+        allowed.append(progress["subject"]["path"])
     for name in [*allowed, *requested]:
         _, relative = material_path(root, name)
         if relative != name or relative not in allowed:
@@ -96,13 +98,20 @@ def protected_material(root, progress, target):
 
 
 def standard_work(root, progress, work):
+    import hashlib
     from task_context import task_inputs
     if not isinstance(work, dict) or set(work) - {"question", "paths"}:
         raise ValueError("Standard work accepts question and authorized paths. Use deep for research units and dependencies.")
-    names = standard_paths(root, progress, work.get("paths", []))
-    files = {name: safe_path(root, name).read_text(encoding="utf-8")
-             for name in (work.get("paths") or names)}
+    names = standard_paths(root, progress, work.get("paths", []), with_subject=True)
+    files, bindings = {}, {}
+    for name in work.get("paths") or names:
+        data = safe_path(root, name).read_bytes()
+        checksum = hashlib.sha256(data).hexdigest()
+        subject = progress.get("subject")
+        if subject and name == subject["path"] and checksum != subject["sha256"]:
+            raise ValueError("The bound revision original changed. Restore the supplied original bytes.")
+        files[name], bindings[name] = data.decode("utf-8"), checksum
     inputs = task_inputs(root)
     return {"task": inputs["task"], "requirements": inputs["requirements"],
             "question": work.get("question", progress["brief"].get("question")),
-            "files": files, "inputs": {name: raw_sha256(safe_path(root, name)) for name in files}}
+            "files": files, "inputs": bindings}
