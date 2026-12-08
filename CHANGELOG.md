@@ -6,9 +6,9 @@ Released changes are grouped by tag. `Unreleased` describes work not yet include
 
 ## Unreleased
 
-## v3.3.0 — 2026-12-07
+## v3.3.0 — 2026-12-08
 
-Draft for review. Explicit task routes separate early research from exit review. Limited reports can go directly from the first formal draft to a version-bound independent review, and commissioned reviews can seal the original opinion. Configured API reviews can bound individual requests and retry one truncated reasoning response within their allowance.
+Explicit task routes separate early research from exit review. Limited reports can go directly from the first formal draft to a version-bound independent review, and commissioned reviews can seal the original opinion. Configured API reviews bound each request and can retry reasoning-only truncation once. They record usage per request and allow one format correction against the same frozen assignment and budget.
 
 [English release notes](docs/releases/v3.3.0.md) · [中文发布说明](docs/releases/v3.3.0.zh-CN.md)
 
