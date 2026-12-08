@@ -33,6 +33,8 @@ New and continued deliveries follow the applicable [review contract](review-comp
 
 ## Research delivery completion
 
+For `standard`, `finish` seals the current manuscript only after one independent exit review passes. The receipt binds raw bytes of the draft, requirements and authorized originals. Explicit length constraints can be measured in this receipt. `check_delivery.py --require-complete` rechecks the signed result and current bytes. Use `check-draft` for an unfinished standard manuscript.
+
 Reconcile the actual answer with effective requirements and evidence. Complete current-version independent content reviews, audit and final acceptance, resolving necessary corrections in the report. A valid negative review completes that review but leaves delivery pending.
 
 Once the current report passes independent checks, call `research_finish` with the artifact and delivery message, then deliver the report. A changed report needs current-version review and independent final checking. The operation binds inputs and review results, writes `state/final_delivery.json`, and enters `stage: final` with `status: complete` only when the required work is complete. Do not hand-write a duplicate receipt or author a global PASS to replace independent acceptance. Use the standalone checker when inspecting retained records; it is not another content-review invocation.

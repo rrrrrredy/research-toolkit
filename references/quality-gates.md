@@ -4,6 +4,8 @@
 
 Use these outcomes when advancing a research unit and before delivering the whole report. Detailed role methods are maintained in [subagents and review](subagents-and-review-loop.md); this page does not define a second review process.
 
+The staged gates below apply to deep and existing full workflows. Standard uses one independent exit check of the frozen current manuscript, any bound revision original and the decisive evidence. A changed manuscript needs a current-version check. Review-only delivery uses the unchanged original and a sealed independent opinion in the requested format.
+
 ## Before Collection
 
 The question, reader, intended use, required coverage, evidence and output expectations are understood from the request and context. Consequential unresolved choices remain visible and only dependent work waits. The working outline identifies the questions to develop, research ownership and real dependencies; it can change as evidence arrives.

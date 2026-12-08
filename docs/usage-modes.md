@@ -19,17 +19,17 @@ Reading and applying the methods needs no Python or vendor CLI. Use the Agent to
 
 ## When to use each tool
 
-**Use the [single research entry](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/conduct-research.md).** Agents load methods for their work and complete independent review, audit and acceptance. CLI/MCP are optional. Requests use the shared workflow without a mode-selection argument.
+Use the shared research entry and choose a route for new managed work. Use `review_only` for a supplied manuscript when only independent findings are requested, `standard` for a bounded report or revision, and `deep` for extensive research. Omit `route` to continue the task's existing workflow. [Research entry](conduct-research.md)
 
 The table applies when you choose the managed local workflow, through MCP **or the [shared CLI](#skill-only-and-cli-fallback)**. Skill-only use keeps the same research and independent assessment responsibilities without creating these registries or receipts.
 
 | Tool | When it is needed | When you can skip the call |
 | --- | --- | --- |
-| `research_start` | Create a new managed task and its brief using the complete methods, without a profile choice. | Resume an existing task with `research_status`, or apply the Skill directly without a managed task. |
+| `research_start` | Create a managed task and brief with optional `route`. Standard accepts `source_paths` (omit for brief-only material) and `subject_ref` for a revision original. | Resume an existing task with `research_status`, or apply the Skill directly without a managed task. |
 | `research_save` | Save/update sources, claims, requirements and drafts; correct located format errors. | No record or draft changes. |
 | `research_status` | Resume a managed task, inspect saved progress, or change its recorded stage. | You do not need to read or update progress; a methods-only session can use its own notes. |
 | `research_guide` | Retrieve the method for a stage when it is not already available in context. | Read the relevant `SKILL.md` and `references/` files directly. |
-| `research_review` | Prepare native-agent review, audit and acceptance assignments; retain real responses and bound inputs. | Reuse valid complete results for unchanged inputs; continue unfinished work. |
+| `research_review` | Prepare the independent assignment for the current route and retain the real response and version-bound inputs. | Reuse valid complete results for unchanged inputs or continue unfinished work. |
 | `research_check_updates` | Read a registered public release log and locate affected claims/report passages. | No new-source question or no registered release log. |
 | `research_check_draft` | Check current draft records and explicit length bounds without model calls or a delivery receipt. | Optional before review/finish; inspect sources and meaning separately. |
 | `research_finish` | Complete a managed task by checking the current report and its delivery requirements. | For Skill-only use, complete independent review, audit and acceptance and deliver the requested report and citations; no tool receipt is required. |
@@ -261,13 +261,17 @@ Reviews retain the full task, report and relevant source files, not just URLs. N
 
 Use the subagent capability already present in Codex, Claude Code or the chosen agent tool. `research_review` prepares assignments and binds the complete task, report and original evidence. Run independent review, audit and readiness assessment in stages that fit the available slots. The author and assembling agents stay outside these independent contexts. Native delegation uses the agent tool's existing access.
 
-New full reports use three independent contexts covering all seven perspectives. One covers requirements, structure and depth, and reader usefulness. Another covers evidence and adversarial reasoning. The third covers process language and natural expression. Add relevant specialist review. Each finding retains its perspective. Start further assignments when slots free up. The [review contract](review-completion.md) specifies the roles and retained results.
+Deep and existing full-workflow reports use three independent contexts covering seven perspectives, followed by audit and acceptance. Standard has one independent current-version check. Pure review uses one independent opinion. [Review contract](review-completion.md)
 
 Submit each actual response and execution record through `review`. The readiness agent first examines the complete report independently of the other findings and then reconciles with the audit and actual fixes. The audit may call for fresh verification of consequential unresolved findings. For an early review, identify its research unit and keep that evidence separate from whole-report assessment.
 
 Use `summary: true` in MCP or `review --summary` in the CLI for progress counts and the next action. `submission_recorded` confirms receipt of the current result, while `delivery_ready` describes the entire report.
 
 ### Optional configured execution
+
+For an explicit route, a trusted generic reviewer can opt into `reasoning_guard` in its reviewer configuration. Set `total_tokens` for an optional window allowance, `read_max_tokens` and `final_max_tokens` for individual requests, and `max_steps` for a request count limit. Default per-request limits are 16,384 for a tool-first step and 32,768 for the opinion. `tools: true` enables bounded local reading and SQL on supported standard-review endpoints. The text API uses UTF-8 materials. Native assignments can link frozen binary originals.
+
+The guard validates the endpoint and supported fields before sending. DeepSeek, Z.ai and LongCat use `max_tokens`. The Kimi API platform uses `max_completion_tokens`. LongCat's fixed thinking budget is left at its service setting. A response cut off during pure reasoning can receive one budgeted retry that retains coverage and asks for concise verification. The configured budget accounts for reasoning as part of completion usage. The one-unit smoke shares an allowance between its author and independent review. [DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/) · [Z.ai](https://docs.z.ai/api-reference/llm/chat-completion) · [Kimi](https://platform.kimi.com/docs/api/chat) · [LongCat](https://longcat.chat/platform/docs/api/model-params)
 
 Use this only when choosing a separate command or endpoint to execute review. It is not the setup for native subagents.
 

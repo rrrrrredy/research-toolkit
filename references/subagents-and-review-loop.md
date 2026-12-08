@@ -31,7 +31,7 @@ The agent tool manages launching, waiting, messages, cancellation and recovery. 
 <!-- method:review -->
 ## Assign Work by Perspective
 
-Every complete report covers the seven perspectives below. New reports assign three independent, non-author contexts: requirements, structure and depth, and reader usefulness in one group, evidence and adversarial reasoning in one, and process language and natural expression in one. Add separate specialist review where the report makes consequential specialized claims. Use native subagents; author self-checks do not replace these assignments. Independence concerns the context and production role, not a different vendor or outside person.
+Deep research and the existing full workflow cover the seven perspectives below using three independent non-author contexts. Group requirements, structure and depth with reader usefulness, evidence with adversarial reasoning, and process language with natural expression. Add specialist review for consequential domain claims. Standard uses a single independent current-version exit review. Pure review delivers its independent opinion. Independence comes from the separate context and production role.
 
 | Perspective | Method and required output |
 | --- | --- |
@@ -47,6 +47,8 @@ Every complete report covers the seven perspectives below. New reports assign th
 Start each review group in a fresh independent context that reads the complete current report, original request and effective changes, and the original evidence relevant to the assignment. Do not seed it with the author's self-rating, other initial reviewers' judgments, expected scores or a preferred review result. Relevant substantive research analyses remain available. Return revisions to that group's original context, reusing completed reading and analysis and examining the changes and their effect on the current whole report. If that context cannot continue, hand its original assessment and actually reviewed input to a new independent context. A local premise review names its limited scope and cannot substitute for final whole-report review. Review the artifact in its delivery format, including portable citations and table/figure meaning.
 
 ## Shared Assignment
+
+Focus each read or calculation on one consequential group of claims. Reopen original evidence, recompute table differences, and compare narrative exclusions and inequality boundaries with the table. Include the conflicting passage, table entry, arithmetic difference and decision impact. Check complete coverage and the user's requested table or item format before submitting the verdict. If the host reports an incomplete turn, keep its actual status and finish the pending check with the frozen input.
 
 Provide the question, reader, effective requirements, actual artifact and input versions, original-material access, assigned perspective and required output. The reviewer reports what was examined, locatable observations and their basis. Each finding identifies its location, applicable requirement, evidence, impact and severity, separating required corrections from optional preferences. When no defect is found, explain the supporting checks instead of returning a generic PASS.
 

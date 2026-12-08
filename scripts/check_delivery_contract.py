@@ -59,6 +59,35 @@ class DeliveryContractTests(unittest.TestCase):
         kwargs.setdefault("contract_version", 2)
         return checker.evaluate_delivery(self.root, **kwargs)
 
+    def test_standard_exit_binds_raw_current_artifact_and_mechanical_requirement(self):
+        from check_research_workflow import BRIEF, import_standard, standard_response
+        import research_workflow as workflow
+        workspace = self.root.parent
+        task = "standard-delivery"
+        started = workflow.start(workspace, task, BRIEF, route="standard")
+        root = Path(started["task_directory"])
+        saved = workflow.save_records(workspace, task,
+            draft={"path": "final.md", "content": "# Decision\r\n\r\nUses 76 boxes.\r\n",
+                   "host_task": "actual-author"}, requirements=[{
+                "requirement_id": "R1", "summary": "Whole-artifact length requirement.", "status": "pending",
+                "length_constraint": {"unit": "whitespace_words", "scope": "whole_artifact", "max": 15},
+            }])
+        self.assertTrue(saved["ok"], saved)
+        self.assertTrue(workflow.check_draft(workspace, task)["ok"])
+        prepared = workflow.review(workspace, task, [], include_assignment=True)
+        request = prepared["assignments"][0]["assignment"]
+        response = standard_response(request)
+        response["requirements"]["R1"] = {"location": "Whole artifact", "basis": "Fewer than 15 words."}
+        self.assertTrue(import_standard(workspace, task, prepared, response)["delivery_ready"])
+        self.assertTrue(workflow.finish(workspace, task, "See the completed decision memo.")["completed"])
+        checked = checker.evaluate_delivery(root, require_complete=True)
+        self.assertTrue(checked["ok"], checked)
+        self.assertTrue(checked["length_checks"][0]["bounds_met"])
+        self.assertIn('"pending"', (root / "state/requirements.jsonl").read_text(encoding="utf-8"))
+        manuscript = root / "final.md"
+        manuscript.write_bytes(manuscript.read_bytes().replace(b"\r\n", b"\n"))
+        self.assertFalse(checker.evaluate_delivery(root, require_complete=True)["ok"])
+
     def progress(self, **updates):
         path = self.root / "state/progress.json"
         value = json.loads(path.read_text(encoding="utf-8"))

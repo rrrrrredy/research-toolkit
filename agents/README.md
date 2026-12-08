@@ -30,7 +30,7 @@ The [Agent execution adapter](../docs/usage-modes.md#agent-host-execution) share
 
 In agent tools such as Codex and Claude Code, use the agent tool's own subagent tools for research, assembly and independent assessment. No separate API setup is required. Follow the [shared handoff methods](../references/subagents-and-review-loop.md): give each worker current requirements, the bounded question and accessible originals; retain complete contributions and actual agent identities.
 
-<!-- current-review -->Three independent non-author review groups cover seven content perspectives.<!-- /current-review -->
+<!-- current-review -->For deep research and the existing full workflow, three independent non-author review groups cover seven content perspectives.<!-- /current-review -->
 
 Add relevant domain review, independent audit and a separate readiness assessment. Run assignments within the host's available worker slots. When CLI/MCP manages the task, `review` prepares and records this work, and `finish` records terminal delivery once the current report passes the independent final check. [Review guide](../docs/review-completion.md).
 

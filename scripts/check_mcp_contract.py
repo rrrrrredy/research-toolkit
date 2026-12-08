@@ -132,8 +132,15 @@ async def verify(base):
         for tool in tools.tools:
             assert "profile" not in tool.input_schema.get("properties", {})
             assert tool.input_schema["additionalProperties"] is False
+        standard = await call("research_start", {"task": "limited-route", "route": "standard",
+            "brief": {"question": "Recompute the supplied terms", "output": "Markdown memo"}})
+        assert standard["ready_for_collection"] and standard["routing"]["source_paths"] == []
+        saved_standard = await call("research_status", {"task": "limited-route", "stage": "draft"})
+        assert saved_standard["progress"]["route"] == "standard"
+        await call("research_start", {"task": "limited-route", "brief": {}, "route": "deep"}, error=True)
         topic = "opinion-only"
-        review_start = await call("research_start", {"task": topic, "brief": BRIEF, "language": "zh"})
+        review_start = await call("research_start", {"task": topic, "brief": BRIEF, "language": "zh",
+            "route": "review_only"})
         review_root = Path(review_start["task_directory"])
         original = b"# Terms\r\nA positive addition necessarily exceeds the cap.\r\n"
         (review_root/"subject.md").write_bytes(original)
@@ -141,6 +148,7 @@ async def verify(base):
                                            encoding="utf-8")
         pure = {"task": topic, "artifact": "subject.md", "evidence_paths": ["cost.md"], "purpose": "review_only",
                 "include_assignment": True}
+        await call("research_review", {**pure, "purpose": "report_delivery"}, error=True)
         prepared = await call("research_review", pure)
         assert prepared["completed"] is False and len(prepared["assignments"]) == 1
         job = prepared["assignments"][0]

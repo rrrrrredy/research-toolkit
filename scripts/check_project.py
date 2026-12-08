@@ -35,6 +35,7 @@ RUNTIME = (
     'scripts/check_profiles_reviewers.py',
     'scripts/check_usage_sharing.py',
     'scripts/check_host_execution.py',
+    'scripts/check_reasoning_guard.py',
     'scripts/build_plugin.py --check',
     'scripts/check_plugin_build.py',
     'scripts/check_mcp_contract.py',

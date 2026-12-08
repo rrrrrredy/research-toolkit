@@ -29,7 +29,7 @@
 
 在 Codex、Claude Code 等 Agent 工具中，直接使用其子 Agent 工具完成研究、统稿和独立审阅，无需另配 API。按[共同交接方法](../references/subagents-and-review-loop.zh-CN.md)提供当前要求、有边界的问题和可读原件，保留完整贡献及实际执行 Agent 的身份。
 
-<!-- current-review -->三个独立的非作者评审组覆盖七个内容视角。<!-- /current-review -->
+<!-- current-review -->深度研究与已有完整流程由三个独立的非作者评审组覆盖七个内容视角。<!-- /current-review -->
 
 另做相关领域专审、独立审计和单独的就绪评估。按宿主当前可用的工作名额分批执行。由 CLI／MCP 管理任务时，`review` 准备并记录这些工作，`finish` 在当前报告通过独立最终复查后记录交付完成。[审阅指南](../docs/review-completion.zh-CN.md)。
 

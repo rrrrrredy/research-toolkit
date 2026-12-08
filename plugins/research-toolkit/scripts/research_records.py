@@ -189,6 +189,16 @@ def save_records(root, sources=None, claims=None, requirements=None, draft=None,
                 raise ValueError("draft: use path and optional content/complete/main/kind/based_on/host_task/unit_id/depends_on/handoff/question; complete records draft or unit completeness, not delivery approval.")
             name = draft.get("path")
             path = safe_path(root, name)
+            route = progress.get("route")
+            if route == "review_only":
+                raise ValueError("The review_only route delivers the sealed opinion. Keep the supplied manuscript read-only.")
+            if route == "standard":
+                from research_routes import protected_material
+                protected_material(root, progress, path)
+                if draft.get("unit_id") or draft.get("depends_on"):
+                    raise ValueError("Use the standard draft directly. Research units and dependencies belong to deep.")
+                if name == "final.md" and "main" not in draft and not progress.get("current_artifact"):
+                    draft = {**draft, "main": True}
             target_name = path.relative_to(root.resolve()).as_posix()
             protected = {"state", "data", "logs", "reviews"}
             if (name.split("/")[0] in protected or target_name.split("/")[0] in protected

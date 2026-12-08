@@ -1160,6 +1160,147 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(base64.b64decode(capture["raw_output_base64"]["stdout"]), b"broken \xff")
 
 
+def standard_response(request, *, verdict="pass", coverage=None):
+    packet = request["assignment"]
+    source = next(iter(packet["sources"]), "state/task_spec.md")
+    return {
+        **{key: request[key] for key in ("input_version", "assignment_version")},
+        "verdict": verdict, "basis": "Compared the stated decision to the evidence and the recomputed headroom.",
+        "coverage": coverage or {},
+        "checks": [{"path": source, "location": "cap and current cost", "basis": "200000 - 198000 = 2000"}],
+        "requirements": {},
+        "findings": [{"location": "Conclusion", "table_location": "Headroom row",
+                      "evidence_path": source, "basis": "200000 - 198000 = 2000",
+                      "impact": "The prose incorrectly rules out additions within 2000."}] if verdict == "issues_found" else [],
+    }
+
+
+def import_standard(workspace, task, prepared, response, *, host_task="standard-independent"):
+    root = workspace / task
+    job, = prepared["assignments"]
+    (root / "mock-response.json").write_text(json.dumps(response), encoding="utf-8")
+    (root / "mock-execution.json").write_text(json.dumps({"status": "completed", "host_task": host_task,
+        "assignment_version": job["assignment_version"]}), encoding="utf-8")
+    return workflow.review(workspace, task, [], host_result={"slot_id": job["slot_id"], "host_task": host_task,
+        "response_path": "mock-response.json", "execution_path": "mock-execution.json"})
+
+
+class RoutedWorkflowTests(unittest.TestCase):
+    def test_cli_route_defaults_and_resume_preserve_legacy(self):
+        with tempfile.TemporaryDirectory() as folder:
+            workspace = Path(folder)
+            started = workflow.dispatch("start", {"task": "standard", "route": "standard",
+                "brief": {"question": "Compare supplied terms", "output": "Decision memo"}}, workspace)
+            self.assertTrue(started["ready_for_collection"])
+            self.assertEqual(started["routing"]["source_paths"], [])
+            resumed = workflow.start(workspace, "standard", {})
+            self.assertEqual(resumed["routing"], started["routing"])
+            self.assertEqual(workflow.status(workspace, "standard", stage="draft")["progress"]["stage"], "draft")
+            with self.assertRaisesRegex(ValueError, "route"):
+                workflow.start(workspace, "standard", {}, route="deep")
+
+            legacy = workflow.start(workspace, "legacy", {"question": "Compare supplied terms"})
+            self.assertNotIn("routing", legacy)
+            self.assertFalse(legacy["ready_for_collection"])
+            chosen = workflow.start(workspace, "legacy", {"output": "Decision memo"}, route="standard")
+            self.assertTrue(chosen["ready_for_collection"])
+            deep = workflow.start(workspace, "deep", BRIEF, route="deep")
+            self.assertTrue(deep["routing"]["research_subagents"])
+            with self.assertRaisesRegex(ValueError, "source_registry"):
+                workflow.status(workspace, "deep", stage="draft")
+            with self.assertRaisesRegex(ValueError, "route"):
+                workflow.start(workspace, "unknown", BRIEF, route="light")
+
+    def test_existing_review_does_not_change_contract_on_route_selection(self):
+        with tempfile.TemporaryDirectory() as folder:
+            workspace = Path(folder)
+            root = Path(workflow.start(workspace, "old", BRIEF)["task_directory"])
+            (root / "supplied.md").write_text("Original supplied manuscript.", encoding="utf-8")
+            before = workflow.review(workspace, "old", [], artifact="supplied.md", purpose="review_only")
+            saved = (root / "state/progress.json").read_bytes()
+            with self.assertRaisesRegex(ValueError, "route"):
+                workflow.start(workspace, "old", {}, route="review_only")
+            after = workflow.review(workspace, "old", [], artifact="supplied.md", purpose="review_only")
+            self.assertEqual(before, after)
+            self.assertEqual((root / "state/progress.json").read_bytes(), saved)
+
+    def test_limited_revision_rejects_changed_inputs_and_seals_corrected_version(self):
+        with tempfile.TemporaryDirectory() as folder:
+            workspace = Path(folder)
+            root = workspace / "revision"
+            root.mkdir()
+            original = b"# Plan\r\nCapacity 50. The supplier charge is 198000.\r\n"
+            (root / "original.md").write_bytes(original)
+            (root / "terms.csv").write_text("cap,charge\n200000,198000\n", encoding="utf-8")
+            workflow.start(workspace, "revision", BRIEF, route="standard", subject_ref="original.md",
+                           source_paths=["terms.csv"])
+            work = workflow.status(workspace, "revision", work={"paths": ["original.md"]})["work_context"]
+            self.assertEqual(work["files"]["original.md"].encode("utf-8"), original)
+            self.assertFalse(workflow.save_records(workspace, "revision", draft={
+                "path": "original.md", "main": True, "content": "Replace the original."})["ok"])
+            report = ("| Cap | Charge | Headroom |\n| --- | --- | --- |\n| 200000 | 198000 | 2000 |\n\n"
+                      "## Conclusion\nAny addition exceeds the cap. Revised capacity is 76.\n")
+            draft = {"path": "final.md", "content": report, "host_task": "report-author"}
+            self.assertTrue(workflow.save_records(workspace, "revision", draft=draft)["ok"])
+            with self.assertRaisesRegex(ValueError, "authorized"):
+                workflow.status(workspace, "revision", work={"paths": ["private.md"]})
+            with self.assertRaisesRegex(ValueError, "authorized"):
+                workflow.review(workspace, "revision", ["private.md"])
+            with self.assertRaisesRegex(ValueError, "audit"):
+                workflow.review(workspace, "revision", [], audit=True)
+            first = workflow.review(workspace, "revision", [], include_assignment=True)
+            request = first["assignments"][0]["assignment"]
+            inline = workflow.review(workspace, "revision", [])["assignments"][0]["inline_targets"]
+            self.assertEqual(inline["original.md"].encode("utf-8"), original)
+            self.assertNotIn("data/source_registry.csv", request["assignment"]["sources"])
+            self.assertEqual(request["assignment"]["revision_original"].encode("utf-8"), original)
+            self.assertIn("inequalit", request["instructions"])
+            self.assertIn("余量", request["instructions"])
+            result = import_standard(workspace, "revision", first, standard_response(request, verdict="issues_found"))
+            self.assertEqual(result["verdict"], "issues_found")
+            self.assertFalse(workflow.finish(workspace, "revision", "Delivery")["completed"])
+            fixed = report.replace("Any addition exceeds the cap.", "Additions up to 2,000 remain within the cap.")
+            self.assertTrue(workflow.save_records(workspace, "revision", draft={**draft, "content": fixed})["ok"])
+            second = workflow.review(workspace, "revision", [], include_assignment=True)
+            self.assertNotEqual(first["input_version"], second["input_version"])
+            with self.assertRaisesRegex(ValueError, "changed|version|assignment"):
+                import_standard(workspace, "revision", first, standard_response(request, verdict="issues_found"))
+            (root / "original.md").write_bytes(original.replace(b"\r\n", b"\n"))
+            with self.assertRaisesRegex(ValueError, "original"):
+                workflow.review(workspace, "revision", [])
+            (root / "original.md").write_bytes(original)
+            valid = standard_response(second["assignments"][0]["assignment"])
+            self.assertTrue(import_standard(workspace, "revision", second, valid,
+                                           host_task="second-independent")["delivery_ready"])
+            self.assertTrue(import_standard(workspace, "revision", second, valid,
+                                           host_task="second-independent")["delivery_ready"])
+            self.assertTrue(workflow.finish(workspace, "revision", "See the corrected decision memo.")["completed"])
+            (root / "final.md").write_text(fixed + "Late writer edit.", encoding="utf-8")
+            self.assertEqual(workflow.status(workspace, "revision")["progress"]["status"], "stale")
+
+    def test_long_manuscript_gap_cannot_pass_and_sources_are_selective(self):
+        with tempfile.TemporaryDirectory() as folder:
+            workspace = Path(folder)
+            start = workflow.start(workspace, "long", BRIEF, route="standard", source_paths=["one.md", "two.md"])
+            root = Path(start["task_directory"])
+            for name in ("one.md", "two.md"):
+                (root / name).write_text("A supporting extract.", encoding="utf-8")
+            draft = {"path": "final.md", "content": "Twenty-four reported results require review.\n" * 600,
+                     "host_task": "long-author"}
+            self.assertTrue(workflow.save_records(workspace, "long", draft=draft)["ok"])
+            prepared = workflow.review(workspace, "long", [], include_assignment=True)
+            request = prepared["assignments"][0]["assignment"]
+            self.assertEqual(request["assignment"]["targets"]["final.md"]["lines"], 600)
+            gap = standard_response(request, coverage={"final.md": [[1, 290], [292, 600]]})
+            result = import_standard(workspace, "long", prepared, gap)
+            self.assertEqual(result["verdict"], "inconclusive")
+            self.assertFalse(result["delivery_ready"])
+            self.assertFalse(workflow.finish(workspace, "long", "See the draft.")["completed"])
+            complete = standard_response(request, coverage={"final.md": [[1, 300], [301, 600]]})
+            self.assertTrue(import_standard(workspace, "long", prepared, complete,
+                                           host_task="long-recheck")["delivery_ready"])
+
+
 class CodexJSONLTransportTests(unittest.TestCase):
     def events(self, text):
         return [{"type": "thread.started", "thread_id": "synthetic-jsonl"},

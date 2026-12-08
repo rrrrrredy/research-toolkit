@@ -43,16 +43,21 @@ def call(function, *args, **kwargs):
 
 
 @server.tool(structured_output=True)
-def research_start(task: str, brief: dict[str, str], language: str = "en") -> dict[str, Any]:
+def research_start(task: str, brief: dict[str, str], language: str = "en",
+                   route: Literal["review_only", "standard", "deep"] | None = None,
+                   source_paths: list[str] | None = None, subject_ref: str | None = None) -> dict[str, Any]:
     """Create a research task or complete its missing brief. Returns its directory and stage guidance.
     language accepts "en" (English), "zh" or "zh-CN" (the same Chinese methods); checked before task records are written.
     Assemble concrete coverage and expected results from context; brief uses question, audience, scope, output, depth and evidence_standard.
     Returned clarification_questions guide the agent; do not forward them as a questionnaire. Explain consequential alternatives and resolve critical choices with the user.
     Use the complete shared research methods.
     Resume saved materials through research_status; historical receipts remain unchanged.
-    New work uses independent agent review, audit and acceptance. review_readiness defaults to host_native.
+    For a new supplied-manuscript review select review_only. For a bounded report or revision select standard.
+    Standard uses task-relative source_paths (omitted means []), and subject_ref for a read-only revision original.
+    Select deep for extensive research with early independent research and full review, audit and acceptance.
+    Omission preserves the existing workflow or the route already saved. review_readiness defaults to host_native.
     """
-    return call(workflow.start, WORKSPACE, task, brief, language)
+    return call(workflow.start, WORKSPACE, task, brief, language, route, source_paths, subject_ref)
 
 
 @server.tool(structured_output=True)
@@ -114,6 +119,8 @@ def research_status(task: str, language: str = "en", stage: str | None = None,
     """Read progress and stage methods. Optional stage advances to collect/analyze/draft/revise only
     after prerequisite records exist. When work selects a branch, check its sources/claims and declared upstream inputs;
     unrelated pending branches do not block it. Whole-report review and final completion retain complete task checks.
+    For explicit routes, read routing for the saved route and scope. Standard stage changes need no source or claim ledger.
+    Standard work may read authorized paths and accepts no upstream analysis units.
     language accepts "en" (English), "zh" or "zh-CN" (the same Chinese methods); checked before any stage change.
     Explicit analyze/draft entry includes saved requirements as JSONL text when present, preserving statuses and evidence.
     changes reuses the latest successful record-save batch and locates related claims in the latest registered draft.
@@ -163,7 +170,9 @@ async def research_review(task: str, evidence_paths: list[str], artifact: str = 
                           summary: bool = False) -> dict[str, Any]:
     """Prepare independent assignments or receive the agent tool's actual completed result; no API setup is needed.
     The agent tool dispatches distinct non-author agents: three assignments covering seven whole-report perspectives,
-    applicable specialist review, independent audit and a separate readiness check. Existing plans retain their roles.
+    applicable specialist review, independent audit and a separate readiness check for the full workflow.
+    Standard uses one independent current-version exit check, with explicit authorized original paths.
+    Existing plans retain their roles.
     host_result uses slot_id, host_task (actual session handle), response_path and execution_path (task-relative
     original UTF-8 response and completed execution capture). Original responses quote input_version and assignment_version.
     execution_path records host_task, status=completed and assignment_version. Do not fabricate responses or identities.
@@ -201,7 +210,8 @@ async def research_review(task: str, evidence_paths: list[str], artifact: str = 
 async def research_finish(task: str, message: str | None = None, artifact: str = "final.md",
                           delivery_message: str | None = None) -> dict[str, Any]:
     """Verify report delivery and publish its receipt/terminal state only when checks pass.
-    Current work requires independent agent review, audit and final verification of the current full artifact.
+    Standard requires a passing independent check of the current complete artifact.
+    The full workflow includes content review, audit and final verification.
     Explicit length_constraint rows in state/requirements.jsonl are measured; no limit is inferred from prose.
     message (also delivery_message) is the intended user-visible delivery text. This does not send or publish it.
     completed=false means unfinished, even with action_required; address the returned gaps before delivery.

@@ -2,9 +2,17 @@
 
 [English](review-completion.md) | [简体中文](review-completion.zh-CN.md)
 
-This page describes how the existing `research_review` and completion checker retain independent work. The [role reference](https://github.com/rrrrrredy/research-toolkit/blob/main/references/subagents-and-review-loop.md) owns the substantive methods. New research and continued deliveries use the current contract; frozen results retain their original contract and history.
+The existing `research_review` operation selects assignments according to the saved route. The role reference describes substantive review methods. Frozen plans still use their recorded assignments and completion rules. [Role reference](https://github.com/rrrrrredy/research-toolkit/blob/main/references/subagents-and-review-loop.md)
+
+## Standard exit review
+
+Create a standard task with the explicit route and any authorized `source_paths`. For a revision, put the supplied original in the task and bind its path with `subject_ref`. Save the formal manuscript with its actual `draft.host_task`. Review accepts the existing `artifact`, `evidence_paths` and `host_result` fields. The assigned reviewer sees the frozen inputs and the complete current manuscript, subject to the reported delivery scope.
+
+Read the whole current manuscript and the revision original. Reopen the decisive evidence, recompute headroom, and compare the prose's exclusions and inequalities with the table. Short targets are delivered inline. For larger targets report the inclusive line ranges read. A `pass` can proceed to `finish` only while the entire target scope has been covered and the approved version still matches. `issues_found` locates necessary repairs. `inconclusive` leaves a pending check. Update the formal draft and request a fresh independent assignment for the revised version.
 
 ## Conduct the independent work
+
+The following full review, audit and acceptance sequence applies to deep and existing full-workflow reports.
 
 The agent tool runs the agents. Toolkit prepares their inputs, preserves outputs and reports which work remains. Codex/Claude Code subagents use the agent tool's existing access; no separate API setup is required.
 
@@ -69,7 +77,7 @@ Retain the actual brief, effective requirements, report, source and claim record
 
 The plan and each result bind the artifact and required input versions. Inputs, instruction snapshots, original responses and execution captures remain in the task. Text hashes normalize newlines; they do not modify the original research records. File references must resolve inside the task and match their hashes.
 
-New full-report tasks use `progress.review_contract: 3` and `review_plan.contract_version: 3`. Saved v2 tasks retain the seven separate assignments and their historical completion rules. The existing review log and frozen role requests retain original responses and the extra v3 phases. Review-contract numbers are separate from the delivery checker's contract number.
+The complete v3 workflow uses `progress.review_contract: 3` and `review_plan.contract_version: 3`. Saved v2 tasks retain the seven separate assignments and their historical completion rules. The review log and frozen role requests retain original responses and the extra v3 phases. The standard exit uses a distinct route marker and raw-byte SHA-256. Review-contract numbers are separate from the delivery checker's contract number.
 
 After a substantive edit, save the new report or source version and use `revision: true` for the affected review. Preserve earlier assignments and responses. Current whole-report acceptance must cover the final text. Historical results are evidence of what was checked then, not automatic approval of later prose.
 

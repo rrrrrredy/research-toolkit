@@ -7,6 +7,7 @@ import re
 import tomllib
 
 from host_review import DIMENSIONS, REVIEW_GROUPS
+from research_routes import ROUTES
 from research_workflow import CURRENT_REVIEW_CONTRACT
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,6 +29,8 @@ def check(write=False):
         raise ValueError('Published figures differ from the runtime review groups or MCP registry')
     if claims['entries'] != ['Skill','Plugin','MCP','CLI']:
         raise ValueError('Entry inventory differs from the documented interfaces')
+    if tuple(claims['task_routes']) != ROUTES:
+        raise ValueError('Published routes differ from the managed workflow')
     reports = json.loads((ROOT/'evals/studies/2026-11-09-long-research/delivered-report-index.json').read_bytes())
     if (len({r["family_id"] for r in reports}), len(reports)) != (claims['long_questions'], claims['long_reports']):
         raise ValueError('Published long-research counts differ from the report index')

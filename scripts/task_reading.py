@@ -62,7 +62,11 @@ def reading_view(root, value):
         result = []
         entries = item.items() if isinstance(item, dict) else enumerate(item)
         for name, child in entries:
-            label = link({'path': str(name)}, str(name)) if key == 'source_files' else literal(name)
+            if key == 'source_files':
+                path = child.get('path', str(name)) if isinstance(child, dict) else str(name)
+                label = link({'path': path}, str(name))
+            else:
+                label = literal(name)
             if isinstance(child, (dict, list)) and child:
                 result.append('  ' * depth + '- ' + label + ':')
                 result.extend(rows(child, depth + 1, str(name)))
