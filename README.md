@@ -122,6 +122,8 @@ Independent review uses fresh agent contexts. Three groups cover seven perspecti
 
 Public records include complete reports, original failures, reviews and repairs. Case studies document report corrections, model comparisons cover their recorded tasks and conditions, and software checks cover tested workflow behavior. Broader quality or efficiency comparisons with native agents require comparable research tasks, inputs, models and execution conditions.
 
+A four-model case study traces budget-limited delivery failures, review rework, and output truncation to changes in the released workflow. [Read the engineering retrospective](https://rrrrrredy.github.io/research-toolkit/case-study/workflow-evaluation-2026-12/).
+
 [Current evidence and limits](./docs/evaluation-status.md) · [Complete-report version comparison](./evals/studies/2026-10-13-before-after/README.zh-CN.md) (Chinese) · [Datasets and checks](./evals/README.md) · [Historical data archive](https://github.com/rrrrrredy/agent-trajectory-data/blob/main/docs/PUBLIC-EVALUATIONS.md)
 
 ## Documentation
