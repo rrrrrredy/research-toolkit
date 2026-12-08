@@ -289,6 +289,16 @@ def run_generic(config, request, *, budget=None, journal=None, response_check=No
         {"role": "user", "content": json.dumps(request, ensure_ascii=False)}], "stream": False}
     if guarded:
         from reasoning_guard import execute
+        packet = request.get("assignment", {})
+        if request.get("route") == "standard" and "targets" in packet:
+            from standard_review import evidence_paths
+            targets = json.dumps(sorted(packet["targets"]), ensure_ascii=False)
+            sources = json.dumps(sorted(evidence_paths(packet)), ensure_ascii=False)
+            body["messages"][0]["content"] += (
+                f" Use only these frozen manuscript paths as coverage keys: {targets}. "
+                f"Use one of these paths in checks[].path and findings[].evidence_path: {sources}. "
+                "For a calculation cite the material containing its inputs and put the arithmetic in basis."
+            )
         return execute(config, request, body, exchange_chat, endpoint_url(config), budget=budget,
                        journal=journal, response_check=response_check)
     body.update(config.get("parameters", {}))

@@ -145,26 +145,51 @@ def active_requirements(packet):
             if row.get("status") not in REQUIREMENT_DECISION_STATUSES}
 
 
+def evidence_paths(packet):
+    return {*packet["sources"], *packet["source_files"], *packet["targets"], "state/task_spec.md"}
+
+
 def validate(value, request):
     packet = request["assignment"]
     coverage = value.get("coverage", {})
     targets = packet["targets"]
-    if not isinstance(coverage, dict) or not coverage.keys() <= targets.keys():
-        raise ValueError("Coverage must name the frozen target manuscripts.")
-    for name, ranges in coverage.items():
-        if not isinstance(ranges, list) or any(not isinstance(pair, list) or len(pair) != 2
-                or any(type(number) is not int for number in pair)
-                or not 1 <= pair[0] <= pair[1] <= targets[name]["lines"] for pair in ranges):
-            raise ValueError("Coverage requires inclusive line ranges inside the frozen target.")
+    errors = []
+    if not isinstance(coverage, dict):
+        errors.append("coverage must be a JSON object keyed by frozen target paths.")
+    else:
+        extra_paths = coverage.keys() - targets.keys()
+        if extra_paths:
+            extra = ", ".join(map(repr, sorted(extra_paths)))
+            target_paths = ", ".join(sorted(targets))
+            errors.append(f"Remove {extra} from coverage. The frozen target paths are {target_paths}.")
+        for name in coverage.keys() & targets.keys():
+            ranges = coverage[name]
+            if not isinstance(ranges, list) or any(not isinstance(pair, list) or len(pair) != 2
+                    or any(type(number) is not int for number in pair)
+                    or not 1 <= pair[0] <= pair[1] <= targets[name]["lines"] for pair in ranges):
+                errors.append(f"coverage[{name!r}] requires inclusive line ranges within that frozen target.")
     if value.get("verdict") not in ("pass", "issues_found", "inconclusive") or not nonempty(value.get("basis")):
-        raise ValueError("Return the standard review verdict and its basis.")
-    allowed = {*packet["sources"], *packet["source_files"], *targets, "state/task_spec.md"}
+        errors.append("Return the standard review verdict and its basis.")
+    allowed = evidence_paths(packet)
     for key, path_key, fields in (("checks", "path", ("location", "basis")),
                                   ("findings", "evidence_path", ("location", "basis", "impact"))):
         rows = value.get(key)
-        if not isinstance(rows, list) or any(not isinstance(row, dict) or not nonempty(row.get(path_key))
-                or row[path_key] not in allowed or any(not nonempty(row.get(f)) for f in fields) for row in rows):
-            raise ValueError(f"{key} must cite located checks in the current authorized materials.")
+        if not isinstance(rows, list):
+            errors.append(f"{key} must be an array of objects.")
+            continue
+        for index, row in enumerate(rows):
+            field = f"{key}[{index}]"
+            if not isinstance(row, dict):
+                errors.append(f"{field} must be an object.")
+                continue
+            if not nonempty(row.get(path_key)) or row[path_key] not in allowed:
+                errors.append(f"{field}.{path_key} must be an authorized frozen material path. "
+                              "Cite the source of the operands and put arithmetic in basis.")
+            missing = [name for name in fields if not nonempty(row.get(name))]
+            if missing:
+                errors.append(f"{field} requires nonempty {', '.join(missing)}.")
+    if errors:
+        raise ValueError("\n".join(errors))
     if value["verdict"] != "inconclusive" and not value["checks"]:
         raise ValueError("A substantive verdict needs at least one located independent check.")
     if ((value["verdict"] == "pass" and value["findings"])

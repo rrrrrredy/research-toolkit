@@ -247,6 +247,46 @@ class GuardTests(unittest.TestCase):
             self.assertIn("Only if the offer covers 76 boxes", (root/"final.md").read_text(encoding="utf-8"))
             self.assertIn("50 boxes", (root/"inputs/original.md").read_text(encoding="utf-8"))
 
+    def test_one_correction_reports_both_coverage_and_calculation_path_errors(self):
+        from check_research_workflow import standard_response
+        from smoke_standard_review import run
+
+        def first_review(body):
+            request = json.loads(body["messages"][1]["content"])
+            opinion = standard_response(request, coverage={"final.md": [[1, 1]], "inputs/terms.md": [[1, 1]]})
+            opinion["checks"].append({"path": "calculate", "location": "Headroom row",
+                                      "basis": "200000 - 198000 = 2000"})
+            return answer("two-field-errors", content=json.dumps(opinion), thinking=12)
+
+        def corrected_review(body):
+            request = json.loads(body["messages"][1]["content"])
+            correction = body["messages"][-1]["content"]
+            self.assertIn("coverage", correction)
+            self.assertIn("inputs/terms.md", correction)
+            self.assertIn("checks[1].path", correction)
+            system = body["messages"][0]["content"]
+            self.assertIn("checks[].path", system)
+            self.assertIn("inputs/original.md", system)
+            self.assertIn("inputs/terms.md", system)
+            opinion = standard_response(request)
+            opinion["checks"].append({"path": "inputs/terms.md", "location": "Headroom row",
+                                      "basis": "200000 - 198000 = 2000"})
+            return answer("corrected-field-errors", content=json.dumps(opinion))
+
+        replay = Replay(answer("author", content="# Memo\nThe margin is 2,000 if the quote covers 76 boxes."),
+                        first_review, corrected_review)
+        with tempfile.TemporaryDirectory() as folder, patch.object(review_runner, "exchange_chat", replay):
+            result = run(Path(folder), 60000)
+            self.assertTrue(result["completed"], result)
+            self.assertEqual(len(replay.bodies), 3)
+            root = Path(result["task_directory"])
+            rows = [json.loads(line) for line in (root/"logs/review.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertEqual([row["status"] for row in rows], ["incomplete", "completed"])
+            retained = json.loads((root/rows[0]["response"]["path"]).read_text(encoding="utf-8"))
+            self.assertIn("inputs/terms.md", retained["coverage"])
+            self.assertEqual(retained["checks"][1]["path"], "calculate")
+            self.assertTrue((root/"state/final_delivery.json").is_file())
+
     def test_format_retry_cannot_erase_negative_or_repeat_indefinitely(self):
         from check_research_workflow import standard_response
         from smoke_standard_review import run
