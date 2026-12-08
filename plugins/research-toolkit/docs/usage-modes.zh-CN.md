@@ -130,7 +130,7 @@ HTML、纯文本和 Markdown 可以将日期独占一行，下一非空行写版
 交付更新稿及简短变化说明；重新完成本次改动使之失效的检查。
 ```
 
-接续 CLI／MCP 管理的已有任务时，先用 `research_status(task)` 读取状态并保留旧稿。沿用来源、主张和要求编号及已有阅读依据；用 `research_save` 一并更新受影响记录，按已有路径登记稿件，未变记录无需重交。实际核对要求后，将状态和具体依据随相关更新保存。重读变化或有疑问的来源段落，复用仍有效的本地证据，无需再次获取；完成当前完整报告的独立内容审阅、审计和验收，再声明完成。[长报告实际更新案例](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/coding-benchmark-update/README.zh-CN.md)保留复用材料、来源确认的问题和实际修订。
+接续 CLI／MCP 管理的已有任务时，先用 `research_status(task, compact=True)` 读取状态并保留旧稿。沿用来源、主张和要求编号及已有阅读依据；用 `research_save` 一并更新受影响记录，按已有路径登记稿件，未变记录无需重交。实际核对要求后，将状态和具体依据随相关更新保存。重读变化或有疑问的来源段落，复用仍有效的本地证据，无需再次获取；完成当前完整报告的独立内容审阅、审计和验收，再声明完成。[长报告实际更新案例](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/coding-benchmark-update/README.zh-CN.md)保留复用材料、来源确认的问题和实际修订。
 
 ### 内容或资料变化后
 
@@ -233,7 +233,7 @@ RESEARCH_TOOLKIT_WORKSPACE = "/absolute/path/to/research-tasks"
 | 工具 | 实际动作与完成条件 |
 | --- | --- |
 | `research_start` | 建立统一任务与需求，返回共同上下文及待补充的重要缺项 |
-| `research_status` | 单查进度时返回可用方法名，`guidance` 为空列表。用 `methods` 按需读取方法，无需切换阶段。指定 `work` 或 `stage` 时仍附相应方法。 |
+| `research_status` | 默认返回进度和阶段方法。只查进度时传 `{"task":"my-report","compact":true}`，保留 `available_methods`，`guidance` 返回空列表。显式指定 `methods`、`stage` 或 `work` 时始终返回相应方法。 |
 | `research_guide` | 不创建任务，直接读取某阶段的方法，支持中英文 |
 | `research_review` | 连接内容审阅、独立审计与最终验收，保存 Agent 工具原件和版本绑定 |
 | `research_check_draft` | 返回当前计数、声明范围检查与记录错误，不改变任务状态；`ok` 不认证内容或交付 |

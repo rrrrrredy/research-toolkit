@@ -6,9 +6,13 @@
 
 ## 未发布
 
+## v3.4.0 — 2026-12-08
+
 - 主笔可一次成稿或分开写，研究分工与正文结构分开。用四段真实报告说明取舍。
-- `status` 单查进度时返回空的 `guidance` 和可用方法名。显式请求 `methods`、`stage` 或 `work` 仍会附上方法正文。
+- `status` 和 `research_status` 新增可选的 `compact: true`，只查进度时可省去方法正文。旧调用默认继续返回阶段方法。
 - 统一双语安装入口，移除站点与构建流程。[历史档案](evals/README.zh-CN.md)按清理前提交查阅，当前检查使用随仓提供的最小样本。
+
+[English release notes](docs/releases/v3.4.0.md) · [中文发布说明](docs/releases/v3.4.0.zh-CN.md)
 
 ## v3.3.0 — 2026-12-08
 

@@ -115,9 +115,11 @@ def research_check_updates(task: str, source_id: str) -> dict[str, Any]:
 
 @server.tool(structured_output=True)
 def research_status(task: str, language: str = "en", stage: str | None = None,
-                    methods: list[str] | None = None, work: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Read progress. A plain read returns available_methods and an empty guidance list.
-    Pass methods to read selected guidance without changing stage. Work requests and explicit stages include guidance.
+                    methods: list[str] | None = None, work: dict[str, Any] | None = None,
+                    compact: bool = False) -> dict[str, Any]:
+    """Read progress with stage guidance by default. Use compact=true for progress alone.
+    Compact reads retain available_methods and return an empty guidance list.
+    Explicit methods, work or stage requests always include guidance.
     Optional stage advances to collect/analyze/draft/revise only
     after prerequisite records exist. When work selects a branch, check its sources/claims and declared upstream inputs;
     unrelated pending branches do not block it. Whole-report review and final completion retain complete task checks.
@@ -143,7 +145,7 @@ def research_status(task: str, language: str = "en", stage: str | None = None,
     send the input through the application’s existing subagent tools, preserving its actual task handle for follow-up.
     No agent is launched by this read. Omit stage to prepare independent work without changing global progress.
     """
-    return call(workflow.status, WORKSPACE, task, language, stage, methods, work)
+    return call(workflow.status, WORKSPACE, task, language, stage, methods, work, compact)
 
 
 @server.tool(structured_output=True)
