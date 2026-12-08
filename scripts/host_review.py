@@ -696,13 +696,22 @@ def validate_verification_requests(value, request):
         seen.add(item["request_id"])
 
 
+class InvalidReviewResponse(ValueError):
+    """A completed provider response failed the version or structural contract."""
+
+
 def validate_result(value, request):
     from research_workflow import checked_review
     if not isinstance(value, dict):
         raise ValueError("The original response must be a JSON object.")
     # Bind the actual returned response, not merely the caller's receipt.
-    if any(value.get(k) != request[k] for k in ("input_version", "assignment_version")):
-        raise ValueError("The response must quote this assignment's input_version and assignment_version.")
+    mismatches = [key for key in ("input_version", "assignment_version") if value.get(key) != request[key]]
+    if mismatches:
+        details = [f"{key}: expected {len(request[key])} characters, received "
+                   + (str(len(value[key])) if isinstance(value.get(key), str) else "no string")
+                   for key in mismatches]
+        raise ValueError("The response must quote this assignment's input_version and assignment_version. "
+                         "Mismatched fields: " + ", ".join(details) + ".")
     role = request["role"]
     if request.get("route") == "standard":
         from standard_review import validate
@@ -857,7 +866,7 @@ def accept_result(root, progress, plan, slot, request, request_ref, supplied, se
     except (ValueError, UnicodeError, AttributeError, TypeError) as exc:
         row.update(status="incomplete", failure=str(exc))
         append(root, row)
-        raise ValueError(f"Original agent result retained at {prefix}; {exc}") from exc
+        raise InvalidReviewResponse(f"Original agent result retained at {prefix}; {exc}") from exc
     append(root, row)
 
 
@@ -1242,11 +1251,50 @@ def _inspect(root, progress, artifact, *, plan, require_report_ready, walk):
     return result
 
 
+def retain_backend_result(root, prefix, returned, request):
+    response_path, execution_path = prefix + "/response.txt", prefix + "/execution.json"
+    save_text(root, response_path, returned["content"], newline="")
+    save(root, execution_path, {**returned["capture"], "host_task": returned["execution_id"],
+        "status": "completed", "assignment_version": request["assignment_version"]})
+    return {"slot_id": request["slot_id"], "host_task": returned["execution_id"],
+            "response_path": response_path, "execution_path": execution_path}
+
+
+def configured_response_check(root, prefix, request, job, scope, access):
+    """Confirm current bindings and retain any invalid completed response before correction."""
+    from review_runner import ReviewFailure
+
+    def check(returned):
+        with access():
+            latest = load(root, "state/progress.json")
+            plan = latest["review_plan"] if scope == "full_report" else latest["unit_review_plans"][scope]
+            ref = job["assignment_ref"]
+            try:
+                if plan["input_version"] != request["input_version"] or reference(root, ref["path"]) != ref:
+                    raise ValueError("The frozen review assignment changed.")
+                checked_files(root, plan)
+            except (OSError, ValueError) as exc:
+                raise ReviewFailure(str(exc), {**returned["capture"], "status": "stale_review_input"}) from exc
+            try:
+                validate_result(json.loads(returned["content"].removeprefix("\ufeff")), request)
+            except (ValueError, TypeError, AttributeError) as exc:
+                number = len(returned["capture"]["attempts"])
+                submission = retain_backend_result(root, f"{prefix}/format-{number:04d}", returned, request)
+                try:
+                    accept_result(root, latest, plan, job, request, ref, submission, selected_results(root, plan))
+                except InvalidReviewResponse:
+                    return str(exc)
+                raise RuntimeError("The invalid response unexpectedly passed the retained result check.")
+        return None
+
+    return check
+
+
 def run_configured(workflow, root, progress, evidence_paths, artifact, purpose, revision,
                    include_assignment, host_result, scope, perspectives, domains, config, runner, audit=None, *,
-                   access=nullcontext):
+                   access=nullcontext, budget=None):
     """Optional existing backend bridge; the same assignments and completion contract apply."""
-    from review_runner import backend_kind, ReviewFailure
+    from review_runner import backend_kind, ReviewFailure, run_reviewer
     if any(backend_kind(c) == "self" for c in config["reviewers"]):
         raise ValueError("Author self-review cannot satisfy independent assignments. Use native agents.")
     def prepare(revision, submission, **options):
@@ -1268,19 +1316,19 @@ def run_configured(workflow, root, progress, evidence_paths, artifact, purpose, 
             prefix = f"{run_prefix(result['input_version'])}/backend/{uuid.uuid4().hex[:16]}"
             cwd = safe_path(root, prefix)
             cwd.mkdir(parents=True, exist_ok=True)
+            guard = selected.get("reasoning_guard")
+            options = {}
+            if runner is run_reviewer and backend_kind(selected) == "generic" and request.get("route") and guard is not None and guard is not False:
+                options = {"budget": budget, "response_check": configured_response_check(root, prefix, request, job, scope, access)}
             try:
-                returned = runner(selected, request, cwd)
+                returned = runner(selected, request, cwd, **options)
             except ReviewFailure as exc:
                 save(root, prefix + "/execution.json", exc.capture)
                 result.update(failure=str(exc), retained_execution=prefix + "/execution.json")
                 if result.get("route") == "standard":
                     result["verdict"] = "inconclusive"
                 return result
-            save_text(root, prefix + "/response.txt", returned["content"])
-            save(root, prefix + "/execution.json", {**returned["capture"], "host_task": returned["execution_id"],
-                "status": "completed", "assignment_version": request["assignment_version"]})
-            result = prepare(False, {"slot_id": job["slot_id"], "host_task": returned["execution_id"],
-                "response_path": prefix + "/response.txt", "execution_path": prefix + "/execution.json"})
+            result = prepare(False, retain_backend_result(root, prefix, returned, request))
             if result.get("route") == "standard" and result["verdict"] == "inconclusive":
                 return result
             if role == 'auditor' and any(item['role'] == 'reviewer' for item in result['assignments']):

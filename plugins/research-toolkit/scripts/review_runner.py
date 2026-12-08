@@ -15,6 +15,8 @@ from urllib import error, parse, request as http
 from http.client import HTTPException
 
 from review_process import ProcessCleanupError, run_bounded
+from run_observation import now
+from task_storage import save
 
 
 class ReviewFailure(RuntimeError):
@@ -210,13 +212,15 @@ def exchange_chat(config, body):
     if key:
         headers["Authorization"] = "Bearer " + key
     req = http.Request(endpoint_url(config), data=json.dumps(body, ensure_ascii=False).encode("utf-8"), headers=headers, method="POST")
+    status = None
     try:
         with http.build_opener(NoRedirect).open(req, timeout=config.get("http_timeout_seconds", 1800)) as response:
+            status = response.status
             limit = config.get("max_response_bytes", 16 * 1024 * 1024)
             raw_bytes = response.read(limit + 1)
             if len(raw_bytes) > limit:
                 raise ReviewFailure("Reviewer response exceeded max_response_bytes; no partial result was accepted.",
-                                    {"status": "response_too_large", "max_response_bytes": limit})
+                                    {"status": "response_too_large", "max_response_bytes": limit, "http_status": status})
             raw = raw_bytes.decode("utf-8")
             request_id = response.headers.get("x-request-id")
     except error.HTTPError as exc:
@@ -224,11 +228,58 @@ def exchange_chat(config, body):
                             {"status": "http_error", "http_status": exc.code}) from None
     except (OSError, error.URLError, UnicodeError, HTTPException) as exc:
         raise ReviewFailure("Reviewer endpoint could not return a complete response; check connectivity and timeout.",
-                            {"status": "transport_failure", "error_type": type(exc).__name__, "remote_request_cancelled": "unknown"}) from None
-    return raw, request_id
+                            {"status": "transport_failure", "error_type": type(exc).__name__, "http_status": status,
+                             "remote_request_cancelled": "unknown"}) from None
+    return raw, request_id, status
 
 
-def run_generic(config, request, *, budget=None):
+def recorded_exchange(config, body, exchange, journal, number):
+    """Persist HTTP receipt and usage before the caller interprets the opinion."""
+    from reasoning_guard import counts
+
+    name = f"{number:04d}.json"
+    receipt = {"request_number": number, "state": "in_flight", "started_at": now(),
+               "requested_model": config["model"],
+               "max_output_tokens": body.get("max_tokens", body.get("max_completion_tokens")),
+               "http_status": None, "prompt_tokens": None, "completion_tokens": None,
+               "reasoning_tokens": None, "total_tokens": None, "unknown_billing": True}
+    if journal is not None:
+        if (journal / name).exists():
+            raise ValueError(f"Refusing to replace an existing API request receipt: {name}.")
+        save(journal, name, receipt)
+    try:
+        returned = exchange(config, body)
+    except ReviewFailure as exc:
+        status = exc.capture.get("http_status")
+        rejected = exc.capture.get("status") == "http_error" and type(status) is int and 300 <= status < 500
+        receipt.update(state="failed", finished_at=now(), http_status=status, stop_reason=exc.capture.get("status"),
+                       unknown_billing=not rejected, total_tokens=0 if rejected else None)
+        if journal is not None:
+            save(journal, name, receipt)
+        exc.capture["unknown_billing"] = not rejected
+        raise
+    raw, request_id = returned[:2]
+    status = returned[2] if len(returned) == 3 else 200
+    try:
+        envelope = json.loads(raw.removeprefix("\ufeff"))
+    except ValueError:
+        envelope = None
+    if not isinstance(envelope, dict):
+        envelope = {}
+    prompt, completion, reasoning = counts(envelope.get("usage"))
+    choices = envelope.get("choices")
+    choice = choices[0] if isinstance(choices, list) and choices and isinstance(choices[0], dict) else {}
+    receipt.update(state="received", finished_at=now(), http_status=status,
+                   response_id=envelope.get("id") or request_id, model_returned=envelope.get("model"),
+                   stop_reason=choice.get("finish_reason"), prompt_tokens=prompt, completion_tokens=completion,
+                   reasoning_tokens=reasoning, total_tokens=None if prompt is None else prompt + completion,
+                   unknown_billing=prompt is None, response=raw)
+    if journal is not None:
+        save(journal, name, receipt)
+    return raw, request_id, envelope
+
+
+def run_generic(config, request, *, budget=None, journal=None, response_check=None):
     guard = config.get("reasoning_guard")
     guarded = request.get("route") in {"review_only", "standard", "deep"} and guard is not None and guard is not False
     tools = guarded and isinstance(guard, dict) and guard.get("tools") and request.get("route") == "standard"
@@ -238,12 +289,12 @@ def run_generic(config, request, *, budget=None):
         {"role": "user", "content": json.dumps(request, ensure_ascii=False)}], "stream": False}
     if guarded:
         from reasoning_guard import execute
-        return execute(config, request, body, exchange_chat, endpoint_url(config), budget=budget)
+        return execute(config, request, body, exchange_chat, endpoint_url(config), budget=budget,
+                       journal=journal, response_check=response_check)
     body.update(config.get("parameters", {}))
-    raw, request_id = exchange_chat(config, body)
+    raw, request_id, envelope = recorded_exchange(config, body, exchange_chat, journal, 1)
     capture = {"backend": "generic", "requested_model": config["model"], "response": raw}
     try:
-        envelope = json.loads(raw.removeprefix("\ufeff"))
         choice = envelope["choices"][0]
         if choice.get("finish_reason") != "stop":
             raise ValueError("incomplete completion")
@@ -272,11 +323,11 @@ def output_capture(stdout, stderr):
     return capture
 
 
-def run_reviewer(config: dict, request: dict, cwd: Path) -> dict:
+def run_reviewer(config: dict, request: dict, cwd: Path, *, budget=None, response_check=None) -> dict:
     """Commands come from trusted startup configuration, never tool arguments."""
     backend = backend_kind(config)
     if backend == "generic":
-        return run_generic(config, request)
+        return run_generic(config, request, budget=budget, journal=cwd/"requests", response_check=response_check)
     kind = response_format(config)
     command = config.get("command")
     if command is None:

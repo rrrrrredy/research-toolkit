@@ -333,7 +333,8 @@ def completion(root, progress, artifact, *, require_report_ready=True):
 
 def review(workspace: Path, task: str, evidence_paths: list[str], artifact="final.md",
            purpose="report_delivery", revision=False, reviewer=None, self_review=None, include_assignment=False,
-           host_result=None, scope="full_report", perspectives=None, domains=None, audit=None, *, config=None, runner=run_reviewer) -> dict:
+           host_result=None, scope="full_report", perspectives=None, domains=None, audit=None, *, config=None,
+           runner=run_reviewer, budget=None) -> dict:
     """Prepare or receive independent agent tool work using the existing review interface."""
     import host_review
     root = task_root(workspace, task)
@@ -354,7 +355,7 @@ def review(workspace: Path, task: str, evidence_paths: list[str], artifact="fina
                 revision, include_assignment, host_result, scope, perspectives, domains, trusted, runner, audit)
     return host_review.run_configured(sys_module(), root, progress, evidence_paths, artifact, purpose,
         revision, include_assignment, host_result, scope, perspectives, domains, trusted, runner, audit,
-        access=lambda: task_lock(root))
+        access=lambda: task_lock(root), budget=budget)
 
 
 @task_operation
@@ -714,6 +715,8 @@ def _dispatch(action: str, request: dict, workspace: Path):
         raise ValueError(f"{action}: provide a JSON object with named arguments.")
     function = actions[action]
     parameters = {key: value for key, value in inspect.signature(function).parameters.items() if key != "workspace"}
+    if action == "review":
+        parameters.pop("budget")
     required = [key for key, parameter in parameters.items()
                 if parameter.default is inspect.Parameter.empty and key not in request]
     if action == "finish" and not {"message", "delivery_message"}.intersection(request):

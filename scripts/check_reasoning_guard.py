@@ -23,6 +23,11 @@ REQUEST = {"route": "standard", "input_version": "fixture-version", "assignment_
                           "targets": {"final.md": {"lines": 1, "inline": True}},
                           "sources": {"terms.csv": "cap,charge\n200000,198000\n"}, "source_files": {}}}
 
+# Sanitized excerpt of the live standard exit response on 2026-12-07.
+# It retains the actual 65-character field and omits the provider identity and trace.
+LIVE_ASSIGNMENT = "8a8c18b5f192790060de3181831cdd3e79900b4586b1bf131e281272aa5e5411"
+LIVE_WRONG_ASSIGNMENT = "8a8c18b5f192790060de3181831cdd3e79900b4586b1bf131e281272aa5e54111"
+
 
 def config(model, *, parameters=None, **guard):
     return {"id": "guarded-reviewer", "backend": "generic", "model": model, "base_url": MODELS[model][0],
@@ -54,6 +59,17 @@ class Replay:
 
 
 class GuardTests(unittest.TestCase):
+    def test_captured_65_character_version_stays_invalid(self):
+        from host_review import validate_result
+
+        request = {**REQUEST, "role": "reviewer", "assignment_version": LIVE_ASSIGNMENT}
+        original = {"input_version": request["input_version"], "assignment_version": LIVE_WRONG_ASSIGNMENT,
+                    "verdict": "issues_found", "findings": [{"location": "Headroom",
+                        "basis": "No quantity is attached to the offer."}]}
+        self.assertEqual(len(original["assignment_version"]), 65)
+        with self.assertRaisesRegex(ValueError, "assignment_version"):
+            validate_result(original, request)
+
     def test_four_provider_payloads_and_local_validation(self):
         samples = {"deepseek-flash": {"reasoning_effort": "high", "thinking": {"type": "enabled"}},
                    "glm-5.4": {"reasoning_effort": "high", "thinking": {"type": "enabled"}},
@@ -173,6 +189,138 @@ class GuardTests(unittest.TestCase):
             self.assertEqual(result["budget"]["total_tokens"], 11450)
             self.assertEqual(result["budget"]["limit"], 80000)
             self.assertEqual(len(replay.bodies), 2)
+
+    def test_live_version_failure_retries_same_window_then_revises_and_seals(self):
+        from check_research_workflow import standard_response
+        from smoke_standard_review import run
+
+        versions = []
+
+        def finding(body, *, malformed):
+            request = json.loads(body["messages"][1]["content"])
+            version = request["assignment_version"]
+            if malformed:
+                versions.append(request["input_version"])
+            else:
+                self.assertEqual(versions[0], request["input_version"])
+                self.assertEqual([m["role"] for m in body["messages"]], ["system", "user", "assistant", "user"])
+                self.assertEqual(json.loads(body["messages"][-2]["content"])["assignment_version"], version + "1")
+                self.assertIn("private-window-marker-first-review", body["messages"][-2]["reasoning_content"])
+                self.assertIn(version, body["messages"][-1]["content"])
+                self.assertIn("assignment_version", body["messages"][-1]["content"])
+            result = standard_response(request, verdict="issues_found")
+            result["findings"][0]["basis"] = "The offer is not explicitly priced for 76 boxes."
+            if malformed:
+                result["assignment_version"] += "1"
+            return answer("first-review" if malformed else "corrected-review", content=json.dumps(result),
+                          thinking=12)
+
+        def revise(body):
+            self.assertIn("not explicitly priced for 76 boxes", body["messages"][-1]["content"])
+            self.assertNotIn("private-window-marker-first-review", json.dumps(body))
+            return answer("revised-author", content="# Revised memo\nOnly if the offer covers 76 boxes is "
+                          "the headroom 2,000 yuan. A date requires written confirmation.")
+
+        def verify(body):
+            request = json.loads(body["messages"][1]["content"])
+            self.assertNotEqual(request["input_version"], versions[0])
+            self.assertEqual([m["role"] for m in body["messages"]], ["system", "user"])
+            self.assertIn("Only if the offer covers 76 boxes", request["assignment"]["report"])
+            return answer("second-window", content=json.dumps(standard_response(request)))
+
+        replay = Replay(answer("author", content="# Memo\nThe 76-box deal has 2,000 yuan of headroom."),
+                        lambda body: finding(body, malformed=True), lambda body: finding(body, malformed=False),
+                        revise, verify)
+        with tempfile.TemporaryDirectory() as folder, patch.object(review_runner, "exchange_chat", replay):
+            result = run(Path(folder), 60000)
+            self.assertTrue(result["completed"], result)
+            root = Path(result["task_directory"])
+            self.assertEqual(result["revisions"], 1)
+            self.assertEqual(result["request_ledger"]["settled"], 5)
+            self.assertEqual(result["request_ledger"]["observed_tokens"], 250)
+            self.assertEqual([review["verdict"] for review in result["exit_reviews"]], ["issues_found", "pass"])
+            rows = [json.loads(line) for line in (root/"logs/review.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertEqual([row["status"] for row in rows], ["incomplete", "completed", "completed"])
+            first = json.loads((root/rows[0]["response"]["path"]).read_text(encoding="utf-8"))
+            self.assertEqual(len(first["assignment_version"]), 65)
+            self.assertTrue((root/"state/final_delivery.json").is_file())
+            self.assertIn("Only if the offer covers 76 boxes", (root/"final.md").read_text(encoding="utf-8"))
+            self.assertIn("50 boxes", (root/"inputs/original.md").read_text(encoding="utf-8"))
+
+    def test_format_retry_cannot_erase_negative_or_repeat_indefinitely(self):
+        from check_research_workflow import standard_response
+        from smoke_standard_review import run
+
+        def bad_version(body):
+            request = json.loads(body["messages"][1]["content"])
+            opinion = standard_response(request, verdict="issues_found")
+            opinion["assignment_version"] += "1"
+            return answer("negative", content=json.dumps(opinion))
+
+        def false_pass(body):
+            request = json.loads(body["messages"][1]["content"])
+            return answer("erased-finding", content=json.dumps(standard_response(request)))
+
+        for retry in (false_pass, answer("bad-json", content="{")):
+            with self.subTest(retry=str(retry)), tempfile.TemporaryDirectory() as folder:
+                replay = Replay(answer("author", content="# Memo\nOriginal."), bad_version, retry)
+                with patch.object(review_runner, "exchange_chat", replay):
+                    result = run(Path(folder), 60000)
+                self.assertFalse(result["completed"], result)
+                self.assertEqual(len(replay.bodies), 3)
+                self.assertFalse((Path(result["task_directory"])/"state/final_delivery.json").exists())
+
+    def test_changed_frozen_file_prevents_format_retry(self):
+        from check_research_workflow import standard_response
+        from smoke_standard_review import TASK, run
+
+        with tempfile.TemporaryDirectory() as folder:
+            workspace = Path(folder)
+
+            def stale_reply(body):
+                (workspace/TASK/"inputs/terms.md").write_bytes(b"Changed after dispatch.")
+                request = json.loads(body["messages"][1]["content"])
+                opinion = standard_response(request)
+                opinion["input_version"] += "1"
+                return answer("stale", content=json.dumps(opinion))
+
+            replay = Replay(answer("author", content="# Memo\nOriginal."), stale_reply)
+            with patch.object(review_runner, "exchange_chat", replay):
+                result = run(workspace, 60000)
+            self.assertFalse(result["completed"], result)
+            self.assertEqual(len(replay.bodies), 2)
+            self.assertIn("changed", json.dumps(result))
+            self.assertEqual(result["request_ledger"]["settled"], 2)
+
+    def test_request_is_durable_during_dispatch_and_unsettled_on_interrupt(self):
+        trusted = config("deepseek-flash", total_tokens=60000)
+        with tempfile.TemporaryDirectory() as folder:
+            journal = Path(folder)
+
+            def interrupt(config, body):
+                receipt = json.loads((journal/"0001.json").read_text(encoding="utf-8"))
+                self.assertEqual(receipt["state"], "in_flight")
+                self.assertTrue(receipt["unknown_billing"])
+                self.assertEqual(receipt["max_output_tokens"], body["max_tokens"])
+                raise KeyboardInterrupt
+
+            with patch.object(review_runner, "exchange_chat", interrupt), self.assertRaises(KeyboardInterrupt):
+                run_generic(trusted, REQUEST, journal=journal)
+            self.assertEqual(json.loads((journal/"0001.json").read_text(encoding="utf-8"))["state"], "in_flight")
+
+    def test_http_and_transport_failures_have_settled_local_receipts(self):
+        trusted = config("deepseek-flash", total_tokens=60000)
+        for status, unknown in ((400, False), (503, True), (None, True)):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as folder:
+                journal = Path(folder)
+                capture = {"status": "http_error", "http_status": status} if status else {"status": "transport_failure"}
+                with patch.object(review_runner, "exchange_chat", side_effect=ReviewFailure("recorded error", capture)):
+                    with self.assertRaises(ReviewFailure):
+                        run_generic(trusted, REQUEST, journal=journal)
+                result = json.loads((journal/"0001.json").read_text(encoding="utf-8"))
+                self.assertEqual(result["state"], "failed")
+                self.assertEqual(result["http_status"], status)
+                self.assertEqual(result["unknown_billing"], unknown)
 
 
 if __name__ == "__main__":

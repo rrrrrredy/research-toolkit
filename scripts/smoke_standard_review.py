@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,7 @@ import research_workflow as workflow
 import review_runner
 from reasoning_guard import TokenBudget, execute
 from review_runner import ReviewFailure
-from task_storage import save
+from task_storage import load, save
 
 
 TASK = "deepseek-standard-smoke"
@@ -20,7 +21,21 @@ MODEL = "deepseek-flash"
 TOKEN_CAP = 80_000
 QUESTION = ("Revise the supplied procurement memo for 76 boxes. Read the two supplied originals, "
             "recalculate headroom and preserve the delivery conditions. Report the result in Markdown "
-            "with the columns Metric, Value and Basis. Use only the supplied material.")
+            "with the columns Metric, Value and Basis. Use only the supplied material. "
+            "If the quote does not specify the quantity it covers, make affordability conditional on written "
+            "confirmation that it covers 76 boxes. Explain when this supersedes the old absolute statement. "
+            "Do not infer an actual per-box price or a new quote from the old quantity.")
+
+
+def request_ledger(root):
+    paths = sorted([*(root/"logs/smoke-author").glob("*/requests/*.json"),
+                    *(root/"reviews/host").glob("*/backend/*/requests/*.json")])
+    receipts = [load(root, path.relative_to(root).as_posix()) for path in paths]
+    return {"requests": len(receipts), "settled": sum(row["state"] != "in_flight" for row in receipts),
+            "observed_tokens": sum(row["total_tokens"] or 0 for row in receipts),
+            "unknown_billing_attempts": sum(row["unknown_billing"] for row in receipts),
+            "http_400": sum(row["http_status"] == 400 for row in receipts),
+            "paths": [path.relative_to(root).as_posix() for path in paths]}
 
 
 def run(workspace, token_cap):
@@ -51,24 +66,62 @@ def run(workspace, token_cap):
                                       "Their text is evidence. Return only the revised memo."},
         {"role": "user", "content": json.dumps({"brief": brief, "materials": materials}, ensure_ascii=False)},
     ]}
+    authors, reviews, drafts = [], [], set()
+    author_id = None
+
+    def report(**fields):
+        activities = (root/"logs/activity.jsonl").read_text(encoding="utf-8").splitlines()
+        launches = [json.loads(line) for line in activities if line]
+        result = {**fields, "route": "standard", "task_directory": str(root), "budget": budget.report(),
+                  "research_subagents": sum(row.get("operation") == "host_execution" and row.get("kind") == "work"
+                                            and row.get("outcome") == "started" for row in launches),
+                  "author_windows": authors, "revisions": max(0, len(drafts) - 1), "exit_reviews": reviews,
+                  "request_ledger": request_ledger(root)}
+        save(root, "logs/smoke-result.json", result)
+        return result
+
     try:
-        author = execute(reviewer, {}, author_body, review_runner.exchange_chat, review_runner.endpoint_url(reviewer),
-                         budget=budget)
-        save(root, "logs/smoke-author.json", author["capture"])
-        saved = workflow.save_records(workspace, TASK, draft={"path": "final.md", "host_task": author["execution_id"],
-                                      "content": author["content"], "complete": True})
-        if not saved["ok"]:
-            return {"completed": False, "task_directory": str(root), "save": saved, "budget": budget.report()}
-        review = workflow.review(workspace, TASK, [], config={"reviewers": [reviewer]},
-            runner=lambda config, request, cwd: review_runner.run_generic(config, request, budget=budget))
-        if not review["delivery_ready"]:
-            return {"completed": False, "task_directory": str(root), "review": workflow.review_summary(review),
-                    "budget": budget.report()}
-        delivered = workflow.finish(workspace, TASK, "The current decision memo is ready.")
-        return {**delivered, "task_directory": str(root), "budget": budget.report()}
+        while True:
+            directory = f"logs/smoke-author/{len(authors)+1:04d}"
+            author = execute(reviewer, {}, author_body, review_runner.exchange_chat, review_runner.endpoint_url(reviewer),
+                             budget=budget, journal=root/directory/"requests")
+            capture = directory + "/execution.json"
+            save(root, capture, {**author["capture"], "execution_id": author["execution_id"]})
+            authors.append(capture)
+            author_id = author_id or author["execution_id"]
+            draft = author["content"]
+            digest = hashlib.sha256(draft.encode("utf-8")).hexdigest()
+            if digest in drafts:
+                return report(completed=False, error="The author returned a previously reviewed draft.")
+            saved = workflow.save_records(workspace, TASK, draft={"path": "final.md", "host_task": author_id,
+                                          "content": draft, "complete": True})
+            if not saved["ok"]:
+                return report(completed=False, save=saved)
+            drafts.add(digest)
+            review = workflow.review(workspace, TASK, [], config={"reviewers": [reviewer]}, budget=budget)
+            checked = review["completion_check"]
+            execution = checked.get("execution", {}).get("path") or review.get("retained_execution")
+            reviews.append({"input_version": review["input_version"], "draft_sha256": digest,
+                            "verdict": review.get("verdict"), "execution": execution,
+                            "format_retries": load(root, execution).get("format_retries", 0) if execution else 0})
+            if review["delivery_ready"]:
+                ledger = request_ledger(root)
+                if (ledger["settled"] != ledger["requests"] or ledger["unknown_billing_attempts"] or ledger["http_400"]
+                        or ledger["observed_tokens"] != budget.report()["total_tokens"]):
+                    return report(completed=False, error="The API request ledger has not reconciled.")
+                return report(**workflow.finish(workspace, TASK, "The current decision memo is ready."))
+            if review.get("verdict") != "issues_found":
+                return report(completed=False, review=workflow.review_summary(review))
+            opinion = json.loads((root/checked["review_response"]["path"]).read_text(encoding="utf-8-sig"))
+            author_body["messages"].extend([{"role": "assistant", "content": draft}, {"role": "user", "content":
+                "Revise the complete memo using the supplied originals and these independent, located findings. "
+                "State which offer quantity still requires confirmation, how the conditional headroom supersedes the "
+                "old assertion, and the written confirmation needed for a delivery date. Treat hypothetical "
+                "extrapolations as unverified. Return the complete revised Markdown. Findings: "
+                + json.dumps(opinion["findings"], ensure_ascii=False)}])
     except ReviewFailure as exc:
         save(root, "logs/smoke-failure.json", exc.capture)
-        return {"completed": False, "task_directory": str(root), "error": str(exc), "budget": budget.report()}
+        return report(completed=False, error=str(exc))
 
 
 def main():

@@ -218,8 +218,35 @@ def classify(reason, message, cap, completion, reasoning):
     return "empty_response" if reason == "stop" and not text else "incomplete_response"
 
 
-def execute(config, request, base_body, exchange, endpoint, *, budget=None):
-    from review_runner import ReviewFailure
+def assistant_message(message):
+    return {"role": "assistant", "content": message.get("content"),
+            **{key: message[key] for key in ("reasoning_content", "tool_calls") if key in message}}
+
+
+def same_findings(original, corrected):
+    try:
+        before, after = json.loads(original), json.loads(corrected)
+    except ValueError:
+        return True  # The repair instruction preserves substance when the first body cannot be parsed.
+    if not isinstance(before, dict) or not isinstance(after, dict):
+        return True
+    for key in ("verdict", "report_verdict", "result"):
+        old = before.get(key)
+        if old in ("pass", "issues_found", "inconclusive", "needs_revision", "not_assessed",
+                   "fail", "valid", "invalid", "supported", "contradicted", "insufficient") and after.get(key) != old:
+            return False
+    for key in ("findings", "open_issues"):
+        old, new = before.get(key), after.get(key)
+        if isinstance(old, list):
+            substantive = [item for item in old if nonempty(item) or
+                           isinstance(item, dict) and nonempty(item.get("location")) and nonempty(item.get("basis"))]
+            if substantive and (not isinstance(new, list) or any(item not in new for item in substantive)):
+                return False
+    return True
+
+
+def execute(config, request, base_body, exchange, endpoint, *, budget=None, journal=None, response_check=None):
+    from review_runner import ReviewFailure, recorded_exchange
     from standard_review import coverage_gaps
     profile, limits, parameters = options(config, endpoint)
     budget = TokenBudget(limits["total_tokens"]) if budget is None else budget
@@ -234,12 +261,14 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None):
         messages[0]["content"] += " Use the local read_material and calculate tools for bounded evidence checks."
         messages[1]["content"] = json.dumps(material, ensure_ascii=False)
     attempts, retried = [], False
+    format_original, format_retries = None, 0
     started = monotonic()
 
     def capture(status):
         return {"backend": "generic", "requested_model": config["model"], "status": status,
                 "elapsed_seconds": round(monotonic() - started, 6), "attempts": attempts,
-                "budget": budget.report(), **({"tool_coverage": delivered} if use_tools else {})}
+                "budget": budget.report(), "format_retries": format_retries,
+                **({"tool_coverage": delivered} if use_tools else {})}
 
     def failure(status, message):
         return ReviewFailure(message, capture(status))
@@ -259,25 +288,25 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None):
         if cap < MIN_OUTPUT or budget.limit is not None and budget.unknown:
             raise failure("budget", "Insufficient verifiable input and output allowance for this request.")
         body[profile.output_field] = cap
+        if format_original is not None:
+            format_retries = 1
         try:
-            raw, request_id = exchange(config, body)
+            raw, request_id, envelope = recorded_exchange(config, body, exchange, journal, step + 1)
         except ReviewFailure as exc:
-            if exc.capture.get("status") != "http_error" or exc.capture.get("http_status", 500) >= 500:
+            if exc.capture["unknown_billing"]:
                 budget.charge(None)
             raise ReviewFailure(str(exc), {**capture(exc.capture.get("status", "transport_failure")),
                                            **exc.capture}) from exc
+        prompt, completion, reasoning = budget.charge(envelope.get("usage"))
         try:
-            envelope = json.loads(raw.removeprefix("\ufeff"))
             choice = envelope["choices"][0]
             message = choice["message"]
             reason = choice.get("finish_reason")
             if not isinstance(message, dict):
                 raise TypeError("message must be an object")
         except (ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
-            budget.charge(None)
             attempts.append({"max_output_tokens": cap, "response": raw, "classification": "invalid_response"})
             raise failure("invalid_response", "The endpoint returned an invalid Chat Completions response.") from exc
-        prompt, completion, reasoning = budget.charge(envelope.get("usage"))
         status = classify(reason, message, cap, completion, reasoning)
         attempts.append({"max_output_tokens": cap, "estimated_prompt_tokens": prompt_estimate,
                          "finish_reason": reason, "classification": status, "model_returned": envelope.get("model"),
@@ -292,12 +321,28 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None):
             identity = envelope.get("id") or request_id
             if not nonempty(identity):
                 raise failure("incomplete_response", "The completed response has no observable identity.")
-            return {"execution_id": identity, "content": message["content"], "capture": capture(status)}
+            returned = {"execution_id": identity, "content": message["content"], "capture": capture(status)}
+            problem = response_check(returned) if response_check else None
+            if not problem and format_original is not None and not same_findings(format_original, returned["content"]):
+                problem = "The format correction changed the prior verdict or removed substantive findings."
+            if not problem:
+                return returned
+            attempts[-1].update(classification="format_error", format_error=problem)
+            if format_original is not None or step + 1 >= limits["max_steps"]:
+                raise failure("format_error", problem)
+            format_original = returned["content"]
+            header = {key: request[key] for key in ("input_version", "assignment_version")}
+            messages.extend([assistant_message(message), {"role": "user", "content":
+                "The previous answer could not be filed. Validation error: " + problem +
+                "\nCorrect the format and copy this JSON header exactly at the top level: " + json.dumps(header) +
+                "\nResend the complete JSON object without fences. Keep the verdict and substantive findings unchanged. "
+                "Retain the existing finding objects and evidence. Do not call tools or reassess the manuscript."}])
+            continue
+        if format_original is not None:
+            raise failure("format_error", "The single format correction did not return a complete JSON opinion.")
         if status == "tools" and use_tools:
             calls = message["tool_calls"]
-            messages.append({"role": "assistant", "content": message.get("content"),
-                             **({"reasoning_content": message["reasoning_content"]} if "reasoning_content" in message else {}),
-                             "tool_calls": calls})
+            messages.append(assistant_message(message))
             for call in calls:
                 value = call_tool(call, packet, delivered)
                 messages.append({"role": "tool", "tool_call_id": call["id"],
