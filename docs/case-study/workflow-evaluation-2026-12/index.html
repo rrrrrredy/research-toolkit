@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How four-model trials changed the delivery workflow · Research Toolkit</title>
+<!-- discovery:start -->
+<meta name="description" content="Four-model workflow trials covering budget stops, review rework, reasoning truncation and the held-out results behind selected Research Toolkit changes."/>
+<link rel="canonical" href="https://rrrrrredy.github.io/research-toolkit/case-study/workflow-evaluation-2026-12/"/>
+<link rel="alternate" type="text/markdown" href="https://rrrrrredy.github.io/research-toolkit/markdown/case-study/workflow-evaluation-2026-12/index.md"/>
+<link rel="alternate" hreflang="en" href="https://rrrrrredy.github.io/research-toolkit/case-study/workflow-evaluation-2026-12/"/>
+<link rel="alternate" hreflang="zh-CN" href="https://rrrrrredy.github.io/research-toolkit/case-study/workflow-evaluation-2026-12/index.zh-CN.html"/>
+<link rel="alternate" hreflang="x-default" href="https://rrrrrredy.github.io/research-toolkit/case-study/workflow-evaluation-2026-12/"/>
+<!-- discovery:end -->
+
+<link rel="stylesheet" href="../../assets/showcase.css">
+<script src="../../assets/reading-preferences.js"></script>
+</head>
+<body><main class="report-shell">
+<nav class="report-nav"><a data-home-link href="../../index.html">Research Toolkit</a><a href="../index.html">Research cases</a><a data-language="zh" href="index.zh-CN.html">简体中文</a><!-- md-link --><a class="markdown-source" href="https://rrrrrredy.github.io/research-toolkit/markdown/case-study/workflow-evaluation-2026-12/index.md">Read as Markdown</a><!-- /md-link --></nav>
+<article class="report-article">
+<h1>How four-model trials changed the delivery workflow</h1>
+<p>In the December 2026 trials on <code>exp/v4-arch</code>, some authors drew sound conclusions or finished a first draft and still ran out of room to deliver it. The trials led to direct delivery of independent opinions, clearer tool receipts, and an independent exit check for bounded work. The full v4 workflow stayed experimental.</p>
+
+<section id="study-scope">
+<h2>1. What the four batches tested</h2>
+<p>The four batches recorded <strong>130 author units</strong>. A unit is one author-model, method and task combination within a batch. R6 and R8 reran selected cases to check specific failures. Completion and scoring therefore stay with their own batch.</p>
+<div class="table-scroll" role="region" aria-label="Four evaluation batches" tabindex="0">
+<table>
+<thead><tr><th scope="col">Batch</th><th scope="col">Purpose and coverage</th><th scope="col">Author units</th><th scope="col">Delivered</th><th scope="col">Valid blind readings</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>probe_v4</code></th><td>4 models × 4 methods × 6 synthetic source-limited tasks</td><td>96</td><td>60</td><td>104 across 52 pairs</td></tr>
+<tr><th scope="row">R6</th><td>Targeted retests of known workflow failures</td><td>5</td><td>4</td><td>0</td></tr>
+<tr><th scope="row">R7</th><td>Held-out author run with 3 models × 3 methods × 3 tasks</td><td>27</td><td>23</td><td>0</td></tr>
+<tr><th scope="row">R8</th><td>Targeted retests of 2 R7 failures</td><td>2</td><td>2</td><td>0</td></tr>
+</tbody>
+</table>
+</div>
+<p>The probe used <code>deepseek-flash</code>, <code>glm-5.4</code>, <code>kimi-k3.1-pro</code> and <code>LongCat-2.5</code>. Each unit shared <strong>250,000 tokens, 1,800 seconds and 120 steps</strong> across the main and child windows. All four methods could use general-purpose child windows. The Google method used a fixed method prompt with the same author model as the other arms.</p>
+<p>The probe supplied 52 pairs of completed manuscripts. Each pair used the same author model, task and available sources. A model judge read each anonymous A/B pair in both orders. The GLM authors were judged by DeepSeek and the other authors by GLM. Of 144 possible pairs, 92 lacked a completed manuscript on one or both sides. Failed judging sessions are included in usage accounting and excluded from the 104 valid readings.</p>
+</section>
+
+<section id="delivery">
+<h2>2. Why a first draft could still miss delivery</h2>
+<p>The adapter using the frozen v3.1.4 baseline (<code>2246781</code>) registered the sources and formal draft, then issued independent assignments, collected their responses and checked whether delivery could proceed. It retained a first draft in 10 units and completed the full delivery workflow in 0 of 24. Budget checks stopped 19 units and provider output was truncated in 5. The full path had to share the same allowance as drafting. These counts describe stops in this adapter and task set.</p>
+<div class="table-scroll" role="region" aria-label="Probe delivery and token use by method" tabindex="0">
+<table>
+<thead><tr><th scope="col">Method</th><th scope="col">Delivered</th><th scope="col">Budget stops</th><th scope="col">Truncations</th><th scope="col">Observed tokens</th><th scope="col">Tokens per delivery</th></tr></thead>
+<tbody>
+<tr><th scope="row">v3.1.4</th><td>0/24</td><td>19</td><td>5</td><td>5,778,679</td><td>—</td></tr>
+<tr><th scope="row">Native</th><td>20/24</td><td>2</td><td>2</td><td>2,013,954</td><td>100,698</td></tr>
+<tr><th scope="row">Google method</th><td>22/24</td><td>2</td><td>0</td><td>2,162,354</td><td>98,289</td></tr>
+<tr><th scope="row">v4 candidate</th><td>18/24</td><td>4</td><td>2</td><td>3,502,678</td><td>194,593</td></tr>
+</tbody>
+</table>
+</div>
+<p>Tokens per delivery divide all observed author usage, including failed runs and retries, by delivered units. Probe author accounting logged 6 unknown-billing events. The dash marks the arm with zero deliveries.</p>
+<p>Among the 17 completed v4–Google pairs, both readings favored v4 in 5, tied in 5, and favored the Google method in 3. In the other 4 pairs, one reading returned a tie and the other picked a side. DeepSeek supplied 3 of the 5 consistent v4 wins and GLM supplied 2. All 6 Kimi units in each of the three delivering arms finished, with zero consistent v4 wins in its paired readings. LongCat delivered 3/6 in v4 and 6/6 in the Google arm. These quality comparisons apply to the manuscripts both arms delivered.</p>
+</section>
+
+<section id="failure-modes">
+<h2>3. How the failures changed the released workflow</h2>
+<div class="table-scroll" role="region" aria-label="Observed failures, evidence and released mechanisms" tabindex="0">
+<table>
+<thead><tr><th scope="col">Observed failure</th><th scope="col">What the retest or replay established</th><th scope="col">Released mechanism</th></tr></thead>
+<tbody>
+<tr><th scope="row">GLM tried to rewrite a complete independent opinion.</th><td>In R6, the GLM and LongCat opinions kept the required table and sealed the review bytes verbatim.</td><td>v3.2.0 bound the original and the opinion by raw-byte SHA-256 with <code>purpose="review_only"</code>. v3.3.0 gave this path the explicit <code>review_only</code> route.</td></tr>
+<tr><th scope="row">DeepSeek repeatedly used SQL to count draft characters.</th><td>The count checks fell from 8 to 0 on the R6 retest and the report was delivered. On a separate LongCat test, SQL calls and errors fell from 20 and 16 to 4 and 2. The independent review then truncated.</td><td>v3.2.0 added counts and document structure to <code>draft_structure</code> and listed authorized tables, columns and material references in SQL error receipts.</td></tr>
+<tr><th scope="row">DeepSeek's R7 revision had positive headroom in a table, while the prose ruled out any increase.</th><td>The strict score was 9/10 and the independent check passed. Manual recalculation found the decision error outside the anchors. R8's first formal draft was consistent and passed one independent check with 10/10 anchors. Usage rose from 86,463 to 161,173 tokens. Offline replay covers detection and rechecking of a defective draft.</td><td>v3.2.0 made independent review compare margins, thresholds and exclusions in the prose with the table values.</td></tr>
+<tr><th scope="row">Kimi kept full drafts in scratch space during R7.</th><td>The unit stopped at 236,246 tokens before saving a formal draft. In R8, it saved the formal draft early while the soft reminder was inactive, checked two successive versions, and delivered at 207,292 tokens.</td><td>v3.2.0 documented saving the first complete formal draft and replacing it before delivery. v3.3.0 <code>standard</code> uses an independent exit check on the version being delivered.</td></tr>
+<tr><th scope="row">LongCat's R6 check exhausted one output allowance.</th><td>The request emitted 65,536 output tokens, including 65,535 reasoning tokens, and produced no usable review. The shared allowance still had 108,032 tokens at dispatch. A completed Kimi review window in R8 used 59,294 tokens across multiple requests.</td><td>v3.3.0's optional <code>reasoning_guard</code> caps individual requests in configured API reviews. It can retry a reasoning-only truncation once with a narrower prompt within the remaining allowance. The LongCat case is covered by offline replay.</td></tr>
+</tbody>
+</table>
+</div>
+<p>v3.3.0 separates exploratory research from exit review. <code>review_only</code> seals an independent opinion, <code>standard</code> checks the current draft of a limited-source task, and <code>deep</code> retains the full review path. In the separate release smoke test, a live DeepSeek <code>standard</code> revision sealed after one format correction fixed both coverage ranges and passed the read-only delivery check. <a href="https://github.com/rrrrrredy/research-toolkit/releases/tag/v3.2.0">v3.2.0 release notes</a> · <a href="https://github.com/rrrrrredy/research-toolkit/releases/tag/v3.3.0">v3.3.0 release notes</a> · <a href="https://github.com/rrrrrredy/research-toolkit/blob/26459e0c1d3653a5953b02b2a7f1d540638ab00e/scripts/check_reasoning_guard.py">Offline guard replays</a></p>
+</section>
+
+<section id="held-out">
+<h2>4. What the held-out sample supports</h2>
+<p>R7 used DeepSeek, GLM and Kimi. Each arm ran the three source-limited tasks on each model. Strict accuracy computes the frozen anchor score for a unit, assigns zero to undelivered work, then averages with equal task weight.</p>
+<div class="table-scroll" role="region" aria-label="Held-out author results by method" tabindex="0">
+<table>
+<thead><tr><th scope="col">Method</th><th scope="col">Delivered</th><th scope="col">Strict score, equal task weights</th><th scope="col">Tokens per delivery</th></tr></thead>
+<tbody>
+<tr><th scope="row">v4 candidate</th><td>8/9</td><td>62.59%</td><td>157,748</td></tr>
+<tr><th scope="row">Google method</th><td>8/9</td><td>62.59%</td><td>141,909</td></tr>
+<tr><th scope="row">Native</th><td>7/9</td><td>61.48%</td><td>130,248</td></tr>
+</tbody>
+</table>
+</div>
+<p>v4 passed 2 of the 4 gates for proceeding to blind judging. Completion met the gate and tokens per delivery were 1.11× those of the Google arm, within the cost gate. The 62.59% strict score fell short of the 85% accuracy threshold, and manual recalculation found a decision error. R7 ended before blind judging the 14 pairs with both manuscripts available.</p>
+<p>The strict score preserves the specified location, labels, uniqueness, values and supporting evidence. Correct calculations can lose credit when the required presentation is missing. A high anchor score can also coexist with a prose error that changes the decision. The two R8 retests hit 20/20 anchors. Their results remain separate from the frozen R7 scores.</p>
+<p>The evidence supports adopting the specific delivery and review mechanisms above. The results apply to the recorded tasks, model configurations and budgets. The full v4 workflow remained on the experimental branch.</p>
+</section>
+</article>
+</main></body>
+</html>

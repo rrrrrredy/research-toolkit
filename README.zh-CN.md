@@ -121,6 +121,8 @@
 
 公开记录保留完整报告、原始失败、评审和修订结果。案例展示具体正文修正，模型对照对应记录中的任务与条件，软件检查覆盖实际测试的流程行为。向更广范围比较 Toolkit 与原生 Agent 的质量或效率，需要研究任务、输入、模型和执行条件可比。
 
+四模型工作流实证记录了预算内未能交付、核查返工和输出截断，并说明这些发现如何进入已发布的交付机制。[阅读工程复盘](https://rrrrrredy.github.io/research-toolkit/case-study/workflow-evaluation-2026-12/index.zh-CN.html)。
+
 [当前证据与边界](./docs/evaluation-status.zh-CN.md) · [完整报告版本比较](./evals/studies/2026-10-13-before-after/README.zh-CN.md) · [数据集与检查](./evals/README.zh-CN.md) · [历史数据归档](https://github.com/rrrrrredy/agent-trajectory-data/blob/main/docs/PUBLIC-EVALUATIONS.zh-CN.md)
 
 ## 文档

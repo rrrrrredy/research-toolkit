@@ -27,6 +27,7 @@ PAIRS = [
     ('case-study/report.en.html', 'case-study/report.zh-CN.html'),
     ('case-study/coding-benchmark-update/index.html', 'case-study/coding-benchmark-update/index.zh-CN.html'),
     ('case-study/v3-review/index.html', 'case-study/v3-review/index.zh-CN.html'),
+    ('case-study/workflow-evaluation-2026-12/index.html', 'case-study/workflow-evaluation-2026-12/index.zh-CN.html'),
     ('case-study/long-research-2026-11/index.html', 'case-study/long-research-2026-11/index.zh-CN.html'),
 ]
 # These indexes contain different historical material, not translated equivalents.
@@ -36,10 +37,12 @@ DESCRIPTIONS = {
     'index.zh-CN.html': '面向 AI Agent 的中英文长研究与长文写作工具：完整展开材料、比较、解释与判断，连接独立审阅和最终成果。',
     'framework.html': 'Research Toolkit methods for scoping a question, reading sources, developing analysis, reviewing revisions and delivering a traceable research report.',
     'framework.zh-CN.html': 'Research Toolkit 研究方法：界定问题、阅读来源、展开分析、评审修订，并交付判断明确、来源可追溯的研究报告。',
-    'case-study/index.html': 'A 13-question research collection including microdrama and test-time compute, historical reports, and a GPAI manuscript with its review, audit and delivery receipt.',
-    'case-study/index.zh-CN.html': '微短剧市场与推理时计算等 13 个长研究问题、历史报告，以及一份 GPAI 稿件的审阅意见、审计裁定和交付回执。',
+    'case-study/index.html': 'Long-form research reports, a GPAI review and delivery record, and a four-model case study of research workflow failures and fixes.',
+    'case-study/index.zh-CN.html': '中英文长研究报告、一份 GPAI 稿件的审阅与交付实录，以及四模型工作流失效与修正的案例。',
     'case-study/v3-review/index.html': 'One Chinese GPAI report from draft to delivery, with 39 review findings, 17 audit decisions and a final receipt. The public archive includes a separate seeded control.',
     'case-study/v3-review/index.zh-CN.html': '一份中文 GPAI 报告从初稿到交付的公开记录，含 39 条审阅意见、17 项审计裁定及终稿回执。另附一组独立的预设分歧对照。',
+    'case-study/workflow-evaluation-2026-12/index.html': 'Four-model workflow trials covering budget stops, review rework, reasoning truncation and the held-out results behind selected Research Toolkit changes.',
+    'case-study/workflow-evaluation-2026-12/index.zh-CN.html': '四模型工作流实盘，追溯预算终止、核查返工与推理截断如何推动交付机制改进，并说明独立样本的边界。',
     'case-study/report.en.html': 'English translation of the Chinese office-agent report, with information through September 9, 2026: file generation, existing work, permissions and handoffs.',
     'case-study/report.zh-CN.html': '国内办公 Agent 产品研究：比较文件生成、既有工作修改、权限与交接。信息截至 2026 年 9 月 9 日，基于公开资料，未安装实测。',
     'case-study/api-or-browser/index.html': 'An English research case comparing APIs, DOM automation and visual interaction, with an initial draft, primary sources, reviews and a migration-cost correction.',
