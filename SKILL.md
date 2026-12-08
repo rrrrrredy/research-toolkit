@@ -56,7 +56,7 @@ Read only the methods relevant to the work at hand. Reuse unchanged guidance.
 
 Detailed examples remain in those methods for use when relevant. Recurring problems can be diagnosed with [gotchas](references/gotchas.md) and [research design lessons](references/postmortem-lessons.md), rather than loading every reference at startup.
 
-Skill-only research uses the existing conversation, accessible files and the agent tool's native contexts. Apply the same task boundaries, including the independent exit appropriate to the chosen route. Managed tasks can use `status.work` for shared input, `methods` for guidance and `save` for the formal manuscript and any applicable records. [Managed workflow](docs/usage-modes.md#when-to-use-each-tool)
+Skill-only research uses the existing conversation, accessible files and the agent tool's native contexts. Apply the same task boundaries, including the independent exit appropriate to the chosen route. For progress alone, use `status` with `compact: true`. Managed tasks can use `status.work` for shared input, `methods` for guidance and `save` for the formal manuscript and any applicable records. [Managed workflow](docs/usage-modes.md#when-to-use-each-tool)
 
 ## Deliver what was completed
 

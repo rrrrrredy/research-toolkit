@@ -4,7 +4,7 @@
 
 One installation bundles the research Skill, detailed methods and nine local MCP tools. The agent clarifies the brief, researches and writes with its own capabilities. When task management is needed, the bundled MCP exposes the same local operations as the CLI.
 
-Install the complete unpacked [version-pinned release package](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/installation-versioning.md#install-a-version-pinned-skill) using the host's plugin mechanism. Bundled manifests launch `python`, so install the MCP dependencies in the Python 3.10+ interpreter the host finds. If the host cannot select that interpreter, connect MCP separately using the absolute virtual-environment interpreter path.
+Install the complete unpacked [version-pinned release package](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/installation-versioning.md#install-a-version-pinned-skill) using the host's plugin mechanism. The manifests use `mcp run`. Install `requirements-mcp.txt` with Python 3.10+ and make sure the host can find that environment’s `mcp` command. If the host cannot select that interpreter, connect MCP separately using the absolute virtual-environment interpreter path.
 
 Open a new session, select Research Toolkit, and confirm the nine `research_*` tools appear. Supply a question or existing report, sources and intended use; the agent uses the complete research methods. Installing the plugin makes tools available; it does not require creating a managed task for every report.
 

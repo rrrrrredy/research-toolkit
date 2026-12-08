@@ -6,9 +6,13 @@ Released changes are grouped by tag. `Unreleased` describes work not yet include
 
 ## Unreleased
 
+## v3.4.0 — 2026-12-08
+
 - Writers can draft in one pass or in parts, independently of research assignments. Four examples illustrate the choices.
-- Plain `status` reads return empty `guidance` and the available method names. Explicit `methods`, `stage` and `work` requests still include guidance.
+- CLI `status` and MCP `research_status` accept `compact: true` to skip method text on progress reads. Existing calls still return stage guidance by default.
 - Consolidated setup instructions and retired the site and build jobs. [Historical evidence](evals/README.md) remains accessible at the pre-cleanup commit. Current checks use local fixtures.
+
+[English release notes](docs/releases/v3.4.0.md) · [中文发布说明](docs/releases/v3.4.0.zh-CN.md)
 
 ## v3.3.0 — 2026-12-08
 

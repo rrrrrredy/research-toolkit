@@ -4,7 +4,7 @@
 
 一次安装，包含研究 Skill、完整方法和九个本地 MCP 工具。Agent 明确研究需求，用已有能力检索、分析与写作；需要任务管理时，包内 MCP 调用与 CLI 相同的本地能力。
 
-使用宿主支持的插件安装方式安装解包后的[固定版本发布包](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/installation-versioning.zh-CN.md#install-a-version-pinned-skill)。内置清单用 `python` 启动服务，请用宿主实际找到的 Python 3.10+ 解释器安装 MCP 依赖。若宿主无法选择该解释器，可用虚拟环境解释器的绝对路径单独接入 MCP。
+使用宿主支持的插件安装方式安装解包后的[固定版本发布包](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/installation-versioning.zh-CN.md#install-a-version-pinned-skill)。内置清单用 `mcp run` 启动服务。请用 Python 3.10+ 安装 `requirements-mcp.txt` 中的依赖，并确保宿主能找到该环境的 `mcp` 命令。若宿主无法选择该解释器，可用虚拟环境解释器的绝对路径单独接入 MCP。
 
 重开会话，选择 Research Toolkit，确认九个 `research_*` 工具可用。提供研究问题或已有报告、来源与用途，Agent 使用完整研究方法。安装插件提供了可调用工具，不要求每份报告都创建工具管理的任务。
 

@@ -133,7 +133,7 @@ Update affected passages, sources and claims; reuse unaffected research.
 Deliver the revised report and change note, refreshing checks invalidated by the changes.
 ```
 
-When continuing a CLI/MCP-managed task, start with `research_status(task)` and preserve the previous report. Keep existing source, claim and requirement IDs and their reading evidence. Use `research_save` to update only affected records together, registering the saved draft by its existing path; unchanged records need no resubmission. After actually checking a requirement, save its status and concrete evidence with the relevant update. Recheck changed or questioned source sections; reuse still-valid local evidence without fetching it again. Complete the current report’s independent content reviews, audit and acceptance before claiming completion. See the [executed long-report update](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/coding-benchmark-update/README.md) for preserved materials, source-confirmed changes and revisions.
+When continuing a CLI/MCP-managed task, start with `research_status(task, compact=True)` and preserve the previous report. Keep existing source, claim and requirement IDs and their reading evidence. Use `research_save` to update only affected records together, registering the saved draft by its existing path; unchanged records need no resubmission. After actually checking a requirement, save its status and concrete evidence with the relevant update. Recheck changed or questioned source sections; reuse still-valid local evidence without fetching it again. Complete the current report’s independent content reviews, audit and acceptance before claiming completion. See the [executed long-report update](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/coding-benchmark-update/README.md) for preserved materials, source-confirmed changes and revisions.
 
 ### When content or sources change
 
@@ -236,7 +236,7 @@ If no tools appear, run `python -c "import sys, mcp; print(sys.executable)"` wit
 | Tool | Action and completion boundary |
 | --- | --- |
 | `research_start` | Create the unified task and brief, returning shared context and consequential missing fields |
-| `research_status` | Plain reads return progress, `available_methods` and an empty `guidance` list. Pass `methods` for specific guidance without changing stage. Requests with `work` or `stage` include methods. |
+| `research_status` | Returns progress and stage guidance by default. For progress alone, send `{"task":"my-report","compact":true}`. This keeps `available_methods` and returns an empty `guidance` list. Explicit `methods`, `stage` or `work` always include guidance. |
 | `research_guide` | Loads the applicable methods without starting a task; supports English and Chinese |
 | `research_review` | Connect content review, independent audit and final acceptance, retaining native-agent originals and version bindings |
 | `research_check_draft` | Return current counts, declared range checks and record errors without changing task state; `ok` does not certify content or delivery |

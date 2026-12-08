@@ -165,8 +165,7 @@ def start(workspace: Path, task: str, brief: dict, language="en", route=None,
             if brief and any(progress.get("brief", {}).get(k) != v for k, v in brief.items()):
                 raise ValueError("Research already started; reconcile changed scope explicitly in its task records.")
             readiness = review_readiness()
-            return {**status(workspace, task, language), **guidance(progress["stage"], language),
-                    "review_readiness": readiness,
+            return {**status(workspace, task, language), "review_readiness": readiness,
                     "ready_for_collection": True}
         brief = {**progress.get("brief", {}), **brief}
     else:
@@ -222,20 +221,22 @@ def check_updates(workspace: Path, task: str, source_id: str) -> dict:
 
 
 def status(workspace: Path, task: str, language="en", stage: str | None = None,
-           methods: list[str] | None = None, work: dict | None = None) -> dict:
+           methods: list[str] | None = None, work: dict | None = None, compact: bool = False) -> dict:
+    if not isinstance(compact, bool):
+        raise ValueError("compact must be a boolean.")
     root = task_root(workspace, task)
     with task_lock(root, read_only=stage is None and work is None):
-        return _status(root, task, language, stage, methods, work)
+        return _status(root, task, language, stage, methods, work, compact)
 
 
-def _status(root, task, language, stage, methods, work):
+def _status(root, task, language, stage, methods, work, compact):
     language = normalize_language(language)
     from record_changes import latest_changes
     progress = load(root, "state/progress.json")
     missing = brief_missing(progress)
     requirements = ""
     current_stage = stage or progress.get("stage", "brief")
-    if stage is None and methods is None and work is None:
+    if compact and stage is None and methods is None and work is None:
         method_guide = method_index(current_stage)
     else:
         method_guide = guidance(current_stage, language, methods)

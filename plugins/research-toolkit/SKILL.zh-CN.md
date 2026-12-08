@@ -56,7 +56,7 @@ description: "用于有来源依据的中英文多领域长研究与长文写作
 
 具体示范保留在相关方法中，按需要读取。反复出现的问题可查[常见失误](references/gotchas.zh-CN.md)与[研究设计经验](references/postmortem-lessons.zh-CN.md)，不在启动时加载全部参考文件。
 
-纯 Skill 研究使用现有对话、可访问文件和 Agent 工具的原生上下文，按相同任务边界执行适用的独立出口。工具管理任务可通过 `status.work` 取得共同输入，按需读取 `methods`，并通过 `save` 保存正式稿和适用记录。[工具管理流程](docs/usage-modes.zh-CN.md#九个工具何时用何时可忽略)
+纯 Skill 研究使用现有对话、可访问文件和 Agent 工具的原生上下文，按相同任务边界执行适用的独立出口。工具管理任务只查进度时用 `status` 的 `compact: true`。通过 `status.work` 取得共同输入，按需读取 `methods`，并通过 `save` 保存正式稿和适用记录。[工具管理流程](docs/usage-modes.zh-CN.md#九个工具何时用何时可忽略)
 
 ## 按实际完成情况交付
 
