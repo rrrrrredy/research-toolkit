@@ -23,4 +23,4 @@
 
 基础使用记录在新安装中默认关闭。[数据设置](usage-data.zh-CN.md)
 
-安装完成后可阅读[长报告使用指南](conduct-research.zh-CN.md)或[完整研究案例](case-study/README.zh-CN.md)。
+安装完成后可阅读[长报告使用指南](conduct-research.zh-CN.md)或[完整研究案例](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/README.zh-CN.md)。

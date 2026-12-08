@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -13,7 +12,6 @@ from unittest.mock import patch
 import codex_judge as c
 import run_blinded_evals as h
 import run_judge_calibration as calibration
-import check_live_diagnostics as diagnostics
 
 
 def settings():
@@ -142,41 +140,6 @@ class CalibrationExecutionTests(unittest.TestCase):
             (out / "coordinator/frozen.json").write_text(json.dumps(frozen))
             with self.assertRaisesRegex(ValueError, "Frozen calibration changed"):
                 calibration.execute(out, call)
-
-
-class PublicEvidenceTests(unittest.TestCase):
-    def test_read_only_public_verifier_and_derived_tamper(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp) / "calibration"
-            shutil.copytree(h.ROOT / "evals/diagnostics/2026-10-12-astra-calibration", root)
-            before = {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
-            self.assertEqual(diagnostics.verify_calibration(root)["families"], 4)
-            self.assertEqual(before, {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()})
-            p = root / "adjudication.json"
-            record = h.read(p)
-            record["dimension_drift"] = []
-            p.write_text(json.dumps(record))
-            with self.assertRaisesRegex(ValueError, "artifact changed"):
-                diagnostics.verify_calibration(root)
-            manifest = h.read(root / "public-manifest.json")
-            manifest["sha256"]["adjudication.json"] = diagnostics.digest(p)
-            (root / "public-manifest.json").write_text(json.dumps(manifest))
-            with self.assertRaisesRegex(ValueError, "Derived calibration"):
-                diagnostics.verify_calibration(root)
-
-    def test_connectivity_attempts_include_failed_request(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp) / "connectivity"
-            shutil.copytree(h.ROOT / "evals/diagnostics/2026-10-12-connectivity", root)
-            diagnostics.verify_connectivity(root)
-            p = root / "summary.json"
-            summary = h.read(p)
-            summary["network_generation_requests"] = 5
-            p.write_text(json.dumps(summary))
-            with self.assertRaisesRegex(ValueError, "accounting mismatch"):
-                diagnostics.verify_connectivity(root)
-
-
 
 
 if __name__ == "__main__":

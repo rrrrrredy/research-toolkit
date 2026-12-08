@@ -520,8 +520,8 @@ def assignment(root, plan, slot, selected, *, persist=True):
             ". Read the complete supplied draft and relevant originals. Do the assigned substantive assessment "
             "in a context separate from every producer and the other perspectives. Do not edit the draft.")
         if 'structure_and_depth' in slot.get('dimensions', []) and 'production_history' in packet:
-            request['instructions'] += ("\nWhen the task requires progressive research or writing, inspect production_history "
-                "and its retained drafts against the requested progression; save counts alone do not establish substantive stages.")
+            request['instructions'] += ("\nIf the user requested staged work, inspect production_history "
+                "and the retained drafts against that request. Otherwise judge the argument across sections, regardless of drafting order.")
     elif role != "verifier" and phase != "blind":
         content = {s["slot_id"]: selected[s["slot_id"]] for s in plan["slots"] if s["role"] == "reviewer"}
         request["reviews"] = {key: retained_result(root, value) for key, value in content.items()}

@@ -67,10 +67,15 @@ STAGE_METHODS = {
 }
 
 
-def guidance(stage: str, language: str = 'en', methods: list[str] | None = None) -> dict:
-    language = normalize_language(language)
+def method_index(stage: str) -> dict:
     if stage not in STAGE_METHODS:
         raise ValueError('stage must be brief/collect/analyze/draft/review/revise/final.')
+    return {'stage': stage, 'guidance': [], 'available_methods': list(METHODS)}
+
+
+def guidance(stage: str, language: str = 'en', methods: list[str] | None = None) -> dict:
+    language = normalize_language(language)
+    result = method_index(stage)
     selected = STAGE_METHODS[stage] if methods is None else methods
     if not isinstance(selected, list) or not selected or any(not isinstance(m, str) or m not in METHODS for m in selected):
         raise ValueError('methods: use a nonempty list from ' + ', '.join(METHODS) + '.')
@@ -94,4 +99,5 @@ def guidance(stage: str, language: str = 'en', methods: list[str] | None = None)
             section = text.split(begin, 1)[1].split(end, 1)[0].strip()
             if section not in entry['content']:
                 entry['content'] += section + '\n\n'
-    return {'stage': stage, 'guidance': list(files.values()), 'available_methods': list(METHODS)}
+    result['guidance'] = list(files.values())
+    return result

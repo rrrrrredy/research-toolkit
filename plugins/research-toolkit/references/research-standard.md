@@ -17,7 +17,7 @@ The task is the requested research deliverable. Additional databases, taxonomies
 ## 3. Behavioral Constraints
 
 1. Preserve the user's question, reader, intended use, required coverage and explicit instructions. A satisfied requirement remains applicable to later revisions unless the user changes it.
-2. Maintain an evolving outline and meaningful research units. Develop evidence and analysis into prose progressively; do not assume that existing notes justify producing an unexamined full report in one pass.
+2. Adapt the outline to the findings. The writer may draft the report in one pass or in parts.
 3. Assign real research work through native agents. The lead retains overall direction and judgment; one named writer owns the main artifact. Research, writing and assembly may be delegated.
 4. Before consequential results become premises for dependent work, obtain relevant independent scrutiny. Update affected work when those premises or user instructions change; independent branches can proceed.
 5. Keep facts, source claims, interpretations, judgments and uncertainty distinct. Read required originals, preserve their conditions and carry consequential counterevidence into the argument.
@@ -58,7 +58,7 @@ Once the report passes independent final checking, tool-managed `finish` binds t
 | --- | --- | --- |
 | Task and context | Original/effective requirements, outline, dependencies and current artifacts | Work receives the applicable inputs, including already satisfied constraints |
 | Evidence and analysis | Read originals, source/claim relationships, calculations and developed explanations | Usable analysis retains evidence, assumptions, conditions and counterevidence |
-| Writing and revision | Progressive units, one main writer, coherent whole-report argument | Review receives actual current text and supporting contributions |
+| Writing and revision | One writer shapes the whole argument | Reviewers receive the actual draft and its supporting work |
 | Review and delivery | Independent content perspectives, audit, sampling and final acceptance | Necessary fixes return to their owner; accepted current artifacts become the delivery |
 
 These responsibilities are shared capabilities, not four permanent agents. The agent tool runs agents and preserves execution identities; Toolkit connects the research inputs, artifacts and checks. The lead organizes work and remains substantively engaged without personally writing every paragraph.
@@ -76,7 +76,7 @@ Use [brief and specification guidance](research-workflow.md#1-research-brief-gat
 
 Work from unresolved questions and actual dependencies. Develop the current unit from source reading through analysis to a usable argument. Obtain relevant independent checks on consequential premises before dependent units rely on them. The outline changes when new evidence changes the question or explanation; send those changes to affected workers and retain still-valid work.
 
-Use [comparison, explanation, synthesis and recommendation methods](optional-analysis-lenses.md#applying-methods-to-the-question) where they help. When drafting exposes missing support, read the relevant originals; when material changes a judgment, revise its reasons and downstream conclusions. Independent units can run concurrently and the assigned writer progressively assembles their full contributions.
+Use [comparison, explanation, synthesis and recommendation](optional-analysis-lenses.md#applying-methods-to-the-question) as needed. Reopen originals where support is missing. When a premise changes, revisit the judgments that rely on it.
 
 If a route adds no useful evidence or analysis, identify the unresolved question and change the source, method or explanation. Preserve any mandatory unfinished work. Do not use a search count, elapsed time or invocation budget to terminate necessary research. Historical `stale_count` values remain readable but do not decide completion.
 
@@ -142,7 +142,7 @@ Read `references/optional-analysis-lenses.md` when choosing lenses. Read `refere
 
 ## 10. Subagent Scheduling
 
-Use [research production and handoff](subagents-and-review-loop.md#research-production-and-handoff) for bounded research, progressive writing and assembly. Use separate production and review inputs. A meaningful unit can span reading, calculation and local writing; a module name alone is not a suitable agent assignment.
+Use [research production and handoff](subagents-and-review-loop.md#research-production-and-handoff) to share findings, calculations or passages. Production and independent review receive their own inputs.
 
 ## 11. Finalization
 

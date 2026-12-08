@@ -2,7 +2,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-当前范围：[v3 材料包](../judge-calibration-v3/README.zh-CN.md)引用这里未改动的算术输入，另增中文因果／归属及英文约束对照，共四个独立题族、12 份输入。[10 月 12 日 Astra 校准](../../diagnostics/2026-10-12-astra-calibration/README.zh-CN.md)已保存全部 12 次真实首轮判断、来源裁定及分数变化。这里的三份 v2 输入已经包含在该次运行中，不另计新增任务，也不是缺失结果。
+当前范围：[v3 材料包](../judge-calibration-v3/README.zh-CN.md)引用这里未改动的算术输入，另增中文因果／归属及英文约束对照，共四个独立题族、12 份输入。[10 月 12 日 Astra 校准](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/diagnostics/2026-10-12-astra-calibration/README.zh-CN.md)已保存全部 12 次真实首轮判断、来源裁定及分数变化。这里的三份 v2 输入已经包含在该次运行中，不另计新增任务，也不是缺失结果。
 
 这三份输入检查一个算术缺陷和有效对照。这是使用构造情境的真实任务，已执行的测试都是真实测试。协调上下文才可读取 `coordinator-key.json`；将 `judge-inputs/` 中每个文件单独交给全新上下文中的 Astra，配合冻结的评审指令。每份输入包含题目、报告和来源证据；评审不接收作者身份与协调者答案，不需要额外外部评审者或外部供题。
 

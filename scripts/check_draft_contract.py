@@ -20,8 +20,8 @@ class DraftChecks(unittest.TestCase):
 
     def test_archived_repeated_paragraphs_warn_and_repairs_remain_clear(self):
         repo = Path(__file__).resolve().parents[1]
-        originals = repo / "evals/studies/2026-10-19-external-batches/tasks"
-        repairs = repo / "evals/repairs/2026-10-19-reader-edit/reports"
+        originals = repo / "evals/contract_fixtures/repetition/originals"
+        repairs = repo / "evals/contract_fixtures/repetition/repairs"
         progress = w.load(self.root, "state/progress.json")
         w.save(self.root, "state/progress.json", {**progress})
         cases = (
@@ -32,7 +32,7 @@ class DraftChecks(unittest.TestCase):
         )
         for slug, heading, line_numbers in cases:
             with self.subTest(task=slug):
-                original = (originals / slug / "final.md").read_text(encoding="utf-8")
+                original = (originals / (slug + ".md")).read_text(encoding="utf-8")
                 passage = original.splitlines()[line_numbers[0] - 1]
                 for text, expect_warning in ((original, True),
                         ((repairs / (slug + ".md")).read_text(encoding="utf-8"), False)):

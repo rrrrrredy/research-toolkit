@@ -1,7 +1,6 @@
 """Compare public statements about new reviews with the implemented contract (Python 3.11+)."""
 import argparse
 import ast
-import json
 from pathlib import Path
 import re
 import tomllib
@@ -31,9 +30,6 @@ def check(write=False):
         raise ValueError('Entry inventory differs from the documented interfaces')
     if tuple(claims['task_routes']) != ROUTES:
         raise ValueError('Published routes differ from the managed workflow')
-    reports = json.loads((ROOT/'evals/studies/2026-11-09-long-research/delivered-report-index.json').read_bytes())
-    if (len({r["family_id"] for r in reports}), len(reports)) != (claims['long_questions'], claims['long_reports']):
-        raise ValueError('Published long-research counts differ from the report index')
     for workflow in (ROOT/'.github/workflows').glob('*.yml'):
         for action in re.findall(r'(?m)^\s*(?:-\s+)?uses:\s*([^#\s]+)', workflow.read_text(encoding='utf-8')):
             if not action.startswith('./') and not re.fullmatch(r'[^@]+@[a-f0-9]{40}', action):
@@ -51,9 +47,9 @@ def check(write=False):
              *(ROOT/'agents').rglob('*.md'), *(ROOT/'references').rglob('*.md'),
              *(ROOT/'examples').rglob('*.md'), *(ROOT/'plugins/research-toolkit').rglob('*.md')]
     docs = ROOT/'docs'
-    # Dated releases and archived research manuscripts retain their original task contract.
-    paths.extend(path for path in docs.rglob('*') if path.suffix in {'.md', '.html', '.txt'}
-                 and not {'releases', 'case-study'}.intersection(path.relative_to(docs).parts))
+    # Dated releases retain their original task contract.
+    paths.extend(path for path in docs.rglob('*') if path.suffix == '.md'
+                 and 'releases' not in path.relative_to(docs).parts)
     errors = []
     for path in paths:
         for i, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):

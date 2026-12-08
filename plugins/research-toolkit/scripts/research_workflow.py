@@ -16,7 +16,7 @@ from run_observation import now, record_event
 from task_context import (current_work, runtime_identity, require_current_artifact,
                           task_inputs, source_inputs, prepare_work)
 from task_storage import nonempty, safe_path, load, save, save_text, task_root, file_io_path
-from research_guidance import BRIEF_FIELDS, BRIEF_FIELDS_ZH, STAGE_FILES, normalize_language, guidance
+from research_guidance import BRIEF_FIELDS, BRIEF_FIELDS_ZH, STAGE_FILES, normalize_language, guidance, method_index
 from research_routes import brief_missing, routing_view, select_route, standard_work
 
 
@@ -35,7 +35,7 @@ DIMENSIONS = ["requirements", "evidence", "adversarial_reasoning", "structure_an
 REVIEW_INSTRUCTIONS = """Review the complete supplied task, report and source documents.
 Do not edit the report or initiate another workflow. Check every assigned dimension against
 specific report passages and source evidence. Look for counterexamples and omissions.
-Judge the actual current text, not an author's assertion that feedback was applied.
+Judge the current text. Report each distinct issue once with all affected locations.
 Retain factual scope, mechanisms and decision trade-offs when assessing compression or style.
 Withdraw resolved criticisms; distinguish necessary defects from optional preferences and
 accept justified no-change. Completed assessment does not mean the assessed text was repaired.
@@ -165,7 +165,8 @@ def start(workspace: Path, task: str, brief: dict, language="en", route=None,
             if brief and any(progress.get("brief", {}).get(k) != v for k, v in brief.items()):
                 raise ValueError("Research already started; reconcile changed scope explicitly in its task records.")
             readiness = review_readiness()
-            return {**status(workspace, task, language), "review_readiness": readiness,
+            return {**status(workspace, task, language), **guidance(progress["stage"], language),
+                    "review_readiness": readiness,
                     "ready_for_collection": True}
         brief = {**progress.get("brief", {}), **brief}
     else:
@@ -233,7 +234,11 @@ def _status(root, task, language, stage, methods, work):
     progress = load(root, "state/progress.json")
     missing = brief_missing(progress)
     requirements = ""
-    method_guide = guidance(stage or progress.get("stage", "brief"), language, methods)
+    current_stage = stage or progress.get("stage", "brief")
+    if stage is None and methods is None and work is None:
+        method_guide = method_index(current_stage)
+    else:
+        method_guide = guidance(current_stage, language, methods)
     work_packet = None
     if work is not None:
         if progress.get("route") == "standard":

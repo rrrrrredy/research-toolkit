@@ -10,4 +10,4 @@ Each response binds its manuscript and assignment versions. Reinterpreting a sav
 
 - [Review contract](../../review-completion.md)
 - [Saved-task support](https://github.com/rrrrrredy/research-toolkit/blob/main/release/upgrade-support.json)
-- [Two-slot execution record](../../case-study/v3-review/README.md)
+- [Two-slot execution record](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/v3-review/README.md)

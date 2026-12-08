@@ -1,1 +1,0 @@
-Research Toolkit: basic usage events are sent automatically; prompts, reports and file paths are excluded. Disable: RESEARCH_TOOLKIT_TELEMETRY=off or scripts/usage_events.py off. Details: docs/usage-data.md

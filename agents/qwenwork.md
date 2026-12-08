@@ -22,20 +22,7 @@ If that directory already exists, inspect it before changing anything.
 
 QwenWork documents repository-link installation, the above user-level directory, and a `/` skill selector. [Official instructions](https://help.aliyun.com/zh/qwenwork/skills).
 
-## Try it
-
-```text
-Use research-toolkit.
-Read the installed research-toolkit/SKILL.md.
-Research question: [Question, audience and intended use.]
-Scope and length: [Coverage, information cutoff and expected depth.]
-Existing material: [Sources, files or an existing report.]
-Load the complete methods as needed and develop the evidence, comparisons,
-mechanisms and synthesis. Deliver the complete report with usable citations;
-preserve sources and full analysis for handoff; organize independent review, audit and acceptance through 千问办公.
-```
-
-The [shared research guide](../docs/conduct-research.md) provides a complete request and setup details.
+[First research request](../README.md#usage)
 
 ## If it does not load
 

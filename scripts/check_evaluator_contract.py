@@ -23,7 +23,7 @@ import run_evals as evaluator
 class EvaluatorContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.case = next(c for c in evaluator.load_cases(REPO / "evals/diagnostics/2026-11-09-retired-cases/cases")
+        cls.case = next(c for c in evaluator.load_cases(REPO / "evals/contract_fixtures/legacy-cases")
                         if c["case_id"] == "model_company_pipeline_long_horizon_zh")
         cls.sources = evaluator.load_sources(REPO / "evals")
 
@@ -465,10 +465,10 @@ class EvaluatorContractTests(unittest.TestCase):
                 self.assertEqual(result["final_reference_hits"], expected)
 
     def test_offline_eval_locates_private_citations_in_archived_reports(self):
-        pair = REPO / "evals/studies/2026-10-13-before-after/authors/coding_benchmark_decision_zh"
+        pair = REPO / "evals/contract_fixtures/citations"
         for version in ("before", "after"):
             with self.subTest(version=version):
-                shutil.copyfile(pair / version / "report.md", self.root / "final.md")
+                shutil.copyfile(pair / (version + ".md"), self.root / "final.md")
                 result = evaluator.evaluate_case(self.case, self.root, self.sources)
                 notices = [w for w in result["review_warnings"] if "private chat citation" in w]
                 if version == "after":

@@ -31,7 +31,7 @@ Agent 使用 Research Toolkit 开展中英文、多领域长研究与研究写�
 
 主 Agent 保持整体问题并处理跨部分判断，研究子 Agent 承担真实生产工作，明确指定的统稿者整合主稿。每次交接保留完整成果和可访问原件；简短摘要说明下一位要读什么、接着做什么，不代替原始分析。
 
-推进依据实际依赖。尚未解决的比较前提或计算会影响后续论证，应先审阅这些前提，再传播其结果；独立研究单元可以并行。提纲和正文随发现发展，不默认一次性成稿，也不规定每轮固定写几段。
+独立问题可以并行研究。后续论证依赖的关键计算或比较前提，先核查再使用。主笔可一次写成全文或分开写，随发现调整提纲。
 
 ## 方法各自放在哪里
 
@@ -78,15 +78,13 @@ Agent 使用 Research Toolkit 开展中英文、多领域长研究与研究写�
 
 ## 报告与已保留证据
 
-- [APIs or browsers](case-study/api-or-browser/report.md)及[初稿、来源、审阅处置](case-study/api-or-browser/README.md)。
-- [国内办公 Agent 报告](case-study/report.zh-CN.md)及其[来源与修订档案](case-study/office-agents/README.md)。
-- [研究更新案例](case-study/coding-benchmark-update/README.zh-CN.md)，保留旧稿和真实变化材料。
-- [评测现状](evaluation-status.zh-CN.md)区分实际研究、软件检查和尚未测得的效果。历史对照保留各自协议，不充当当前默认研究契约。
+- [APIs or browsers](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/api-or-browser/report.md)及[初稿、来源、审阅处置](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/api-or-browser/README.md)。
+- [国内办公 Agent 报告](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/report.zh-CN.md)及其[来源与修订档案](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/office-agents/README.md)。
+- [研究更新案例](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/coding-benchmark-update/README.zh-CN.md)，保留旧稿和真实变化材料。
+- [评测现状](../evals/README.zh-CN.md)区分实际研究、软件检查和尚未测得的效果。历史对照保留各自协议，不充当当前默认研究契约。
 
 声称质量改善时，列明所比较的报告版本及经来源核对的发现；原稿、失败尝试和修订分别保留。
 
 ## 仓库与维护
 
-`SKILL.md` 是统一入口，`references/` 保存方法原件，`scripts/` 提供 CLI／MCP 共同实现，`agents/` 说明 Agent 工具接入，`docs/` 承载使用与网站。`plugins/research-toolkit/` 从共同原件生成，`examples/` 展示接口，`evals/` 保留研究及相关检查。
-
-维护和实验执行说明放在[贡献指南](https://github.com/rrrrrredy/research-toolkit/blob/main/CONTRIBUTING.zh-CN.md)、[评测文档](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/README.zh-CN.md)与[网站维护](site-maintenance.md)，不是每次研究的额外步骤。[MIT 许可](https://github.com/rrrrrredy/research-toolkit/blob/main/LICENSE)。
+从 [SKILL.md](../SKILL.md) 进入研究方法。[贡献指南](../CONTRIBUTING.zh-CN.md)说明源文件和检查，[证据索引](../evals/README.zh-CN.md)提供报告与历史实验入口。

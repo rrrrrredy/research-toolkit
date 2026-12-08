@@ -6,9 +6,6 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
-  workflow_run:
-    workflows: ["pages-build-deployment"]
-    types: [completed]
 
 permissions:
   contents: read
@@ -46,61 +43,8 @@ jobs:
           python scripts/build_plugin.py --check
           python -c "import os; from pathlib import Path; assert os.environ['GITHUB_REF_NAME'] == 'v' + Path('VERSION').read_text().strip(), 'Release tag must match VERSION'"
 
-  static-site:
-    if: github.event_name != 'workflow_run' && (github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/'))
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - name: Verify committed static build and initial HTML
-        run: python scripts/check_project.py --group site
-
-  deployed-site:
-    permissions:
-      contents: read
-      actions: read
-    if: >-
-      github.event_name == 'workflow_run' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
-    runs-on: ubuntu-latest
-    concurrency:
-      group: deployed-site-verification
-      cancel-in-progress: true
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - name: Verify Markdown links across the complete Pages deployment
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PAGES_RUN: ${{ github.event.workflow_run.id }}
-        run: |
-          gh run download "$PAGES_RUN" -n github-pages -D "$RUNNER_TEMP/published-site"
-          python scripts/check_site.py --pages-artifact "$RUNNER_TEMP/published-site/artifact.tar"
-      - name: Verify deployed raw HTML, assets, language URLs and sitemap
-        run: python scripts/check_site.py --live --attempts 6 --delay 15
-      - name: Observe public star total without attribution
-        continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python scripts/check_site.py --stars-output star-observation.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: public-star-observation-${{ github.event.workflow_run.head_sha }}
-          path: star-observation.json
-          if-no-files-found: ignore
-
   validate:
-    if: github.event_name != 'workflow_run' && (github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/'))
+    if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -110,10 +54,10 @@ jobs:
       - name: Install pinned local MCP dependencies
         run: python -m pip install -r requirements-mcp.txt
       - name: Run repository and workflow checks
-        run: python scripts/check_project.py --group runtime
+        run: python scripts/check_project.py
 
   minimum-python:
-    if: github.event_name != 'workflow_run' && (github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/'))
+    if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -134,7 +78,7 @@ jobs:
           python scripts/check_mcp_contract.py
 
   windows-runtime:
-    if: github.event_name != 'workflow_run' && (github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/'))
+    if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -171,27 +115,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/check_live_execution.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts/check_live_diagnostics.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts/check_development_evidence.py --self-test
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts/check_feedback_probes.py --self-test
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python evals/diagnostics/2026-10-13-targeted-recheck/verify.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python evals/diagnostics/2026-10-13-dedicated-seven/verify.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python evals/repairs/2026-10-13-pipeline-complete/verify.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python evals/studies/2026-10-13-before-after/verify.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python evals/studies/2026-10-14-native-agent/verify.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python evals/studies/2026-10-16-external-batches/verify.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python evals/studies/2026-10-19-external-batches/verify.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python evals/studies/2026-10-21-external-batches/verify.py
+          python scripts/check_feedback_probes.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Check packaged MCP workflow on Windows
         run: |

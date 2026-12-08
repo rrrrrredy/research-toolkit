@@ -1,1 +1,0 @@
-Plugin payload verified: 64 shared files.

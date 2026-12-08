@@ -31,7 +31,7 @@ The [quick start](conduct-research.md#research-from-scratch) shows the complete 
 
 The lead retains the overall research question and makes cross-part decisions. Research agents perform actual production work; an explicitly assigned agent integrates the main draft. Every handoff preserves full artifacts and accessible originals. A brief summary tells the next worker what to read and continue; it is not a substitute for the original analysis.
 
-Research progresses by dependencies. An unresolved comparison premise or calculation affects the argument that uses it; review that premise before propagating it. Independent research units can proceed together. The outline and draft develop with the findings, rather than imposing a single-shot report or a fixed number of paragraphs per round.
+Independent questions can proceed together. Check decisive calculations or comparison assumptions before building on them. The writer may compose the whole report at once or in parts, adapting the outline as findings change.
 
 ## Where the methods belong
 
@@ -78,15 +78,13 @@ A source count, a full outline or a passed record check cannot replace the missi
 
 ## Reports and retained evidence
 
-- [APIs or browsers](case-study/api-or-browser/report.md), with [first draft, sources and review decisions](case-study/api-or-browser/README.md).
-- [Domestic office-agent report](case-study/report.zh-CN.md), with its [source and revision archive](case-study/office-agents/README.md).
-- [Research update case](case-study/coding-benchmark-update/README.md), retaining the older report and actual changed evidence.
-- [Evaluation status](evaluation-status.md) separates actual studies, software checks and unmeasured effects. Earlier studies retain their own protocols, not the current default research contract.
+- [APIs or browsers](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/api-or-browser/report.md), with [first draft, sources and review decisions](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/api-or-browser/README.md).
+- [Domestic office-agent report](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/report.zh-CN.md), with its [source and revision archive](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/office-agents/README.md).
+- [Research update case](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/coding-benchmark-update/README.md), retaining the older report and actual changed evidence.
+- [Evaluation status](../evals/README.md) separates actual studies, software checks and unmeasured effects. Earlier studies retain their own protocols, not the current default research contract.
 
 For a quality-improvement claim, identify the compared report versions and source-checked findings; retain the originals, failed attempts and revisions.
 
 ## Repository and maintenance
 
-`SKILL.md` is the shared entry; `references/` owns methods; `scripts/` provides shared CLI/MCP logic; `agents/` documents agent tool integration; `docs/` provides usage and the website. `plugins/research-toolkit/` is generated from shared sources. `examples/` demonstrates interfaces, and `evals/` preserves research and relevant checks.
-
-Maintenance and experimental execution instructions are in [Contributing](https://github.com/rrrrrredy/research-toolkit/blob/main/CONTRIBUTING.md), [evaluation documentation](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/README.md) and [site maintenance](site-maintenance.md). They are not extra steps for every research task. [MIT license](https://github.com/rrrrrredy/research-toolkit/blob/main/LICENSE).
+Start at [SKILL.md](../SKILL.md). See the [contribution guide](../CONTRIBUTING.md) for source layout and checks, and the [evidence index](../evals/README.md) for reports and past experiments.

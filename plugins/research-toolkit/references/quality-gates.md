@@ -28,7 +28,7 @@ The unit fulfills its role in the outline with sufficient evidence, explanation 
 
 ## Before Final Assembly
 
-The designated main writer reads the complete contributions and relevant originals, reconciles definitions and conflicting claims, and preserves named-object and geographic coverage. The draft connects evidence, explanation and conclusions across parts. Thin units are developed; repeated background is merged without deleting useful mechanisms, qualifications or citations. Judge depth by the explanations and comparisons developed in the actual text.
+The writer checks the complete argument against the contributions and originals. Resolve conflicts, retain required comparisons and coverage, and make the decisive reasoning visible even when contributions are merged.
 
 <a id="reader-review-gate"></a>
 

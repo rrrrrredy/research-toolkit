@@ -10,4 +10,4 @@
 
 - [评审契约](../../review-completion.zh-CN.md)
 - [旧任务兼容表](https://github.com/rrrrrredy/research-toolkit/blob/main/release/upgrade-support.json)
-- [双名额运行记录](../../case-study/v3-review/README.zh-CN.md)
+- [双名额运行记录](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/v3-review/README.zh-CN.md)

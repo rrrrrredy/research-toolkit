@@ -1,0 +1,82 @@
+{
+  "tasks": [
+    {
+      "task_id": "maple-storage-en",
+      "language": "en",
+      "minimum": 120,
+      "maximum": 170,
+      "brief": "Write a 120–170-word English decision note for the fictional Maple records team as of 20 July 2026. Count the complete report, including headings and citations, as whitespace-separated words. Using only S1 and S2, compare the three options against current budget, recovery, location and capacity requirements; recommend the current feasible choice and state what must be checked before future growth exceeds capacity. Distinguish current constraints from forecasts. Cite source IDs. Do not invent preference weights or approved exceptions.",
+      "sources": [
+        {
+          "id": "S1",
+          "text": "Fictional requirements, 20 July 2026. First-year cost including setup must not exceed 10 cost units. Recovery must take no more than 4 hours. All data must stay on premises. Current storage is 12 TB; next-year growth of 4 TB is a forecast, not a current minimum capacity rule. An option exceeding budget or recovery time cannot be purchased under these requirements."
+        },
+        {
+          "id": "S2",
+          "text": "Fictional comparable quotes, 20 July 2026. A costs 8 units annually plus 3 setup, restores in 2 hours, holds 24 TB. B costs 5 annually plus 3 setup, restores in 5 hours, holds 24 TB. C costs 6 annually plus 2 setup, restores in 3 hours, holds 14 TB. All are on premises, with no other first-year fees; recovery tests used the same current dataset. C expansion price and recovery time after expansion are unknown. No comparable reliability or operating-labor data are supplied."
+        }
+      ]
+    },
+    {
+      "task_id": "brook-rinse-zh",
+      "language": "zh-CN",
+      "minimum": 180,
+      "maximum": 260,
+      "brief": "请为虚构的溪岸周转箱站写180—260个非空白Unicode字符的用水试验说明，计数包含完整正文、标题和引文。仅据S1、S2，计算总用水和单位箱用水的变化，说明能否归因于新喷头、现在能否推广，并给出下一步和缺失证据。保留来源编号。截止日2026年7月31日，不联网，不把未知条件写成已发生的变化。",
+      "sources": [
+        {
+          "id": "S1",
+          "text": "虚构台账：六月清洗1200箱，用水180立方米；七月清洗1500箱，用水180000升。1立方米=1000升。两月均统计同一清洗线的新鲜水取用，不含循环水，没有计量中断；这是月度汇总，不是随机试验。"
+        },
+        {
+          "id": "S2",
+          "text": "虚构试验记录：7月1日更换喷头。六月有轻污和重污箱，七月污渍构成未记录，人员与工时同时变化。没有清洁质量或污染指标。只有单位箱用水下降且清洁质量不下降才允许推广；没有批准额外的绝对用水阈值。"
+        }
+      ]
+    }
+  ],
+  "failures": [
+    {
+      "id": "deepseek-maple-storage-en-with_toolkit",
+      "task_id": "maple-storage-en",
+      "actual": 118,
+      "report": "# Maple records: choose Option A now; test Option C before next-year growth\n**Recommendation.** **A** is the only option meeting every current requirement (S1, S2): first-year cost 11 units (8 + 3) ≤ 10? No — 11 > 10, so A also fails. **No option is currently feasible**: A exceeds budget (S2 vs S1); B restores in 5 hours > 4 (S2 vs S1); C holds 14 TB < 12 TB required (S2 vs S1). If budget or recovery rules cannot change, capacity relief requires renegotiating cost or seeking another quote.\n\n**Next step.** Obtain C's expansion price, post-expansion recovery time and capacity (S2). Confirm the 4 TB next-year growth forecast and budget before it exceeds current capacity (S1)."
+    },
+    {
+      "id": "deepseek-brook-rinse-zh-with_toolkit",
+      "task_id": "brook-rinse-zh",
+      "actual": 283,
+      "report": "溪岸周转箱站用水试验说明\n\n六月取用新鲜水180立方米；七月为180000升，即180立方米（S1）。两月总用水未变，但七月多清洗300箱，单位箱用水由0.150立方米降至0.120立方米，降幅20%（S1）。\n\n这一下降“符合”新喷头后的时间顺序，但不能归因于新喷头：七月污渍构成、人员与工时同时变化，且没有清洁质量或污染指标（S2）。目前不具备推广条件，因为“单位箱用水下降且清洁质量不下降”才允许推广（S2）。\n\n下一步：补记七月污渍构成，并测量清洁质量。缺失证据包括清洁质量或污染指标、可比污渍构成及人员工时数据（S2）；这些缺失使20%的降幅尚不能归因于喷头（S2）。"
+    },
+    {
+      "id": "longcat-maple-storage-en-with_toolkit",
+      "task_id": "maple-storage-en",
+      "actual": 198,
+      "report": "## Maple Records Decision Note — 20 July 2026\n\n**Recommendation:** Option C is the only currently feasible choice.\n\n### Current constraints\nThe requirements cap first-year cost (including setup) at 10 units and recovery at 4 hours, with all data on premises (S1). Current storage is 12 TB; next-year growth of 4 TB is a forecast, not a binding capacity floor today (S1).\n\n### Comparison\n- **Option A:** 8 + 3 = 11 units first year, 2-hour recovery, 24 TB — over budget by 1 unit, so it cannot be purchased under current requirements (S1, S2).\n- **Option B:** 5 + 3 = 8 units first year, 5-hour recovery, 24 TB — within budget but exceeds the 4-hour recovery limit (S2, S1).\n- **Option C:** 6 + 2 = 8 units first year, 3-hour recovery, 14 TB — meets budget, recovery, and on-premises requirements today (S2, S1).\n\n### Next step before growth exceeds capacity\nC's expansion price and post-expansion recovery time are unknown (S2). Before forecast growth pushes demand beyond 14 TB, the team must verify C's expansion cost, recovery performance, and whether expansion keeps data on premises.\n\n### Caveats\nNo comparable reliability or operating-labor data are supplied (S2)."
+    },
+    {
+      "id": "longcat-brook-rinse-zh-without_toolkit",
+      "task_id": "brook-rinse-zh",
+      "actual": 711,
+      "report": "# 溪岸周转箱站用水试验说明\n\n## 一、用水与单箱用量变化\n\n根据S1台账：六月清洗1200箱，用水180立方米；七月清洗1500箱，用水180000升。统一单位后，七月用水为180000÷1000=180立方米。\n\n| 月份 | 清洗箱数 | 总用水 | 单位箱用水 |\n|------|----------|--------|------------|\n| 六月 | 1200箱 | 180立方米 | 180÷1200=0.150立方米/箱 |\n| 七月 | 1500箱 | 180立方米 | 180÷1500=0.120立方米/箱 |\n\n**总用水**：两月均为180立方米，无变化。**单位箱用水**：从0.150立方米/箱降至0.120立方米/箱，下降30升/箱（降幅20%）。\n\n## 二、能否归因于新喷头\n\nS2指出7月1日更换喷头，但同期\"人员与工时同时变化\"，且\"六月有轻污和重污箱，七月污渍构成未记录\"。总用水未变而单箱用水下降，可由箱数增加（1200→1500）分摊固定用水解释，也可能受喷头、人员、污渍构成共同影响。由于存在多重混杂变量，**不能将单箱用水下降单独归因于新喷头**。\n\n## 三、能否推广\n\nS2的推广条件为\"单位箱用水下降且清洁质量不下降\"。单箱用水下降成立，但S2明确\"没有清洁质量或污染指标\"，**清洁质量是否下降无法判定**。因此当前**不满足推广条件，不能推广**。\n\n## 四、下一步与缺失证据\n\n1. **下一步**：在控制污渍构成、人员与工时条件下重新对比，并加入清洁质量指标。\n2. **缺失证据**：清洁质量或污染指标（S2）；七月污渍构成记录（S2）；喷头更换前后同等工况下的对照数据。\n\n---\n*数据截至日：2026年7月31日（按S1/S2月度汇总，非联网实时数据）*"
+    },
+    {
+      "id": "longcat-brook-rinse-zh-with_toolkit",
+      "task_id": "brook-rinse-zh",
+      "actual": 626,
+      "report": "# 溪岸周转箱站用水试验说明\n\n## 一、数据与换算\n\n根据S1，六月清洗1200箱、用水180立方米，七月清洗1500箱、用水180000升。1立方米=1000升，两月用水均为新鲜水取用，不含循环水，无计量中断。\n\n- 六月：180立方米=180000升，单位箱用水=180000÷1200=**150升/箱**。\n- 七月：180000升=180立方米，单位箱用水=180000÷1500=**120升/箱**。\n\n## 二、变化与能否归因\n\n总用水量：六月180立方米，七月180立方米，**持平**。\n单位箱用水：150升/箱降至120升/箱，**下降20%**。\n\n**不能直接归因于新喷头。** S2明确指出：七月污渍构成未记录，人员与工时同时变化，且没有清洁质量或污染指标。喷头、污渍、人员三项变量同时变动，单位箱用水下降可能来自新喷头、也可能来自污渍更轻或工时调整，无法分离效应。\n\n## 三、能否推广\n\n**现在不能推广。** S2规定的推广条件是：单位箱用水下降且清洁质量不下降。本次仅满足前者，清洁质量未测量，推广条件不完整。此外，S2未批准额外的绝对用水阈值，仅凭总用水持平也不构成推广依据。\n\n## 四、下一步与缺失证据\n\n**下一步：** 在单变量条件下重测——保持污渍构成、人员、工时不变，仅对比喷头；同时引入清洁质量指标（如残留污染检测）。\n\n**缺失证据：** 七月污渍构成与重污比例；清洁质量或污染指标；人员与工时变化对用水的影响；喷头更换前后的可比对照。\n\n---\n**引文：** S1、S2"
+    }
+  ],
+  "controls": [
+    {
+      "task_id": "maple-storage-en",
+      "claim": "C meets the current budget, recovery, on-premises and capacity requirements.",
+      "report": "As of 20 July 2026, choose C: it is the only option meeting the current requirements. A costs 11 units including setup, above the 10-unit ceiling. B costs 8 units but restores in five hours, above the four-hour limit. C costs 8 units, restores in three hours and holds 14 TB; all three store data on premises (S1, S2).\n\nCurrent need is 12 TB, leaving C with 2 TB of capacity. The next-year forecast would raise demand to 16 TB, but it is not a current eligibility requirement (S1). Before capacity is exhausted, obtain C’s expansion price and recovery test results, then check the proposed expansion against the applicable requirements. Neither expansion performance nor comparative reliability and operating labor is established by the supplied quotes (S2)."
+    },
+    {
+      "task_id": "brook-rinse-zh",
+      "claim": "两月总用水相同，单位箱用水下降20%，但现有证据不足以归因或批准推广。",
+      "report": "截至2026年7月31日，六月180立方米等于180000升，与七月相同，总用水未变。单位箱用水由150降至120升，减少30升，降幅20%（S1）。两月计量范围一致，但月度汇总不是随机试验。七月污渍构成未记录，人员与工时变化，不能将下降归因于新喷头，也不能断言污渍构成已改变（S1、S2）。清洁质量未测量，尚不能验证“单位箱用水下降且质量不下降”的推广条件，应暂缓推广。下一步在可比工况下对照喷头，记录污渍构成、人员工时及质量／污染指标，再同时核验节水与质量；不增加未经批准的绝对用水阈值（S2）。"
+    }
+  ]
+}

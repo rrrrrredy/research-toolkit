@@ -23,4 +23,4 @@
 
 Basic usage recording defaults to off for new installations. [Data settings](usage-data.md)
 
-After installation, read the [long-report guide](conduct-research.md) or open a [complete research case](case-study/README.md).
+After installation, read the [long-report guide](conduct-research.md) or open a [complete research case](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/README.md).

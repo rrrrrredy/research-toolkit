@@ -41,7 +41,7 @@
 
 需要做出选择时，先区分当前可行方案和仍需条件成立的方案，再按用户目标解释取舍。把成本、效果、时间等因素放在同一交付范围下判断，说明优势是否足以改变选择。预测需求、拟议降价和未确认的升级可用于情景分析；明确哪些条件改变时建议也会改变。
 
-例（[已有 SaaS 合成材料](https://github.com/rrrrrredy/research-toolkit/tree/main/evals/studies/2026-10-19-external-batches/tasks/open-weight-saas-lockin-en-20261017-retest/sources)）：S4 中，闭源模型与 OW-A 在 500 项任务上的精确匹配成功率为 81%／76%，每千项任务推理标价为 4.20／1.10 美元。S2 中仅 11 名客户顾问委员会成员中的 2 名具备 MLOps 能力，其余希望由厂商托管。这支持把厂商托管的开放权重方案纳入比较，不能仅凭低价推荐客户自建。是否值得切换，还取决于成功率差距及材料未提供的运维、失败处理成本。这些是合成输入，不是市场事实。
+例（[已有 SaaS 合成材料](https://github.com/rrrrrredy/research-toolkit/tree/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-10-19-external-batches/tasks/open-weight-saas-lockin-en-20261017-retest/sources)）：S4 中，闭源模型与 OW-A 在 500 项任务上的精确匹配成功率为 81%／76%，每千项任务推理标价为 4.20／1.10 美元。S2 中仅 11 名客户顾问委员会成员中的 2 名具备 MLOps 能力，其余希望由厂商托管。这支持把厂商托管的开放权重方案纳入比较，不能仅凭低价推荐客户自建。是否值得切换，还取决于成功率差距及材料未提供的运维、失败处理成本。这些是合成输入，不是市场事实。
 <!-- /method:recommend -->
 
 ## 叙事与品类分析

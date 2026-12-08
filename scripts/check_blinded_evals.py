@@ -11,7 +11,6 @@ import threading
 import unittest
 from unittest.mock import patch
 import run_blinded_evals as h
-from reproduce_calibration import reproduce
 
 
 class PilotTests(unittest.TestCase):
@@ -63,14 +62,6 @@ class PilotTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             worker.join()
-
-    def test_public_inventory_and_no_overwrite(self):
-        out = self.base / "inventory"
-        result = reproduce(out)
-        self.assertEqual(result["n"], 2)
-        self.assertEqual(result["research_quality_status"], "not_evaluated")
-        with self.assertRaises(FileExistsError):
-            reproduce(out)
 
 
 if __name__ == "__main__":

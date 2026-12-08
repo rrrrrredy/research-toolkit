@@ -24,7 +24,7 @@
 python scripts/check_semantic_diagnostics.py --show-current
 ```
 
-加载器依次应用 [revisions.json](revisions.json)、[收费口径更正](reader-revisions-2026-09-11.json)和[2026-10-13措辞修订](wording-revisions-2026-10-13.json)。最新修订仅把四项证据前缀中的“虚构任务”改为“任务（来源材料为构造情境）”或对应英文；业务事实、坏例、对照、原标签均未变。源目录中的样本字段保留历史内容，目录说明已修正，当前视图不再否定任务真实性。所有修订绑定原样本哈希，当前仍为23组独立任务；版本和重跑不增加题数。原始评审及冻结输入保留不改。[四题针对性 Astra 盲评](../repairs/2026-10-13-wording-recheck/README.zh-CN.md)单列记录输入变化的实际复验。已知有缺陷的旧对照不能继续作为当前质量例子。
+加载器依次应用 [revisions.json](revisions.json)、[收费口径更正](reader-revisions-2026-09-11.json)和[2026-10-13措辞修订](wording-revisions-2026-10-13.json)。最新修订仅把四项证据前缀中的“虚构任务”改为“任务（来源材料为构造情境）”或对应英文；业务事实、坏例、对照、原标签均未变。源目录中的样本字段保留历史内容，目录说明已修正，当前视图不再否定任务真实性。所有修订绑定原样本哈希，当前仍为23组独立任务；版本和重跑不增加题数。原始评审及冻结输入保留不改。[四题针对性 Astra 盲评](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-wording-recheck/README.zh-CN.md)单列记录输入变化的实际复验。已知有缺陷的旧对照不能继续作为当前质量例子。
 
 ## 使用方法
 

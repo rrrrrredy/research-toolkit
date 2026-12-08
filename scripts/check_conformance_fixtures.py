@@ -53,7 +53,7 @@ def main() -> int:
     fixtures_dir = (repo_root / args.fixtures_dir).resolve()
     manifest = read_json(fixtures_dir / "manifest.json")
     cases_by_id = {case["case_id"]: case for case in load_cases(
-        evals_dir / "diagnostics/2026-11-09-retired-cases/cases")}
+        evals_dir / "contract_fixtures/legacy-cases")}
     sources_by_id = load_sources(evals_dir)
 
     failures: list[str] = []

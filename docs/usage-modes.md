@@ -133,7 +133,7 @@ Update affected passages, sources and claims; reuse unaffected research.
 Deliver the revised report and change note, refreshing checks invalidated by the changes.
 ```
 
-When continuing a CLI/MCP-managed task, start with `research_status(task)` and preserve the previous report. Keep existing source, claim and requirement IDs and their reading evidence. Use `research_save` to update only affected records together, registering the saved draft by its existing path; unchanged records need no resubmission. After actually checking a requirement, save its status and concrete evidence with the relevant update. Recheck changed or questioned source sections; reuse still-valid local evidence without fetching it again. Complete the current report’s independent content reviews, audit and acceptance before claiming completion. See the [executed long-report update](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/case-study/coding-benchmark-update/README.md) for preserved materials, source-confirmed changes and revisions.
+When continuing a CLI/MCP-managed task, start with `research_status(task)` and preserve the previous report. Keep existing source, claim and requirement IDs and their reading evidence. Use `research_save` to update only affected records together, registering the saved draft by its existing path; unchanged records need no resubmission. After actually checking a requirement, save its status and concrete evidence with the relevant update. Recheck changed or questioned source sections; reuse still-valid local evidence without fetching it again. Complete the current report’s independent content reviews, audit and acceptance before claiming completion. See the [executed long-report update](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/coding-benchmark-update/README.md) for preserved materials, source-confirmed changes and revisions.
 
 ### When content or sources change
 
@@ -236,7 +236,7 @@ If no tools appear, run `python -c "import sys, mcp; print(sys.executable)"` wit
 | Tool | Action and completion boundary |
 | --- | --- |
 | `research_start` | Create the unified task and brief, returning shared context and consequential missing fields |
-| `research_status` | Returns saved progress and current methods; changing to analysis/drafting requires prerequisite source/claim records |
+| `research_status` | Plain reads return progress, `available_methods` and an empty `guidance` list. Pass `methods` for specific guidance without changing stage. Requests with `work` or `stage` include methods. |
 | `research_guide` | Loads the applicable methods without starting a task; supports English and Chinese |
 | `research_review` | Connect content review, independent audit and final acceptance, retaining native-agent originals and version bindings |
 | `research_check_draft` | Return current counts, declared range checks and record errors without changing task state; `ok` does not certify content or delivery |
@@ -356,7 +356,7 @@ The agent tool continues the returned assignment, audit or acceptance work. A su
 
 ## Verification and limits
 
-Existing software checks exercise record consistency, original-input binding, packaging and MCP transport with labelled synthetic data. Real agent tool executions retain their separate source material, responses and outcomes. The [evaluation status](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/evaluation-status.md) describes the work actually observed.
+Existing software checks exercise record consistency, original-input binding, packaging and MCP transport with labelled synthetic data. Real agent tool executions retain their separate source material, responses and outcomes. The [evaluation status](../evals/README.md) describes the work actually observed.
 
 Current delivery requires independent content review, audit and acceptance. The tools enforce their saved contract; the agents perform the substantive reading and judgment. Preserve historical receipts and report their actual contract rather than presenting them as current acceptance. For actual failures, follow the [repair guidance](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/failure-handling.md) and continue the affected work.
 
@@ -408,7 +408,7 @@ An explicit `work.source_ids` selection replaces the resumed unit's previously s
 
 `current_work.work_units` and `research_outputs` recover registered units, their original snapshots, agent references, handoffs and changed inputs. They share the existing activity log, not a second task board. The handoff summary, `pending` and `decisions` are navigation; the next researcher, assembling agent or reviewer can read the full artifact and original sources. The same agent can resume its next phase through these records.
 
-The review packet's `production_history` retains saved production records, handoffs and original draft locations for the selected artifacts. Existing snapshots are bound to the review input; appending review activity does not itself change that version. Missing historical stages are not reconstructed. When the task requires progressive research or writing, structure-and-depth review and audit use these originals to inspect the actual development, rather than treating save counts as completion evidence.
+The review packet's `production_history` retains saved production records, handoffs and original draft locations for the selected artifacts. Existing snapshots are bound to the review input; appending review activity does not itself change that version. Missing historical stages are not reconstructed. When the user requests staged work, use the originals to verify those stages. Otherwise evaluate the argument as a whole, regardless of drafting order.
 
 Use `draft.main: true` only for the designated main draft. Its saved `host_task` is the writer; other branches remain separate artifacts. To transfer writing responsibility, the current owner saves `handoff.to` with the receiving agent task/session. Merely changing `host_task` cannot seize the main report or an owned unit.
 

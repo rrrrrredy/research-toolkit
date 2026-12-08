@@ -7,7 +7,7 @@ Contribute changes that improve research methods, make the workflow easier to fo
 
 The i18n sync workflow leaves a non-blocking PR reminder when only one of a README, SKILL, CHANGELOG, CONTRIBUTING or existing paired top-level method, usage or agent guide changes; include `[i18n-skip]` in the PR description to skip it (and remove an existing reminder).
 
-Run `python scripts/check_project.py` or `make check` with Python 3.11+, Node and `requirements-mcp.txt`. [Repository guide](AGENTS.md) · [Review guidance](REVIEW.md) · [Design decisions](docs/en/rfcs/README.md).
+Run `python scripts/check_project.py` or `make check` with Python 3.11+ and `requirements-mcp.txt`. [Repository guide](AGENTS.md) · [Review guidance](REVIEW.md) · [Design decisions](docs/en/rfcs/README.md).
 
 ## Start with a failure case
 
@@ -27,7 +27,6 @@ These are small contribution ideas, not a list of already-open Issues. Pick a co
 ## Authority And Scope
 
 - `SKILL.md` is the agent entry point into one shared research standard. Keep its essential constraints consistent with the detailed rules in `references/research-standard.md` and the supporting references; maintain the Chinese versions alongside them.
-- The public page may embed `SKILL.md`, but `python scripts/check_docs_sync.py` must prove exact synchronization.
 - README files, agent adapters, plugins, and examples are distribution or explanation layers. They must not introduce competing protocol rules.
 - Mechanical conformance, semantic research quality, loading checks, and general framework efficacy are separate claims and must be reported separately.
 
@@ -48,41 +47,9 @@ Compile or build the affected code and complete mandatory repository checks. Cho
 
 Do not repeat passing checks that add no information or automatically stack reviews, version comparisons or research-task reruns. Report the checks actually run and their results, including any execution errors.
 
-The [CI workflow](.github/workflows/framework-checks.yml) is the authoritative check inventory; the commands below are common entry points, not a count of distinct test cases. The DSH validation command checks an optional adapter configuration; it does not install or start that runtime. Repeat or broaden checks only when a change, failure or unresolved concern requires it.
+Run `python scripts/build_plugin.py` to refresh affected package files, then `python scripts/check_project.py` at the repository root. See the [local checks](scripts/check_project.py) and [cross-platform CI](.github/workflows/framework-checks.yml). When changing the host inventory or public review facts, refresh the corresponding views with `python scripts/check_agent_matrix.py --write` or `python scripts/check_claim_consistency.py --write`.
 
-```bash
-python scripts/check_docs_sync.py
-python scripts/run_dsh_evals.py validate
-python scripts/check_eval_source_integrity.py
-python scripts/check_source_policy_contract.py
-python scripts/check_source_extraction.py
-python scripts/check_regression_fixtures.py
-python scripts/check_conformance_fixtures.py
-python scripts/check_delivery_contract.py
-python scripts/check_review_completion_contract.py
-python scripts/check_evaluator_contract.py
-python scripts/check_semantic_diagnostics.py
-python scripts/check_installation_contract.py
-python scripts/check_diagnostic_bundle.py --self-test
-python scripts/check_semantic_review_bundle.py --self-test
-python scripts/check_study_verification.py
-python scripts/check_task_lock.py
-python scripts/check_draft_contract.py
-python scripts/check_plugin_build.py
-python scripts/check_blinded_evals.py
-python scripts/check_blinded_protocol_v2.py
-python scripts/check_judge_calibration.py --self-test
-python scripts/check_live_execution.py
-python scripts/check_live_diagnostics.py
-python scripts/check_development_evidence.py --self-test
-python scripts/check_feedback_probes.py --self-test
-```
-
-If `SKILL.md` changed, refresh the public copy first:
-
-```bash
-python scripts/check_docs_sync.py --write
-```
+Keep study findings and necessary regression inputs on main. Publish large public records as Release attachments with SHA-256 checksums. The [evidence index](evals/README.md) links to original reports, reviews and their historical verification scripts.
 
 Changes to `scripts/run_evals.py` must preserve result schema semantics: `conformance_status`, `conformance_score`, and `conformance_flags` are mechanical; `research_quality_status` cannot become a quality verdict without a separately designed and calibrated evaluation.
 
@@ -110,7 +77,7 @@ For a repair, show the failing case, actual change and relevant checks. Existing
 
 ## User Entry Points And Distribution
 
-The English and Chinese READMEs introduce the same framework and link to the web guide near the beginning. Keep these entry points focused on what Toolkit users can do and where to start. Copy synchronization and packaging decisions belong in maintenance documentation, not a separate introductory chapter.
+Both READMEs show the same documented revision and link to the current guides.
 
 This repository supplies the reusable Skill. If a particular environment needs a plugin or another installation package, package the same Skill and link back here instead of maintaining a second protocol. Environment-specific setup belongs in `agents/`; it must not imply that the framework is tailored to one vendor or that setup instructions establish research quality.
 

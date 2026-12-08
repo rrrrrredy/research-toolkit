@@ -116,7 +116,9 @@ def research_check_updates(task: str, source_id: str) -> dict[str, Any]:
 @server.tool(structured_output=True)
 def research_status(task: str, language: str = "en", stage: str | None = None,
                     methods: list[str] | None = None, work: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Read progress and stage methods. Optional stage advances to collect/analyze/draft/revise only
+    """Read progress. A plain read returns available_methods and an empty guidance list.
+    Pass methods to read selected guidance without changing stage. Work requests and explicit stages include guidance.
+    Optional stage advances to collect/analyze/draft/revise only
     after prerequisite records exist. When work selects a branch, check its sources/claims and declared upstream inputs;
     unrelated pending branches do not block it. Whole-report review and final completion retain complete task checks.
     For explicit routes, read routing for the saved route and scope. Standard stage changes need no source or claim ledger.
@@ -128,7 +130,6 @@ def research_status(task: str, language: str = "en", stage: str | None = None,
     current_work locates the main artifact, requirements and historical receipt separately. runtime identifies this implementation,
     not the Skill actually read by the agent tool. Status does not discover arbitrary unregistered files.
     current_work includes effective_requirements (including satisfied), scope_decisions and research_outputs.
-    Optional methods selects named methods from research_guide.available_methods instead of the stage defaults.
     Optional work prepares readable input for research, delegation or revision: question, unit_id, depends_on,
     requirement_ids, claim_ids, source_ids and paths (all optional). unit_id resumes saved work; depends_on selects upstream
     units for a new assignment. Their full artifacts and bound originals are included, not just handoff summaries.

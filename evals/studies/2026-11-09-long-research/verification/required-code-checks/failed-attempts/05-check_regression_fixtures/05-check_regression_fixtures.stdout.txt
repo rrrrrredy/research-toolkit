@@ -1,1 +1,0 @@
-Historical fixture diagnostics: delivery contract v1, not current-contract acceptance.

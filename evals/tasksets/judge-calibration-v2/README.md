@@ -2,7 +2,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-Current scope: the [v3 material pack](../judge-calibration-v3/README.md) references these unchanged arithmetic inputs and adds Chinese causal/attribution and English constraint controls, for four independent task families and 12 packets. The [October 12 Astra calibration](../../diagnostics/2026-10-12-astra-calibration/README.md) contains all 12 real first judgments, source adjudication and score drift. The three v2 packets are included in that run; they are not additional tasks or missing results.
+Current scope: the [v3 material pack](../judge-calibration-v3/README.md) references these unchanged arithmetic inputs and adds Chinese causal/attribution and English constraint controls, for four independent task families and 12 packets. The [October 12 Astra calibration](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/diagnostics/2026-10-12-astra-calibration/README.md) contains all 12 real first judgments, source adjudication and score drift. The three v2 packets are included in that run; they are not additional tasks or missing results.
 
 These three packets check one arithmetic defect and a valid control. Their constructed scenario does not change the reality of the task or the executed tests. Read `coordinator-key.json` only in the coordinating context; send each file in `judge-inputs/` alone to Astra in a fresh context with the frozen judge instruction. Each packet includes the task, reports and source evidence. Keep author identity and coordinator answers out of the judge context; no outside reviewer or outside task contribution is required.
 

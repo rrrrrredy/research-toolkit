@@ -6,6 +6,10 @@
 
 ## 未发布
 
+- 主笔可一次成稿或分开写，研究分工与正文结构分开。用四段真实报告说明取舍。
+- `status` 单查进度时返回空的 `guidance` 和可用方法名。显式请求 `methods`、`stage` 或 `work` 仍会附上方法正文。
+- 统一双语安装入口，移除站点与构建流程。[历史档案](evals/README.zh-CN.md)按清理前提交查阅，当前检查使用随仓提供的最小样本。
+
 ## v3.3.0 — 2026-12-08
 
 显式任务档位拆分前置研究与出口核查。限源报告可直接保存正式稿并做版本绑定的独立核查，纯审原样封存独立意见。显式配置的 API 核查限制单次输出，纯推理截断时可聚焦重试一次。每笔请求留存账目，意见格式可在同一冻结指派与预算内纠正一次。
@@ -16,109 +20,109 @@
 
 纯审意见按原稿 SHA-256 绑定并原样封存。保存稿件时返回 Unicode 字符数和 Markdown 结构，可选的本地 SQL 助手在失败时列出当前可用表和材料引用。独立核查复算表内数值并核对正文阈值。离线锚点诊断区分四类未命中。
 
-[English release notes](docs/releases/v3.2.0.md) · [中文发布说明](docs/releases/v3.2.0.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.2.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.2.0.zh-CN.md)
 
 ## v3.1.4 — 2026-11-30
 
 外部审计命令可直接读取遗留问题和抽样缺陷的填写示例。离线评测的 Markdown 与 JSON 报告可识别已有草稿和审阅日志、仍待交付的工作区。
 
-[English release notes](docs/releases/v3.1.4.md) · [中文发布说明](docs/releases/v3.1.4.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.4.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.4.zh-CN.md)
 
 ## v3.1.3 — 2026-11-23
 
 分享检查支持带明确标签和成对反引号的文档示例。插件按宿主加载 hooks，版本日志可比较单行标题。离线评测能区分所引页面与父页面，并标出私有聊天引用。
 
-[English release notes](docs/releases/v3.1.3.md) · [中文发布说明](docs/releases/v3.1.3.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.3.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.3.zh-CN.md)
 
 ## v3.1.2 — 2026-11-23
 
 普通状态查询可以直接读取只读归档。网页提取支持旧中文编码标签，草稿检查能定位嵌套列表里的私有引用，版本日志比对会略过页面级导航和页脚。打包的 MCP 服务改用固定版本 SDK 提供的命令启动。
 
-[English release notes](docs/releases/v3.1.2.md) · [中文发布说明](docs/releases/v3.1.2.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.2.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.2.zh-CN.md)
 
 ## v3.1.1 — 2026-11-20
 
 评审用原始资料里会改变读者决定的例外核对重要结论。改稿涉及之前审过的问题时，审计 Agent 重新用当前正文回答读者原来的问题。
 
-[English release notes](docs/releases/v3.1.1.md) · [中文发布说明](docs/releases/v3.1.1.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.1.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.1.zh-CN.md)
 
 ## v3.1.0 — 2026-11-20
 
 插件包新增审计回复骨架和本地设置预览。安装页给出可见的成功结果，宿主能力可对照，长报告的原稿、合并裁定和最终回执可以直接打开。官网的 Agent 索引覆盖逐页 Markdown 原文。
 
-[English release notes](docs/releases/v3.1.0.md) · [中文发布说明](docs/releases/v3.1.0.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.0.zh-CN.md)
 
 ## v3.0.0 — 2026-11-19
 
 独立审阅、审计、改稿和复查一路跑到交付。三组独立审阅覆盖七个视角，同时只有两个 Agent 名额也能排队跑完。相同问题合并核对一次。独立 Agent 复查当前报告通过后自动交付。支持带 UTF-8 BOM 的请求与交接文件，新安装的基础使用记录改为主动开启。
 
-[English release notes](docs/releases/v3.0.0.md) · [中文发布说明](docs/releases/v3.0.0.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.0.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.0.0.zh-CN.md)
 
 ## v2.5.8 — 2026-11-18
 
 修复插件首次使用指引，让评测结果无论通过还是需修订都可以结项。审阅角色共用一份输入，宿主断线后可继续未完成的工作。撤回某个目录的分享授权后，取消该目录还没发出去的报告。补充按发布版本或提交号安装精简包的说明。
 
-[English release notes](docs/releases/v2.5.8.md) · [中文发布说明](docs/releases/v2.5.8.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.8.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.8.zh-CN.md)
 
 ## v2.5.7 — 2026-11-13
 
 原子替换任务文件与保存记录时保留已有文件权限。补齐选中文件的凭据检查，覆盖常见凭据文件名、令牌格式、密码字段和带密码的数据库连接，同时保留正常报告与明确占位示例的分享能力。清理两处无用的工作流导入和变量，同步中英文分享说明及插件。研究、审阅和分享授权规则保持不变。
 
-[English release notes](docs/releases/v2.5.7.md) · [中文发布说明](docs/releases/v2.5.7.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.7.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.7.zh-CN.md)
 
 ## v2.5.6 — 2026-11-12
 
 删除旧研究模式参数、仅靠清单完成和跳过审阅的代码、教学示例及旧评测执行入口。CLI 与 MCP 使用同一条研究路径；旧模式参数直接拒绝，不再静默转换。原始报告和评测记录保留，同步中英文使用说明与插件副本。
 
-[English release notes](docs/releases/v2.5.6.md) · [中文发布说明](docs/releases/v2.5.6.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.6.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.6.zh-CN.md)
 
 ## v2.5.5 — 2026-11-12
 
 旧持续分享授权再次使用前确认实际目录范围，CLI 首次使用提示沿用请求语言，MCP 契约检查两侧使用相同的使用记录环境。同步中英文说明与插件，研究和完成接口保持不变。
 
-[English release notes](docs/releases/v2.5.5.md) · [中文发布说明](docs/releases/v2.5.5.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.5.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.5.zh-CN.md)
 
 ## v2.5.4 — 2026-11-12
 
 保留分享邀请后的明确授权选择，修复原研究单元替换来源后的接续，隔离导入运行的版本日志检查与使用采集，将已配置最终验收纳入执行准备检查。更正微短剧组合收益计算及当前在线正文，保留原报告和历史记录。
 
-[English release notes](docs/releases/v2.5.4.md) · [中文发布说明](docs/releases/v2.5.4.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.4.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.4.zh-CN.md)
 
 ## v2.5.3 — 2026-11-12
 
 修复可见使用告知、本地标识密钥、任务范围分享、安装迁移、原子状态保存与明确的记录错误；补齐 MCP 暂停恢复，限制 generic HTTP 响应，同步发布检查、中英文说明及插件。原始研究和评审记录保留。
 
-[English release notes](docs/releases/v2.5.3.md) · [中文发布说明](docs/releases/v2.5.3.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.3.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.3.zh-CN.md)
 
 ## v2.5.2 — 2026-11-11
 
 修复先收到分享邀请、再授权上层项目后漏收下一篇报告的问题。修复 README 的 MCP 示例，登记主稿和当前调用 Agent 的实际身份，将历史自评输入独立保存；现有 MCP 契约检查直接运行该示例。将旧 Lite 教学示例明确归档，补充 Grok 私人技能更新说明。同步中英文及插件；研究接口和独立审阅职责不变。
 
-[English release notes](docs/releases/v2.5.2.md) · [中文发布说明](docs/releases/v2.5.2.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.2.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.2.zh-CN.md)
 
 ## v2.5.1 — 2026-11-11
 
 修复单次分享其他文件覆盖项目持续报告授权的问题。正常交付、分享邀请与显式分享共用最近的已保存分享范围，支持多层任务目录，并保留更具体范围的拒绝或重新提示选择。同步中英文使用说明及插件；研究与交付契约保持不变。
 
-[English release notes](docs/releases/v2.5.1.md) · [中文发布说明](docs/releases/v2.5.1.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.1.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.1.zh-CN.md)
 
 ## v2.5.0 — 2026-11-11
 
 完整交付后提供内容分享邀请，支持单次或项目范围内的报告授权、记住拒绝及撤回。现有 Agent 执行适配器可以获取来源、运行计算、保留研究产物，并复用共同的保存和版本绑定逻辑。同步中英文说明及插件；旧任务、现有接口和独立审阅职责保持兼容。
 
-[English release notes](docs/releases/v2.5.0.md) · [中文发布说明](docs/releases/v2.5.0.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.0.zh-CN.md)
 
 ## v2.4.3 — 2026-11-11
 
 补齐意外 Python 异常和中断退出时的调用结束记录，保留原错误及退出行为。说明所选文件的分享授权方式，同步插件。研究接口与独立审阅要求不变。
 
-[English release notes](docs/releases/v2.4.3.md) · [中文发布说明](docs/releases/v2.4.3.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.3.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.3.zh-CN.md)
 
 ## v2.4.2 — 2026-11-10
 
 修复会话在上传窗口内结束时，最后一批使用事件留在队列的问题。复用现有后台发送程序，约 30 秒后集中发送，并在发送前检查关闭设置。手动上传和研究接口保持兼容，同步中英文使用说明及插件。
 
-[English release notes](docs/releases/v2.4.2.md) · [中文发布说明](docs/releases/v2.4.2.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.2.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.2.zh-CN.md)
 
 ## v2.4.1 — 2026-11-10
 
@@ -126,13 +130,13 @@
 
 修复 Windows 长路径任务保存及锁标识，文件访问错误返回对应恢复说明，统一普通与长路径的使用事件归属。工程检查及插件 MCP 子进程关闭采集。三份报告另存有限表达修订稿和独立记录，原稿保留。
 
-[English release notes](docs/releases/v2.4.1.md) · [中文发布说明](docs/releases/v2.4.1.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.1.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.1.zh-CN.md)
 
 ## v2.4.0 — 2026-11-10
 
 统一为跨领域中英文长研究，现有benchmark采用13问题／15报告任务。支持按题执行与精确来源匹配，复用未变首用配置，修正二进制来源与CSV接续问题，并纠正表格分隔线和链接论文标题标点引发的重复误报。保留历史输入和原始结果，同步中英文方法、案例及插件分发。
 
-[English release notes](docs/releases/v2.4.0.md) · [中文发布说明](docs/releases/v2.4.0.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.0.zh-CN.md)
 
 ## v2.3.4 — 2026-11-09
 
@@ -143,25 +147,25 @@
 
 既有返回字段、完成契约和独立审阅职责不变；纯 Skill 不新增 CLI／MCP 记录要求。更新完整安装副本后获得修改。
 
-发布说明：[English](docs/releases/v2.3.4.md) | [简体中文](docs/releases/v2.3.4.zh-CN.md)。
+发布说明：[English](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.3.4.md) | [简体中文](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.3.4.zh-CN.md)。
 
 ## v2.3.3 — 2026-11-05
 
 - 修复 CLI `finish` 在 `completed: false` 且带 `action_required` 时错误退出成功的问题。只有交付完成才退出 0；`review` 成功准备独立任务时仍保持成功语义。
 - 增加只读的 `check_delivery.py --require-complete`，复用当前交付、要求、独立审阅和版本检查；默认一致性检查保留进行中任务和历史诊断用途。
-- 同步中英文说明和插件。首次交付复用 `finish.delivery_check`，纯 Skill 不增加必需的 CLI／MCP 记录。同时分发已合并的研究示例中旧免审措辞修正。见[发布说明](docs/releases/v2.3.3.zh-CN.md)。
+- 同步中英文说明和插件。首次交付复用 `finish.delivery_check`，纯 Skill 不增加必需的 CLI／MCP 记录。同时分发已合并的研究示例中旧免审措辞修正。见[发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.3.3.zh-CN.md)。
 
 ## v2.3.2 — 2026-11-05
 
 - 统一直接读取方法与默认首次配置的说明：Agent 复用或下载完整副本，用 Python 配置基础使用记录，并说明 Codex 会话重载；无法配置或配置尚未生效时继续研究。
 - 将面向使用者的“宿主”改为 Agent 工具、具体产品名或对应 Agent 职责。保留接口标识、已有链接和历史原件，同步中英文、插件与网站。
-- 重新完成两篇首页研究案例，资料读取截至 11 月 5 日；保留旧案例、完整首稿、分析、独立审阅和修订。这些更新稿不构成质量或效率的控制对照。见[发布说明](docs/releases/v2.3.2.zh-CN.md)。
+- 重新完成两篇首页研究案例，资料读取截至 11 月 5 日；保留旧案例、完整首稿、分析、独立审阅和修订。这些更新稿不构成质量或效率的控制对照。见[发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.3.2.zh-CN.md)。
 
 ## v2.3.1 — 2026-11-05
 
 - 将使用记录配置纳入 Codex、Claude Code、OpenCode 的 Skill 安装和首次使用说明，覆盖从仓库链接开始使用的路径。复用包内脚本和已启用的插件配置。
 - 记录开启时登记一次已有安装事件；重复配置不重复登记，保留关闭设置。明确 Codex 已打开的会话需要重新加载才能使用新配置。
-- 同步中英文说明、网站副本和正式插件包，分发 #134 的修复；研究契约和事件格式保持不变。见[发布说明](docs/releases/v2.3.1.zh-CN.md)。
+- 同步中英文说明、网站副本和正式插件包，分发 #134 的修复；研究契约和事件格式保持不变。见[发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.3.1.zh-CN.md)。
 
 ## v2.3.0 — 2026-11-04
 
@@ -170,21 +174,21 @@
 - 将执行层改为通用 Agent 会话接口，加入 Claude Code／OpenCode 原生 CLI 接入；Codex 保留为一项 Agent 工具接入，不再作为共享执行层的固定依赖。
 - Agent 工具选择不再兜底为 Codex；输入变化在支持追加消息的 Agent 工具中直接送达，其他 CLI 在当前调用结束后续接原会话，原始结果仍绑定实际输入。
 - 外部评审配置不再凭缺省后端推断为 Codex；明确 Agent 工具格式的旧配置仍可使用。
-- 同步中英文入口、Agent 工具说明与插件。采集路径和实际运行记录见[发布说明](docs/releases/v2.3.0.zh-CN.md)。
+- 同步中英文入口、Agent 工具说明与插件。采集路径和实际运行记录见[发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.3.0.zh-CN.md)。
 
 ## v2.2.0 — 2026-11-03
 
 - 增加可选的本地 Agent 执行适配器；该版仅接入 Codex，执行已选定的研究工作和独立审阅任务。沿用已安装 Agent 工具的登录与模型设置，以及 Toolkit 已有输入、成果保存和审阅契约。
 - 输入变化后续接已登记的原生产者，向运行中的工作追加消息，等待上游成果，并按实际送达的输入版本导入原始输出。负面意见交回研究者实质修订，不触发自动改到通过。
 - 分发此前已合并的审阅接续修复：修订沿用原独立上下文和前次输入，同时取得当前原件及具体变化。
-- 同步中英文和插件。使用一项构造材料任务实际运行 Codex 会话，覆盖追加要求、修订、独立审阅、审计和验收；原始记录单独保留。最后的调度修复采用保存状态回放核对。没有宣称已测得报告质量提升或返工减少。见[发布说明](docs/releases/v2.2.0.zh-CN.md)。
+- 同步中英文和插件。使用一项构造材料任务实际运行 Codex 会话，覆盖追加要求、修订、独立审阅、审计和验收；原始记录单独保留。最后的调度修复采用保存状态回放核对。没有宣称已测得报告质量提升或返工减少。见[发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.2.0.zh-CN.md)。
 
 ## v2.1.0 — 2026-11-02
 
 - 研究准备及 Agent 工具原生内容审阅、审计和最终验收的待办增加可直接阅读的输入入口。现有调用在原输入字段和冻结 JSON 引用之外返回 `reading_ref`。
 - 长文本以完整 UTF-8 文件链接读取，保留结构化记录、原件路径和版本引用；相同内容共用文件，输入变化后保留旧视图。
 - 原输入哈希、任务版本、独立职责、旧任务兼容和完成条件不变。不带 `work` 的普通状态查询不生成阅读文件。
-- 同步中英文和插件。保存输入对照及现有检查验证原文保留和接口行为；未新增研究或模型执行，不据此宣称报告质量提升。见[发布说明](docs/releases/v2.1.0.zh-CN.md)。
+- 同步中英文和插件。保存输入对照及现有检查验证原文保留和接口行为；未新增研究或模型执行，不据此宣称报告质量提升。见[发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.1.0.zh-CN.md)。
 
 ## v2.0.2 — 2026-11-02
 
@@ -192,7 +196,7 @@
 - 显式准备研究单元时，将输入保存在已有活动历史中；保存成果自动承接输入、问题和依赖。显式输入绑定仍可使用，普通状态查询保持只读。
 - 输入选择、问题或依赖变化时，清除关联单元的缓存通过状态，保留原审阅记录。
 - 全局要求保存在任务规格中，局部提纲随对应分析单元保存，沿用文件和单元依赖。旧混合规格保留整文件绑定，不自动迁移。
-- 同步中英文、插件内容与[发布说明](docs/releases/v2.0.2.zh-CN.md)。受控状态回放和现有检查验证上述接续行为，不据此宣称报告质量提升或用户返工减少。
+- 同步中英文、插件内容与[发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.0.2.zh-CN.md)。受控状态回放和现有检查验证上述接续行为，不据此宣称报告质量提升或用户返工减少。
 
 ## v2.0.1 — 2026-10-30
 
@@ -200,7 +204,7 @@
 - 同一次依赖检查复用共同上游的完整结果；每次新调用仍重新核对原件、身份与结果。
 - 全文审阅绑定要求含义和范围，允许在交付前登记实际落实情况，不使已完成的独立工作自行失效；改变要求含义仍需处理受影响的审阅。
 - 当前评测生成说明与现行独立职责及题目篇幅要求一致；同步中英文和插件。
-- 发布对应的[中英文说明](docs/releases/v2.0.1.zh-CN.md)、版本元数据和插件包。沿用 v2.0.0 公开接口，保留旧材料。已完成的控制与 CI 验证输入、依赖和交付行为，未据此宣称研究质量提升。
+- 发布对应的[中英文说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.0.1.zh-CN.md)、版本元数据和插件包。沿用 v2.0.0 公开接口，保留旧材料。已完成的控制与 CI 验证输入、依赖和交付行为，未据此宣称研究质量提升。
 
 ## v2.0.0 — 2026-10-30
 
@@ -225,92 +229,92 @@
 - 复用八家公司管线研究的原稿、修订稿和审阅记录，补强整篇组稿方法，说明章节如何共同支撑论证；教学衔接明确标注，历史材料保持不变。
 - 取消每阶段统一执行规划、起草和评审循环的表述，围绕未解决的研究问题组织工作；保留约定检查、工具管理的完成契约和旧任务兼容。
 - 简化 README 和快速开始请求，让用户表达问题、用途与约束；说明 Agent 工具中的 Agent 理解意图，CLI／MCP 保存要求并提示缺项。同步中英文、插件副本及网站方法页。
-- 发布对应的[中英文说明](docs/releases/v1.4.14.zh-CN.md)和插件包。复用已完成的文档检查，没有新增研究运行或模型对照；研究质量、意图识别和用户精力方面的收益尚未测量。
+- 发布对应的[中英文说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.14.zh-CN.md)和插件包。复用已完成的文档检查，没有新增研究运行或模型对照；研究质量、意图识别和用户精力方面的收益尚未测量。
 
 ## v1.4.13 — 2026-10-28
 
 - 分发 PR #119：纯 Skill 不再默认创建工具任务文件、CSV／JSONL 登记表或交付回执，按需复用对话、材料、引用和已有笔记。必要阅读、研究深度、指令遵循和约定评审要求保留；CLI／MCP 管理任务的契约及旧任务兼容不变。
 - README 开篇说明 Skill、CLI、MCP 与插件的关系、安装选择和适用范围；现有快速开始补齐从零研究、修订与更新步骤，不按报告字数划分能力，不要求依次使用所有入口。同步中英文、插件及网站方法页。
 - 同时分发此前已合并、尚未发版的 PR #118：按句子在正文中的作用决定删改，纠正通用禁词要求，保留必要归属、限定、比较与解释；归档冷链构造任务的局部修订另存，原稿与历史结果保留，未引入外部项目内容。
-- 同步[中英文发布说明](docs/releases/v1.4.13.zh-CN.md)、版本元数据与插件 ZIP。复用已完成的文档、构建和 CI 结果，不重跑研究或已通过的本地检查。文档调整和局部修订不证明整体研究质量提升、操作成本下降或返工减少。
+- 同步[中英文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.13.zh-CN.md)、版本元数据与插件 ZIP。复用已完成的文档、构建和 CI 结果，不重跑研究或已通过的本地检查。文档调整和局部修订不证明整体研究质量提升、操作成本下降或返工减少。
 
 ## v1.4.12 — 2026-10-27
 
 - 分发 PR #116 的修复：来源更新后，保留仅通过 `counter_evidence` 中已登记编号关联的主张；`save`、`status` 和已登记版本日志查询共用现有来源关联与段落定位逻辑。
 - 复用评审输入的来源编号规则、字面定位、相邻原文和上下文去重，同步中英文及插件。不新增字段、调用或完成要求，保留原报告与历史记录。
-- 发布对应的[中英文说明](docs/releases/v1.4.12.zh-CN.md)、版本元数据和插件 ZIP。复用已完成的针对性检查及 PR #116 已通过的 CI，不重跑研究或已通过的本地行为检查。
+- 发布对应的[中英文说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.12.zh-CN.md)、版本元数据和插件 ZIP。复用已完成的针对性检查及 PR #116 已通过的 CI，不重跑研究或已通过的本地行为检查。
 - 受控回放补回此前遗漏的两条反证关联，并保留支持关联。版本日志验证使用保存的合成材料，未在线读取。
 
 ## v1.4.11 — 2026-10-27
 
 - 分发 PR #114 的修复：`counter_evidence` 中明确引用的已登记来源编号，其原文会进入评审输入和已有版本绑定，无须另外加入 `evidence_paths`。
 - 复用来源选择、本地读取、去重及修订处理，继续支持自由文本，不新增字段、调用或评审步骤。同步中英文及插件，保留原报告和历史输入。
-- 发布对应的[中英文说明](docs/releases/v1.4.11.zh-CN.md)、版本元数据和插件 ZIP。复用 PR #114 的针对性验证及已通过的 CI，不重跑研究任务或已通过的本地行为检查。
+- 发布对应的[中英文说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.11.zh-CN.md)、版本元数据和插件 ZIP。复用 PR #114 的针对性验证及已通过的 CI，不重跑研究任务或已通过的本地行为检查。
 - 构造案例的修复前后结果确认反证原文传递及版本绑定有效。
 
 ## v1.4.10 — 2026-10-27
 
 - 分发 PR #112 的指导调整：仅在任务有篇幅限制或交付需要统计时计数；用已确认问题的修正、受影响内容核对及任务已声明的评审要求，替代逐单元固定复审循环。
 - 复用章节截取逻辑，使 `start`、`status` 和 `guide` 返回当前阶段需要的指导。完整示范和状态说明通过链接按需读取；保留示范正文、原报告、历史记录、公开接口及已有任务行为。
-- 同步[中英文发布说明](docs/releases/v1.4.10.zh-CN.md)、版本元数据和插件 ZIP。PR #112 的 CI 已通过，包括修正一行诊断输出编码后的 Windows MCP；复用这些验证，不重跑研究或新增模型对照。
+- 同步[中英文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.10.zh-CN.md)、版本元数据和插件 ZIP。PR #112 的 CI 已通过，包括修正一行诊断输出编码后的 Windows MCP；复用这些验证，不重跑研究或新增模型对照。
 - 四个受影响阶段返回当前指导，完整参考文件仍可按需读取。
 
 ## v1.4.9 — 2026-10-27
 
 - 分发 PR #110 的三组按需研究取舍示范：补足停机观察到采购价值的推理，删除 RFQ 回答中重复的写作说教，以及在构造的补充要求改变前提后局部修订存储推荐。同步中英文及插件，保留原报告和历史记录。
 - 保留两组新任务对照：四份首次正文和两次匿名审阅显示了成本推导、温控风险解释的局部增量，也出现遗漏。未观察到整篇全面改善或实质返工减少，不将已有正确判断算作新增收益。
-- 同步[中英文发布说明](docs/releases/v1.4.9.zh-CN.md)、版本元数据和插件 ZIP，复用 PR #110 已完成的验证与对照记录；不新增工具、必经步骤、研究运行或评测机制。
+- 同步[中英文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.9.zh-CN.md)、版本元数据和插件 ZIP，复用 PR #110 已完成的验证与对照记录；不新增工具、必经步骤、研究运行或评测机制。
 
 ## v1.4.8 — 2026-10-27
 
 - 分发 PR #108 的写作指导：正文压缩成表格、摘要和结论时，保留关键事实的统计对象、指标定义和相关范围；来源栏目名容易误导时，依据完整说明转述。
 - 收录已归档的合成材料中 62% 原因码缺失的前后对照，展示错误的“完整度”简写及正文、表格、结论中保留原意的写法。同步中英文及插件，保留原报告和历史记录。
-- 同步[中英文发布说明](docs/releases/v1.4.8.zh-CN.md)、版本元数据和插件 ZIP，复用 PR #108 已完成的验证。不新增工具、检查或流程步骤。
+- 同步[中英文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.8.zh-CN.md)、版本元数据和插件 ZIP，复用 PR #108 已完成的验证。不新增工具、检查或流程步骤。
 
 ## v1.4.7 — 2026-10-27
 
 - 分发 PR #106 的草稿保护修复：在整批写入前同时检查输入路径和解析后的实际目标，阻止任务内链接将草稿保存重定向到受保护的任务记录。保留普通报告及指向普通报告目录的链接保存能力。
 - 更正中英文快速开始中的 Cursor MCP 安装与配置链接，同步生成的插件代码。
 - 分发 PR #105 的任务规格指导：保留需求用途、关键限制和影响理解的原始上下文；摘要或提纲偏离原要求及后续有效补充时，依据原输入修正规划。
-- 同步[中英文发布说明](docs/releases/v1.4.7.zh-CN.md)、版本元数据和插件 ZIP，复用已完成的验证。真实 Windows 目录联接行为已验证；文件符号链接创建时返回 WinError 1314。
+- 同步[中英文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.7.zh-CN.md)、版本元数据和插件 ZIP，复用已完成的验证。真实 Windows 目录联接行为已验证；文件符号链接创建时返回 WinError 1314。
 
 ## v1.4.6 — 2026-10-26
 
 - 分发 PR #103 的深度规划指导：从用户问题、相关证据及推理组织论证，再分配篇幅；压缩重复提醒，保留任务约定的篇幅与格式要求。
 - 复用八家公司管线研究，补充从问题、证据、推理到正文的完整示范。区分来源说法与分析，不规定固定报告结构，不新增工具、记录或检查；同步中英文及插件副本。
-- 同步[中英文发布说明](docs/releases/v1.4.6.zh-CN.md)、版本元数据和插件 ZIP，复用 PR #103 已完成的验证。
+- 同步[中英文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.6.zh-CN.md)、版本元数据和插件 ZIP，复用 PR #103 已完成的验证。
 
 ## v1.4.5 — 2026-10-26
 
 - 分发 PR #101 对当前示例、失败案例表单和调用说明中 Lite／Full 选择残余的清理，保留旧任务参数、完成规则、链接和历史记录。
 - 移除通用对象数量、视角数量、章节字数配额、固定记账频率及搜索／审改轮次。覆盖和深度按用户需求、问题与材料决定，保留有用的分析方法。
 - 补充中英文写作指导与前后对照例子：删冗余时保留理解所需的主体、动作、因果和判断条件。同步研究方法、网页说明及插件。
-- 同步[中英文发布说明](docs/releases/v1.4.5.zh-CN.md)、版本元数据和插件 ZIP，沿用 PR #101 已完成的 CI 与本地检查。
+- 同步[中英文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.5.zh-CN.md)、版本元数据和插件 ZIP，沿用 PR #101 已完成的 CI 与本地检查。
 
 ## v1.4.4 — 2026-10-26
 
 - 分发 PR #99 的统一研究入口：从默认说明、快速开始、Agent 接入卡和网站入口中取消 Lite／Full 选择。各阶段加载同一套已有完整方法，由研究需求决定深度、篇幅和方法取舍。
 - 保留历史参数、已有任务的完成规则和历史记录。旧快速开始链接指向统一指南；有用的分析指导并入公共方法。同步中英文与插件副本。
 - 贡献指南按项目实际需要选择验证：针对受影响行为，复用已有覆盖，避免重复运行，不对所有贡献强制规定同一种测试方式。
-- 同步[中英文发布说明](docs/releases/v1.4.4.zh-CN.md)、版本元数据和插件 ZIP，沿用 PR #99 已完成的实现检查。
+- 同步[中英文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.4.zh-CN.md)、版本元数据和插件 ZIP，沿用 PR #99 已完成的实现检查。
 
 ## v1.4.3 — 2026-10-22
 
 - 分发 PR #97 的统一语言处理：`start`、`status`、`guide` 将 `zh-CN` 作为 `zh` 的兼容写法，保留 `en/zh` 兼容性并沿用现有中文方法。
 - 在写入研究记录或保存阶段变化前校验语言；不支持的值明确指出 `language` 字段及可用值。同步 MCP 工具说明、中英文使用文档和插件副本。
-- 同步[中英文发布说明](docs/releases/v1.4.3.zh-CN.md)、版本元数据和插件 ZIP。已归档失败请求在针对性回归中直接成功，无效语言用例保持研究记录不变。沿用 PR #97 已完成的实现检查，不重跑研究任务。
+- 同步[中英文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.3.zh-CN.md)、版本元数据和插件 ZIP。已归档失败请求在针对性回归中直接成功，无效语言用例保持研究记录不变。沿用 PR #97 已完成的实现检查，不重跑研究任务。
 
 ## v1.4.2 — 2026-10-22
 
 - 分发 PR #94 的 `research_save` 参数、CLI 保存和 collect 指导补充：区分实际阅读范围 `read_scope` 与必读要求 `reading_requirement`，说明后者的两种取值，以及局部更新合并后与 `required_source_ids` 的配合。
 - 说明本地 `read_evidence` 路径和已有 `locator` 的写法，保留已支持的引用形式及可选 `evidence_path`。同步中英文和插件副本，不改变接口、校验规则或任务格式。
-- 同步[中英文发布说明](docs/releases/v1.4.2.zh-CN.md)、版本元数据和插件 ZIP。示例依据已归档的失败及修正请求。沿用 PR #94 已完成的检查，不重跑研究任务。
+- 同步[中英文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.2.zh-CN.md)、版本元数据和插件 ZIP。示例依据已归档的失败及修正请求。沿用 PR #94 已完成的检查，不重跑研究任务。
 
 ## v1.4.1 — 2026-10-22
 
 - 分发 PR #91 调整后的默认入口：理解用户需求、遵循指令、形成有价值的研究回答，移除让用户提醒、调度 Agent 的说明。
 - 按需加载已有方法，将评审配置、记录字段和交付细节迁入已有参考文档；同步中英文、Framework 页面和插件副本，不新增流程或必需步骤。
-- 同步[中英文发布说明](docs/releases/v1.4.1.zh-CN.md)、版本元数据和插件 ZIP。当时的 Skill 专用 `quick_validate.py` 执行因缺少 PyYAML 停止。
+- 同步[中英文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.1.zh-CN.md)、版本元数据和插件 ZIP。当时的 Skill 专用 `quick_validate.py` 执行因缺少 PyYAML 停止。
 
 ## v1.4.0 — 2026-10-21
 
@@ -318,28 +322,28 @@
 - 接续时返回实际实现身份及当前工作引用，不冒认 Agent 工具加载的 Skill，也不以文件摘要证明质量。
 - 保存时校验有效阅读要求，保留明确的旧豁免；将导入审阅与实际模型调用、自审、耗时和用量分开统计。
 - 补充双语接续指南、14 项针对性测试和 12 个独立构造的语义诊断。独立代码审阅发现的三项缺陷已修正并复验。
-- 同步插件和[中英文发布说明](docs/releases/v1.4.0.zh-CN.md)。三种使用方式的短任务试跑未观察到回答质量优势，工具管理方式耗时和 token 更多。现有九个工具和任务格式保持兼容，无新增必填参数或强制迁移。
+- 同步插件和[中英文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.0.zh-CN.md)。三种使用方式的短任务试跑未观察到回答质量优势，工具管理方式耗时和 token 更多。现有九个工具和任务格式保持兼容，无新增必填参数或强制迁移。
 
 ## v1.3.3 — 2026-10-20
 
 - 分发 PR #85 的完全重复段落提示：`check-draft` 在现有 `warnings` 中返回原文、章节和全部起止行号，不改变 `ok`、交付资格或报告正文。
 - 分发 PR #86 的 Lite 分析指导：按需选用比较、解释或决策方法，附基于已归档 SaaS 合成材料的简短示例。中英文及插件同步，不要求固定报告结构。
 - 已归档的公共图书馆对照中，v1.3.1 与 v1.3.2 均未假通过，本例未观察到新版增益。
-- 同步[中英文发布说明](docs/releases/v1.3.3.zh-CN.md)、版本元数据和插件 ZIP，沿用已完成的实现检查；不新增工具、必填字段、调用或任务迁移。
+- 同步[中英文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.3.3.zh-CN.md)、版本元数据和插件 ZIP，沿用已完成的实现检查；不新增工具、必填字段、调用或任务迁移。
 
 ## v1.3.2 — 2026-10-19
 
 - 将 PR #81、PR #82 已修正的 Lite 自检说明和报错提示分发到插件：阅读当前报告，处理重复、离题段落，记录具体发现，不能只修改通过标志来消除报错。
 - 六项清单、校验条件和公开接口不变。
 - 仓库、安装说明、插件和网站的中英文描述与实际九个 MCP 工具保持一致；相对 v1.3.1，工具数量没有变化。
-- 四篇修订稿及当前结果更正与原稿、历史结果分别保留。这些是报告修订，不算 Toolkit 核心能力升级。同步[中英文发布说明](docs/releases/v1.3.2.zh-CN.md)、版本元数据和插件 ZIP，不新增运行逻辑或测试。
+- 四篇修订稿及当前结果更正与原稿、历史结果分别保留。这些是报告修订，不算 Toolkit 核心能力升级。同步[中英文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.3.2.zh-CN.md)、版本元数据和插件 ZIP，不新增运行逻辑或测试。
 
 ## v1.3.1 — 2026-10-16
 
 - 修复公开版本日志地址过滤：规范化主机名，拒绝非公开 DNS 结果，连接已校验地址并保留按主机名进行的 TLS 验证。请求改为直连，仅能经代理联网的环境可能返回读取失败。
 - 纳入已合并的 `save`、`status` 与版本日志查询共享段落上下文；同次返回中复用完全相同的上下文，保留判断、来源、命中原因、章节和行号。
 - 同步九个工具的说明与插件安装包，纳入此前已合并的适度验证要求及公开材料集页面、入口移除。
-- 发布配套的中英文[发布说明](docs/releases/v1.3.1.zh-CN.md)、版本元数据及插件 ZIP。沿用已完成的实现检查，本次发布准备不增加运行逻辑或测试。
+- 发布配套的中英文[发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.3.1.zh-CN.md)、版本元数据及插件 ZIP。沿用已完成的实现检查，本次发布准备不增加运行逻辑或测试。
 
 ## v1.3.0 — 2026-10-16
 
@@ -347,7 +351,7 @@
 - 发布此前已合并的 CLI `check-updates`／MCP `research_check_updates`：按需读取已登记的公开版本日志，返回变化、来源日期和关联正文位置，区分无变化与读取失败。
 - 统一稿件与交付阶段的本地来源路径检查，报错指出具体字段及正确相对路径示例。
 - 纳入已合并的双语阅读页面、报告更新案例、外部运行记录，以及可选的 Research Review／AI 行业材料集入口。材料与历史运行记录不计作产品能力提升。
-- 同步发布元数据和生成插件；已有验证及剩余限制见[发布说明](docs/releases/v1.3.0.zh-CN.md)。本次发布提交不修改运行逻辑。
+- 同步发布元数据和生成插件；已有验证及剩余限制见[发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.3.0.zh-CN.md)。本次发布提交不修改运行逻辑。
 
 ## v1.2.0 — 2026-10-15
 
@@ -379,7 +383,7 @@
 ## v1.0.0 — 2026-10-13
 
 - 发布中英文 1.x 兼容性约定，明确公开 CLI／MCP 接口、已有任务与安装要求的兼容承诺。
-- 随插件打包兼容性约定，同步全部发布元数据。运行行为沿用 v0.2.7，无需迁移任务数据或新增模型评测。[发布说明](docs/releases/v1.0.0.zh-CN.md)。
+- 随插件打包兼容性约定，同步全部发布元数据。运行行为沿用 v0.2.7，无需迁移任务数据或新增模型评测。[发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.0.0.zh-CN.md)。
 
 ## v0.2.7 — 2026-10-13
 
@@ -390,7 +394,7 @@
 
 ## v0.2.6 — 2026-10-13
 
-完成具名管线研究及公开数据范围，统一当前任务与评审政策。[发布说明](docs/releases/v0.2.6.zh-CN.md)。
+完成具名管线研究及公开数据范围，统一当前任务与评审政策。[发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v0.2.6.zh-CN.md)。
 
 - 管线终稿5,244个非空白字符，Astra独立终审R01–R13全部通过；保留首评修改意见及版本。
 - 修正中英文当前样本、说明和运行提示，四项变更输入执行Astra盲评复验；同步网页及插件。
@@ -398,7 +402,7 @@
 
 ## v0.2.5 — 2026-10-13
 
-完整报告复验、评测评审分工修正及安装内容同步。参见[发布说明](docs/releases/v0.2.5.zh-CN.md)。
+完整报告复验、评测评审分工修正及安装内容同步。参见[发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v0.2.5.zh-CN.md)。
 
 - 保存专用七题的完整正文真实复验：15 次 Astra 调用，六份首评通过，保留 6,020 字符的超长首稿及获认可的 5,987 字符阶段修订稿。保留管线题未闭环要求、作者／评审相同来源及全部原始调用；将只读证据核验加入 Linux／Windows CI，不把累计要求输入称为实时 13 轮或 MCP 执行。
 
@@ -408,7 +412,7 @@
 
 ## v0.2.4 — 2026-10-13
 
-可靠性修复、稿件预检、评审与修复流程简化，以及中英文材料同步。参见[发布说明](docs/releases/v0.2.4.zh-CN.md)。
+可靠性修复、稿件预检、评审与修复流程简化，以及中英文材料同步。参见[发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v0.2.4.zh-CN.md)。
 
 - 完成评测入口、研究指南、网页说明及打包插件的中英文整改复查：修正残留的四路评审和禁止修稿表述，统一 Astra 评审与直接修复具体问题，关联已完成的校准及任务复验，并列全七个 MCP 工具。保留历史原始证据，明确下一步准备发布新版。
 
@@ -448,7 +452,7 @@
 
 ## v0.2.3 — 2026-10-10
 
-当前包版本由 `VERSION` 定义。自 v0.1.3 以来新增 Lite、三档评审、可选评审后端、六个 CLI/MCP 工具，加强证据与版本检查，补充双语入门和公开案例入口。[发布说明](docs/releases/v0.2.3.zh-CN.md)汇总下列变化。这些改动不证明通用效果。v0.1.4 预发布已撤回，历史发布记录保持不变。
+当前包版本由 `VERSION` 定义。自 v0.1.3 以来新增 Lite、三档评审、可选评审后端、六个 CLI/MCP 工具，加强证据与版本检查，补充双语入门和公开案例入口。[发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v0.2.3.zh-CN.md)汇总下列变化。这些改动不证明通用效果。v0.1.4 预发布已撤回，历史发布记录保持不变。
 
 插件清单从 `VERSION` 同步；版本检查同时要求中英文更新记录及发布说明对应当前版本。
 

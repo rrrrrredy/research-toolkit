@@ -130,7 +130,7 @@ HTML、纯文本和 Markdown 可以将日期独占一行，下一非空行写版
 交付更新稿及简短变化说明；重新完成本次改动使之失效的检查。
 ```
 
-接续 CLI／MCP 管理的已有任务时，先用 `research_status(task)` 读取状态并保留旧稿。沿用来源、主张和要求编号及已有阅读依据；用 `research_save` 一并更新受影响记录，按已有路径登记稿件，未变记录无需重交。实际核对要求后，将状态和具体依据随相关更新保存。重读变化或有疑问的来源段落，复用仍有效的本地证据，无需再次获取；完成当前完整报告的独立内容审阅、审计和验收，再声明完成。[长报告实际更新案例](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/case-study/coding-benchmark-update/README.zh-CN.md)保留复用材料、来源确认的问题和实际修订。
+接续 CLI／MCP 管理的已有任务时，先用 `research_status(task)` 读取状态并保留旧稿。沿用来源、主张和要求编号及已有阅读依据；用 `research_save` 一并更新受影响记录，按已有路径登记稿件，未变记录无需重交。实际核对要求后，将状态和具体依据随相关更新保存。重读变化或有疑问的来源段落，复用仍有效的本地证据，无需再次获取；完成当前完整报告的独立内容审阅、审计和验收，再声明完成。[长报告实际更新案例](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/coding-benchmark-update/README.zh-CN.md)保留复用材料、来源确认的问题和实际修订。
 
 ### 内容或资料变化后
 
@@ -233,7 +233,7 @@ RESEARCH_TOOLKIT_WORKSPACE = "/absolute/path/to/research-tasks"
 | 工具 | 实际动作与完成条件 |
 | --- | --- |
 | `research_start` | 建立统一任务与需求，返回共同上下文及待补充的重要缺项 |
-| `research_status` | 返回进度和阶段规范；推进到分析、写作前检查来源与主张记录 |
+| `research_status` | 单查进度时返回可用方法名，`guidance` 为空列表。用 `methods` 按需读取方法，无需切换阶段。指定 `work` 或 `stage` 时仍附相应方法。 |
 | `research_guide` | 不创建任务，直接读取某阶段的方法，支持中英文 |
 | `research_review` | 连接内容审阅、独立审计与最终验收，保存 Agent 工具原件和版本绑定 |
 | `research_check_draft` | 返回当前计数、声明范围检查与记录错误，不改变任务状态；`ok` 不认证内容或交付 |
@@ -355,7 +355,7 @@ Agent 工具继续返回的审阅、审计或验收任务。摘要用于定位�
 
 ## 已验证的范围
 
-现有软件检查使用明确标注的合成材料，验证记录一致性、原始输入绑定、打包及 MCP 传输。真实 Agent 工具执行另有其来源、回复和结果。[评测现状](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/evaluation-status.zh-CN.md)列出实际观察。
+现有软件检查使用明确标注的合成材料，验证记录一致性、原始输入绑定、打包及 MCP 传输。真实 Agent 工具执行另有其来源、回复和结果。[评测现状](../evals/README.zh-CN.md)列出实际观察。
 
 当前交付要求独立内容审阅、审计和验收。工具落实保存的完成契约，Agent 实际阅读并作出内容判断。旧回执按原契约保留，不写成当前验收。具体失败按[修复说明](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/failure-handling.zh-CN.md)接续受影响工作。
 
@@ -407,7 +407,7 @@ Agent 工具继续返回的审阅、审计或验收任务。摘要用于定位�
 
 `current_work.work_units` 与 `research_outputs` 从已有活动日志恢复单元、原始快照、Agent 任务／会话引用、交接和输入变化，不另建任务看板。交接 `summary`、`pending`、`decisions` 用于导航，接收的研究者、统稿者或审阅者可以读取完整成果和原始来源；同一 Agent 接下一阶段也复用这些记录。
 
-审阅材料包中的 `production_history` 保留所选成果的保存记录、交接和原始稿件位置；已有快照随审阅输入绑定，审阅活动追加日志不会自行改变该版本。旧记录未保存的阶段不补造。任务要求逐步研究或写作时，结构与深度审阅及审计据此查看实际展开，不能仅凭保存次数认定已完成。
+审阅材料包中的 `production_history` 保留所选成果的保存记录、交接和原始稿件位置；已有快照随审阅输入绑定，审阅活动追加日志不会自行改变该版本。旧记录未保存的阶段不补造。用户明确要求分阶段交付时，按原件核对这些阶段。其余任务按完整论证判断，主笔自行选择成稿方式。
 
 `draft.main: true` 只指定当前主稿，保存的 `host_task` 是写入负责人，其他支线保留独立文件。交接写入责任时，由当前负责人保存接收方 Agent 任务／会话的 `handoff.to`；仅换 `host_task` 不能接管主稿或已有负责人单元。
 

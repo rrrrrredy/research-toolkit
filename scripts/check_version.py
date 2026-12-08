@@ -70,9 +70,9 @@ def check_upgrade_support(root):
         if not rule["continue"] or not rule["historical_receipt"] or not (root / rule["evidence"]).is_file():
             return ["Missing upgrade decision or evidence for contract "+contract]
     # Incomplete regression fixtures deliberately omit progress. Their receipt schema is still recorded.
-    archives = ("studies", "diagnostics", "regression_fixtures", "conformance_fixtures", "repairs")
+    archives = ("regression_fixtures", "conformance_fixtures")
     receipts = [path for name in archives for path in (root / "evals" / name).rglob("final_delivery.json")]
-    receipts.append(root / "docs/case-study/v3-review/live/receipt.json")
+    receipts.append(root / contracts["3"]["evidence"])
     for receipt in receipts:
         schema = json.loads(receipt.read_text(encoding="utf-8-sig")).get("schema_version")
         if schema not in policy["receipt_schemas"]:

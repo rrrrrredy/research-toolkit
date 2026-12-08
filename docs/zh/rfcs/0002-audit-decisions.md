@@ -7,4 +7,4 @@
 审计脚手架预填身份、稿件版本和应答项，判断留给 Agent。最终复查先独立阅读改稿。影响结论且仍有分歧的问题可另派独立核查。复查通过便交付。
 
 - [审计与最终复查](../../review-completion.zh-CN.md)
-- [四路误报和原始裁定](../../case-study/v3-review/control/originals/audit.json)
+- [四路误报和原始裁定](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/v3-review/control/originals/audit.json)

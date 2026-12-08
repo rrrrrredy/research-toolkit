@@ -7,7 +7,7 @@
 
 双语同步工作流覆盖 README、SKILL、CHANGELOG、CONTRIBUTING，以及 references、docs、agents 下已有的顶层中英文配对。仅一方变更时留下不阻断合并的 PR 提醒；在 PR 描述中加入 `[i18n-skip]` 可跳过检查并移除已有提醒。不要求为原本仅有英文的历史材料新增译文。
 
-本地运行 `python scripts/check_project.py` 或 `make check`（Python 3.11+、Node 和 `requirements-mcp.txt`）。[仓库工作说明](AGENTS.md) · [审阅说明](REVIEW.md) · [设计决定](docs/zh/rfcs/README.md)。
+本地运行 `python scripts/check_project.py` 或 `make check`（Python 3.11+ 和 `requirements-mcp.txt`）。[仓库工作说明](AGENTS.md) · [审阅说明](REVIEW.md) · [设计决定](docs/zh/rfcs/README.md)。
 
 ## 从失败案例开始贡献
 
@@ -26,7 +26,7 @@
 
 ## 规范与范围
 
-`SKILL.md` 是同一套研究规范的 Agent 入口；关键约束与 `references/research-standard.md`、配套方法中的详细规则保持一致，中英文一同维护。网页嵌入的主文件由 `check_docs_sync.py` 校验精确同步。README、接入说明、插件与示例不能另立冲突规则。机械符合、语义质量、加载检查和整体效果分别陈述。
+`SKILL.md` 是同一套研究规范的 Agent 入口；关键约束与 `references/research-standard.md`、配套方法中的详细规则保持一致，中英文一同维护。README、接入说明、插件与示例不能另立冲突规则。机械符合、语义质量、加载检查和整体效果分别陈述。
 
 ## 修改前
 
@@ -45,41 +45,9 @@
 
 不重复运行已通过且不能提供新信息的检查，不自动叠加评审、版本对照或研究任务复跑。说明实际执行的检查及结果，包括执行中遇到的错误。
 
-[CI 工作流](.github/workflows/framework-checks.yml)是检查项目的权威清单；以下命令是常用入口，不是不同测试用例的计数。可选接入的 `validate` 只检查配置，不安装或启动运行时。仅在新变化、失败或未决疑点需要时扩大或重复检查。
+在根目录运行 `python scripts/build_plugin.py` 更新受影响的插件副本，再执行 `python scripts/check_project.py`。检查清单由[本地入口](scripts/check_project.py)与[跨平台 CI](.github/workflows/framework-checks.yml)维护。接入说明或公开评审事实变更时，用 `python scripts/check_agent_matrix.py --write` 或 `python scripts/check_claim_consistency.py --write` 更新相应内容。
 
-```bash
-python scripts/check_docs_sync.py
-python scripts/run_dsh_evals.py validate
-python scripts/check_eval_source_integrity.py
-python scripts/check_source_policy_contract.py
-python scripts/check_source_extraction.py
-python scripts/check_regression_fixtures.py
-python scripts/check_conformance_fixtures.py
-python scripts/check_delivery_contract.py
-python scripts/check_review_completion_contract.py
-python scripts/check_evaluator_contract.py
-python scripts/check_semantic_diagnostics.py
-python scripts/check_installation_contract.py
-python scripts/check_diagnostic_bundle.py --self-test
-python scripts/check_semantic_review_bundle.py --self-test
-python scripts/check_study_verification.py
-python scripts/check_task_lock.py
-python scripts/check_draft_contract.py
-python scripts/check_plugin_build.py
-python scripts/check_blinded_evals.py
-python scripts/check_blinded_protocol_v2.py
-python scripts/check_judge_calibration.py --self-test
-python scripts/check_live_execution.py
-python scripts/check_live_diagnostics.py
-python scripts/check_development_evidence.py --self-test
-python scripts/check_feedback_probes.py --self-test
-```
-
-修改主文件后先更新网页副本：
-
-```bash
-python scripts/check_docs_sync.py --write
-```
+新实验的发现和必要回归样本留在主分支。大批原始记录需要公开时，作为 Release 附件提供并列出 SHA-256。原始文稿、评审与当时的校验脚本见[证据索引](evals/README.zh-CN.md)。
 
 更改 `run_evals.py` 必须保持 schema 语义：`conformance_*` 只表示机械符合；没有独立设计和校准的评测，不能把 `research_quality_status` 改成质量判决。
 
@@ -97,7 +65,7 @@ CLI 和 MCP 要求 Python 3.10 及以上。CI 在 Linux 上检查最低版本，
 
 [离线 HTML 提取](docs/source-extraction.zh-CN.md)保留原始发布及版本元数据，不增加评审要求或改变冻结输入。
 
-中英文首页介绍同一工具箱，在靠前位置链接网页指南；重点是工具箱用户能做什么、从哪里开始。同步与打包政策留在维护文档。
+中英文首页共用一个真实修订案例，并链接当前使用指南。
 
 需要平台插件或安装包时，包装同一技能并链接本仓库，不维护第二套规范。平台特有安装放在 `agents/`；接入说明不能暗示工具箱只适用于某供应商，或据此声称研究质量已验证。
 

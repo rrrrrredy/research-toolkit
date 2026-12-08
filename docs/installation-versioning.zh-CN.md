@@ -2,7 +2,7 @@
 
 [English](installation-versioning.md) | [简体中文](installation-versioning.zh-CN.md)
 
-当前仓库和 Skill 名称为 `research-toolkit`。GitHub 的旧仓库链接重定向到同一项目；当前页面为[研究工具箱](https://rrrrrredy.github.io/research-toolkit/)。
+仓库与 Skill 均使用 [research-toolkit](../README.zh-CN.md) 这个名称。
 
 锁定旧提交的安装仍使用该提交的内容和 Skill 名称。需要更名后的版本时，选择新提交，放入 `research-toolkit` 技能目录，再核对实际文件。同一任务只启用预期版本。历史实验保留原名称和哈希。
 
@@ -76,20 +76,6 @@ python scripts/check_installation.py /path/to/installed/research-toolkit --refer
 
 不要只因语言或安装器不同另建第二个维护中的 Skill 仓库。复用版本化来源，记录打包提交。安装或能力声明，与已观察的接入表现和研究质量分开表述。
 
-<a id="维护网页与阅读入口"></a>
-
-## 维护网页与使用入口
-
-`docs/framework.html` 的 Skill 入口区块是 `SKILL.md` 的副本。CI 在规范换行后检查全文一致性。规范修改后运行：
-
-~~~bash
-python scripts/check_docs_sync.py --write
-python scripts/check_docs_sync.py
-~~~
-
-README 说明工具箱用户如何在线阅读、加载 Skill 或按环境安装；仓库拆分、同步命令、CI 和打包政策放在维护文档。对应中英文内容一同维护，两种语言的章节编号不必相同。
-
-评测资料用途见[数据审计](evaluation-data-audit.zh-CN.md)，语义审查材料见[诊断对照](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/semantic_diagnostics/README.zh-CN.md)。
 
 ## 包版本与发布
 

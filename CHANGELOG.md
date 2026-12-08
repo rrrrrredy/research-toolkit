@@ -6,6 +6,10 @@ Released changes are grouped by tag. `Unreleased` describes work not yet include
 
 ## Unreleased
 
+- Writers can draft in one pass or in parts, independently of research assignments. Four examples illustrate the choices.
+- Plain `status` reads return empty `guidance` and the available method names. Explicit `methods`, `stage` and `work` requests still include guidance.
+- Consolidated setup instructions and retired the site and build jobs. [Historical evidence](evals/README.md) remains accessible at the pre-cleanup commit. Current checks use local fixtures.
+
 ## v3.3.0 — 2026-12-08
 
 Explicit task routes separate early research from exit review. Limited reports can go directly from the first formal draft to a version-bound independent review, and commissioned reviews can seal the original opinion. Configured API reviews bound each request and can retry reasoning-only truncation once. They record usage per request and allow one format correction against the same frozen assignment and budget.
@@ -16,109 +20,109 @@ Explicit task routes separate early research from exit review. Limited reports c
 
 Seal an independent opinion verbatim against the original manuscript's SHA-256. Draft saves return Unicode character counts and Markdown structure, and the optional local SQL helper reports the tables and material references it can actually use. Independent review checks table values against prose and thresholds. Offline anchor diagnostics explain four kinds of missed matches.
 
-[English release notes](docs/releases/v3.2.0.md) · [中文发布说明](docs/releases/v3.2.0.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.2.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.2.0.zh-CN.md)
 
 ## v3.1.4 — 2026-11-30
 
 External audit commands receive examples for unresolved issues and failed sample checks. Offline evaluation identifies a reviewed workspace awaiting delivery in its Markdown and JSON reports.
 
-[English release notes](docs/releases/v3.1.4.md) · [中文发布说明](docs/releases/v3.1.4.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.4.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.4.zh-CN.md)
 
 ## v3.1.3 — 2026-11-23
 
 Recognize paired Markdown delimiters in labelled sharing examples, select host-specific hook files, and compare single-line changelog headings. Offline evaluation now distinguishes a cited page from its parent and locates private chat citations.
 
-[English release notes](docs/releases/v3.1.3.md) · [中文发布说明](docs/releases/v3.1.3.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.3.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.3.zh-CN.md)
 
 ## v3.1.2 — 2026-11-23
 
 Read archived tasks without writing a lock file, extract Chinese web pages with legacy encoding labels, and locate private citations in nested lists. Release comparisons ignore page-level navigation and footers. The packaged MCP server now starts through the CLI supplied by its pinned SDK.
 
-[English release notes](docs/releases/v3.1.2.md) · [中文发布说明](docs/releases/v3.1.2.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.2.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.2.zh-CN.md)
 
 ## v3.1.1 — 2026-11-20
 
 Reviewers check an important conclusion against a concrete exception in its source. When a revision touches a previously reviewed issue, the auditor answers the reader's original question again using the current text.
 
-[English release notes](docs/releases/v3.1.1.md) · [中文发布说明](docs/releases/v3.1.1.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.1.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.1.zh-CN.md)
 
 ## v3.1.0 — 2026-11-20
 
 The plugin includes the version-bound audit response scaffold and local setup preview. Installation guides show success in the host. Host capabilities, research revisions, grouped findings and final receipts are directly inspectable. The Agent index covers the Markdown source of each published page.
 
-[English release notes](docs/releases/v3.1.0.md) · [中文发布说明](docs/releases/v3.1.0.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.0.zh-CN.md)
 
 ## v3.0.0 — 2026-11-19
 
 Run independent research review through final delivery. Queue three groups covering seven perspectives in as few as two concurrent Agent slots, resolve equivalent findings once against the evidence, and deliver automatically when an independent Agent passes the current report. Accept UTF-8 BOM in supported inputs and make basic usage recording opt-in for new installs.
 
-[English release notes](docs/releases/v3.0.0.md) · [中文发布说明](docs/releases/v3.0.0.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.0.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.0.0.zh-CN.md)
 
 ## v2.5.8 — 2026-11-18
 
 Fix the plugin's first-use instructions and restore evaluation completion for valid positive and negative results. Reuse one copy of the review input, recover unfinished work after a host disconnects, and cancel pending uploads for a directory when its sharing permission is withdrawn. Document compact installation by release or commit.
 
-[English release notes](docs/releases/v2.5.8.md) · [中文发布说明](docs/releases/v2.5.8.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.8.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.8.zh-CN.md)
 
 ## v2.5.7 — 2026-11-13
 
 Preserve existing file permissions when atomically replacing task files and saved records. Extend selected-file credential checks to common credential filenames, token formats, assigned passwords and database URLs, while retaining ordinary report text and explicit placeholders. Remove two unused workflow bindings. Synchronize bilingual sharing guidance and plugin files; research, review and sharing authorization rules remain unchanged.
 
-[English release notes](docs/releases/v2.5.7.md) · [中文发布说明](docs/releases/v2.5.7.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.7.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.7.zh-CN.md)
 
 ## v2.5.6 — 2026-11-12
 
 Remove the retired research-mode arguments, checklist-only completion and review-skipping code, teaching examples and executable evaluation route. CLI and MCP use one research path; old mode arguments are rejected rather than silently mapped. Original reports and evaluation records remain intact. Synchronize bilingual usage guidance and plugin files.
 
-[English release notes](docs/releases/v2.5.6.md) · [中文发布说明](docs/releases/v2.5.6.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.6.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.6.zh-CN.md)
 
 ## v2.5.5 — 2026-11-12
 
 Confirm the actual directory scope before reusing older continuing report-sharing grants, pass the CLI request language to the first usage notice, and give both sides of the MCP contract check the same usage-recording environment. Synchronize bilingual guidance and plugin files; research and completion interfaces remain unchanged.
 
-[English release notes](docs/releases/v2.5.5.md) · [中文发布说明](docs/releases/v2.5.5.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.5.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.5.zh-CN.md)
 
 ## v2.5.4 — 2026-11-12
 
 Preserve explicit sharing choices after invitations, resume the original research unit with replacement sources, isolate imported release-update checks from usage collection, and include configured final acceptance in readiness checks. Correct the microdrama portfolio arithmetic and current reading page while preserving original reports and records.
 
-[English release notes](docs/releases/v2.5.4.md) · [中文发布说明](docs/releases/v2.5.4.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.4.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.4.zh-CN.md)
 
 ## v2.5.3 — 2026-11-12
 
 Fix visible usage notices, locally keyed identifiers, task-scoped report sharing, relocated installation launchers, atomic state writes and explicit record errors. Complete MCP pause/resume, bound generic HTTP responses, and synchronize release checks, bilingual instructions and plugin files. Preserve original research and review records.
 
-[English release notes](docs/releases/v2.5.3.md) · [中文发布说明](docs/releases/v2.5.3.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.3.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.3.zh-CN.md)
 
 ## v2.5.2 — 2026-11-11
 
 Fix project report authorization selected after a sharing invitation. Repair the README MCP example by registering its main manuscript and actual calling agent identity, and keep the historical self-review inputs separate. Include that executable in the existing MCP contract check. Mark the former Lite teaching example as archived and clarify refreshing Grok private skills. Synchronize bilingual guidance and the plugin; research interfaces and independent review duties remain unchanged.
 
-[English release notes](docs/releases/v2.5.2.md) · [中文发布说明](docs/releases/v2.5.2.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.2.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.2.zh-CN.md)
 
 ## v2.5.1 — 2026-11-11
 
 Preserve continuing project report consent when the user shares another file once. Reuse the nearest saved sharing scope for normal delivery, sharing invitations and explicit sharing, including nested task directories and more specific refusal or renewed-invitation choices. Synchronize English/Chinese usage guidance and the plugin; research and delivery contracts are unchanged.
 
-[English release notes](docs/releases/v2.5.1.md) · [中文发布说明](docs/releases/v2.5.1.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.1.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.1.zh-CN.md)
 
 ## v2.5.0 — 2026-11-11
 
 Add a post-delivery content-sharing invitation with one-time or project-scoped report consent, remembered refusal and revocation. Enable the existing agent execution adapter to obtain sources, run calculations and retain research artifacts through the shared save and version-binding logic. Synchronize English/Chinese guidance and the plugin; existing task interfaces and independent review duties remain compatible.
 
-[English release notes](docs/releases/v2.5.0.md) · [中文发布说明](docs/releases/v2.5.0.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.0.zh-CN.md)
 
 ## v2.4.3 — 2026-11-11
 
 Fix missing terminal usage events on unexpected Python exceptions and interruptions, preserving the original error and exit behavior. Clarify selected-file sharing consent; synchronize the plugin. Research interfaces and review requirements are unchanged.
 
-[English release notes](docs/releases/v2.4.3.md) · [中文发布说明](docs/releases/v2.4.3.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.3.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.3.zh-CN.md)
 
 ## v2.4.2 — 2026-11-10
 
 Fix automatic usage upload leaving the final events queued when a session ends during the upload window. The existing background sender now batches events after about 30 seconds and respects the off setting before sending. Manual upload and research interfaces remain compatible; bilingual usage guidance and the plugin are synchronized.
 
-[English release notes](docs/releases/v2.4.2.md) · [中文发布说明](docs/releases/v2.4.2.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.2.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.2.zh-CN.md)
 
 ## v2.4.1 — 2026-11-10
 
@@ -126,13 +130,13 @@ Fix automatic usage upload leaving the final events queued when a session ends d
 
 Fix Windows long-path task saves and lock identity, give file-access errors an appropriate recovery instruction, and keep ordinary/extended task paths under one usage identity. Disable telemetry in engineering checks and their packaged MCP child process. Preserve original reports alongside three limited editorial revisions and independent records.
 
-[English release notes](docs/releases/v2.4.1.md) · [中文发布说明](docs/releases/v2.4.1.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.1.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.1.zh-CN.md)
 
 ## v2.4.0 — 2026-11-10
 
 Long-form research in English and Chinese across fields; 13 questions / 15 report assignments in the existing benchmark. Add case selection and exact source matching, reuse unchanged first-use setup, and repair binary-source/CSV restoration. Correct repetition false flags from table separators and linked paper-title punctuation. Preserve historical inputs and original results; update bilingual methods, cases and plugin distribution.
 
-[English release notes](docs/releases/v2.4.0.md) · [中文发布说明](docs/releases/v2.4.0.zh-CN.md)
+[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.0.zh-CN.md)
 
 ## v2.3.4 — 2026-11-09
 
@@ -143,25 +147,25 @@ Long-form research in English and Chinese across fields; 13 questions / 15 repor
 
 Existing response fields, completion and independent review duties remain unchanged; pure Skill use adds no CLI/MCP record requirements. Update the complete installed copy to receive the changes.
 
-Release notes: [English](docs/releases/v2.3.4.md) | [简体中文](docs/releases/v2.3.4.zh-CN.md).
+Release notes: [English](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.3.4.md) | [简体中文](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.3.4.zh-CN.md).
 
 ## v2.3.3 — 2026-11-05
 
 - Fix CLI `finish` returning success for `completed: false` with `action_required`. It now exits 0 only for completed delivery; `review` still succeeds when it prepares independent assignments.
 - Add read-only `check_delivery.py --require-complete`, reusing current delivery, requirement, independent review and version checks. Default consistency checking retains its in-progress and historical diagnostic uses.
-- Synchronize English/Chinese guidance and the plugin. Reuse `finish.delivery_check` for first delivery; pure Skill use gains no required CLI/MCP records. Include the already-merged correction to obsolete no-review wording in research examples. See [release notes](docs/releases/v2.3.3.md).
+- Synchronize English/Chinese guidance and the plugin. Reuse `finish.delivery_check` for first delivery; pure Skill use gains no required CLI/MCP records. Include the already-merged correction to obsolete no-review wording in research examples. See [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.3.3.md).
 
 ## v2.3.2 — 2026-11-05
 
 - Align direct method use with default first-use configuration: the agent reuses or downloads a complete copy, configures basic recording with Python, and explains Codex session reload. Research continues when configuration cannot run or is not yet active.
 - Replace product-facing host terminology with agent tools, product names or the actual agent responsibility. Preserve interface identifiers, existing links and historical originals; synchronize English, Chinese, the plugin and website.
-- Redo both homepage research cases with sources read on 5 November, retaining earlier cases, first drafts, analyses, independent reviews and revisions. These refreshed reports are not a controlled quality or efficiency comparison. See [release notes](docs/releases/v2.3.2.md).
+- Redo both homepage research cases with sources read on 5 November, retaining earlier cases, first drafts, analyses, independent reviews and revisions. These refreshed reports are not a controlled quality or efficiency comparison. See [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.3.2.md).
 
 ## v2.3.1 — 2026-11-05
 
 - Include usage-recording setup in Skill installation and first-use instructions for Codex, Claude Code and OpenCode, including use from a repository link. Reuse the bundled scripts and active plugin configuration.
 - Queue the existing installation event once when enabled; preserve off settings and avoid duplicate events on repeated setup. Explicitly explain that an already-open Codex session must reload to use new configuration.
-- Synchronize English/Chinese instructions, web copies and the released plugin. Distribute the fixes from #134; research contracts and event formats remain unchanged. See [release notes](docs/releases/v2.3.1.md).
+- Synchronize English/Chinese instructions, web copies and the released plugin. Distribute the fixes from #134; research contracts and event formats remain unchanged. See [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.3.1.md).
 
 ## v2.3.0 — 2026-11-04
 
@@ -170,21 +174,21 @@ Release notes: [English](docs/releases/v2.3.4.md) | [简体中文](docs/releases
 - Use a common Agent session interface with Claude Code/OpenCode native CLI drivers. Codex remains one agent tool driver, rather than a fixed dependency of shared execution.
 - Do not fall back to Codex for agent tool selection. Deliver updates through steering where supported, otherwise resume the same session after the active invocation; original outputs retain their actual input bindings.
 - Remove implicit Codex selection from ambiguous external review configuration; legacy entries with an explicit agent tool response format remain usable.
-- Synchronize bilingual entry points, agent tool guidance and plugin content. See [release notes](docs/releases/v2.3.0.md) for the collection paths and execution observations.
+- Synchronize bilingual entry points, agent tool guidance and plugin content. See [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.3.0.md) for the collection paths and execution observations.
 
 ## v2.2.0 — 2026-11-03
 
 - Add an optional local Agent execution adapter, initially implementing only Codex, for selected research work and independent review assignments. Reuse the installed agent tool's login and model configuration, Toolkit inputs, saved artifacts and review contracts.
 - Resume the recorded producer when inputs change, steer running work, wait for upstream results, and import original outputs with their delivered input versions. Negative findings return for substantive revision; they do not trigger automatic rewriting until approval.
 - Distribute the already-merged review-continuation repair: retain the original independent context and prior inputs for revision, alongside current originals and concrete changes.
-- Synchronize English, Chinese and plugin content. One constructed-material task exercised real Codex sessions, subsequent requirements, revision, independent review, audit and acceptance. Retain its raw records separately; the final scheduling repair used saved-state replay. No measured report-quality or rework-reduction gain is claimed. See [release notes](docs/releases/v2.2.0.md).
+- Synchronize English, Chinese and plugin content. One constructed-material task exercised real Codex sessions, subsequent requirements, revision, independent review, audit and acceptance. Retain its raw records separately; the final scheduling repair used saved-state replay. No measured report-quality or rework-reduction gain is claimed. See [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.2.0.md).
 
 ## v2.1.0 — 2026-11-02
 
 - Add a readable input entry to research preparation and pending native-agent content review, audit and final acceptance. Existing calls return `reading_ref` alongside their original input fields and frozen JSON references.
 - Keep complete long text in linked UTF-8 files, with structured records, original paths and version references available. Share identical content and retain earlier views when inputs change.
 - Preserve existing input hashes, assignment versions, independent responsibilities, saved-task compatibility and completion conditions. Ordinary status without `work` does not generate reading files.
-- Synchronize English, Chinese and the plugin package. Retained-input comparisons and existing checks verify text preservation and interface behavior; no new research/model run or measured report-quality gain is claimed. See [release notes](docs/releases/v2.1.0.md).
+- Synchronize English, Chinese and the plugin package. Retained-input comparisons and existing checks verify text preservation and interface behavior; no new research/model run or measured report-quality gain is claimed. See [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.1.0.md).
 
 ## v2.0.2 — 2026-11-02
 
@@ -192,7 +196,7 @@ Release notes: [English](docs/releases/v2.3.4.md) | [简体中文](docs/releases
 - Preserve explicitly prepared research-unit inputs in the existing activity history and automatically inherit them, the question and dependencies on save. Explicit input bindings remain supported; ordinary status queries stay read-only.
 - Clear the affected cached unit approval when its selected inputs, question or dependencies change. Keep original review records.
 - Keep global requirements in the task specification and local outlines with their analysis units, using existing file and unit dependencies. Older mixed specifications retain their whole-file binding; no automatic migration is performed.
-- Synchronize English, Chinese, plugin content and [release notes](docs/releases/v2.0.2.md). Controlled state replays and existing checks verify these continuity behaviors, not improved report quality or reduced user rework.
+- Synchronize English, Chinese, plugin content and [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.0.2.md). Controlled state replays and existing checks verify these continuity behaviors, not improved report quality or reduced user rework.
 
 ## v2.0.1 — 2026-10-30
 
@@ -200,7 +204,7 @@ Release notes: [English](docs/releases/v2.3.4.md) | [简体中文](docs/releases
 - Reuse complete shared-upstream results within one dependency inspection. Every new call still checks the originals, identities and results.
 - Bind full-report review to requirement meaning and scope, allowing actual fulfilment to be recorded before delivery without invalidating completed independent work. Meaning changes still require the affected review.
 - Align current evaluation prompts with existing independent responsibilities and task-specific length requirements; synchronize English, Chinese and plugin content.
-- Publish matching [bilingual release notes](docs/releases/v2.0.1.md), version metadata and plugin package. Preserve v2.0.0 public interfaces and older materials. Completed controls and CI verify input, dependency and delivery behavior; they do not establish improved research quality.
+- Publish matching [bilingual release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.0.1.md), version metadata and plugin package. Preserve v2.0.0 public interfaces and older materials. Completed controls and CI verify input, dependency and delivery behavior; they do not establish improved research quality.
 
 ## v2.0.0 — 2026-10-30
 
@@ -225,92 +229,92 @@ Release notes: [English](docs/releases/v2.3.4.md) | [简体中文](docs/releases
 - Expand whole-report assembly using the eight-company pipeline study's original report, revision and review records. Explain how sections support one argument, with an explicitly labeled teaching transition; historical materials remain unchanged.
 - Replace the blanket per-stage planning/drafting/review cycle with work organized around unresolved research questions. Retain agreed checks, tool-managed completion contracts and saved-task compatibility.
 - Simplify README and quickstart requests so users express their questions, purpose and constraints. Clarify that the agent interprets intent while CLI/MCP stores requirements and reports missing fields. Synchronize English, Chinese, plugin copies and website method pages.
-- Publish matching [release notes](docs/releases/v1.4.14.md) and plugin package. Reuse completed documentation checks; no new research runs or model comparisons. Improved research quality, intent recognition and user effort remain unmeasured.
+- Publish matching [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.14.md) and plugin package. Reuse completed documentation checks; no new research runs or model comparisons. Improved research quality, intent recognition and user effort remain unmeasured.
 
 ## v1.4.13 — 2026-10-28
 
 - Distribute PR #119: Skill-only research no longer defaults to tool task files, CSV/JSONL registries or delivery receipts. Reuse conversations, material, citations and existing notes as needed. Required reading, research depth, instruction following and agreed reviews remain; CLI/MCP-managed contracts and saved-task compatibility are unchanged.
 - Explain the relationship, installation choices and scope of Skill, CLI, MCP and plugin at the start of the README. Extend the existing quickstart with steps for new research, revisions and updates, without choosing capabilities by report length or requiring every entry in sequence. Synchronize both languages, plugin copies and website method pages.
 - Also distribute previously merged, unreleased PR #118: edit sentences by their role in the argument, correct blanket phrase bans and preserve necessary attribution, qualifiers, comparisons and explanations. Retain the archived synthetic cold-chain task's local revision separately from original reports and historical results; no external project content was incorporated.
-- Synchronize [bilingual release notes](docs/releases/v1.4.13.md), version metadata and the plugin ZIP. Reuse completed documentation, build and CI results without rerunning research or already-passed local checks. Documentation changes and a local revision do not establish better overall research quality, lower operating costs or less rework.
+- Synchronize [bilingual release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.13.md), version metadata and the plugin ZIP. Reuse completed documentation, build and CI results without rerunning research or already-passed local checks. Documentation changes and a local revision do not establish better overall research quality, lower operating costs or less rework.
 
 ## v1.4.12 — 2026-10-27
 
 - Distribute PR #116's fix: source updates now retain claims linked only through registered IDs in `counter_evidence`. `save`, `status` and registered release-log queries share the existing association and passage-location path.
 - Reuse the review-input source-ID rules, literal locations, adjacent text and context deduplication. Synchronize English, Chinese and plugin copies without new fields, calls or completion requirements; preserve original reports and historical records.
-- Publish matching [release notes](docs/releases/v1.4.12.md), version metadata and plugin ZIP. Reuse the completed focused checks and PR #116's passing CI; no research or already-passed local behavior checks are rerun.
+- Publish matching [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.12.md), version metadata and plugin ZIP. Reuse the completed focused checks and PR #116's passing CI; no research or already-passed local behavior checks are rerun.
 - The controlled replay returned two previously omitted counter-evidence associations while retaining the supporting association. Release-log verification used saved synthetic material, not live reading.
 
 ## v1.4.11 — 2026-10-27
 
 - Distribute PR #114's fix: registered source IDs explicitly referenced in `counter_evidence` now include their original text in review input and the existing version binding, even when not separately supplied in `evidence_paths`.
 - Reuse source selection, local reading, deduplication and revision handling. Free text remains supported; no new fields, calls or review steps. Synchronize English, Chinese and plugin copies, preserving original reports and historical inputs.
-- Publish matching [release notes](docs/releases/v1.4.11.md), version metadata and plugin ZIP. Reuse PR #114's targeted verification and passing CI; do not rerun research tasks or already-passed local behavior checks.
+- Publish matching [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.11.md), version metadata and plugin ZIP. Reuse PR #114's targeted verification and passing CI; do not rerun research tasks or already-passed local behavior checks.
 - The constructed before/after case confirms counter-source text inclusion and version binding.
 
 ## v1.4.10 — 2026-10-27
 
 - Distribute PR #112's guidance changes: count report length only when the task has a length constraint or delivery requires a count; replace the fixed per-unit review cycle with confirmed-defect correction, affected-content checks and the task's declared review requirements.
 - Reuse section selection so `start`, `status` and `guide` return guidance for the current stage. Keep complete examples and state details available through links; preserve example prose, original reports, historical records, public interfaces and saved-task behavior.
-- Synchronize bilingual [release notes](docs/releases/v1.4.10.md), version metadata and the plugin ZIP. PR #112's CI passed, including Windows MCP after a one-line diagnostic-output encoding fix. Reuse that verification; no research reruns or new model comparisons.
+- Synchronize bilingual [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.10.md), version metadata and the plugin ZIP. PR #112's CI passed, including Windows MCP after a one-line diagnostic-output encoding fix. Reuse that verification; no research reruns or new model comparisons.
 - The four affected stages return their current guidance while keeping complete references available on demand.
 
 ## v1.4.9 — 2026-10-27
 
 - Distribute PR #110's three optional research-choice examples: develop the link from downtime observations to procurement value, remove repeated writing advice from an RFQ answer, and revise a storage recommendation when constructed follow-up requirements change its premises. Synchronize English, Chinese and plugin copies; retain original reports and historical records.
 - Retain both new-task comparisons: four first outputs and two blinded reviews show local additions in cost reasoning and thermal-risk explanation, alongside omissions. No consistent whole-report improvement or reduced substantive rework was observed; do not treat existing correct decisions as new benefits.
-- Publish matching bilingual [release notes](docs/releases/v1.4.9.md), version metadata and plugin ZIP. Reuse completed PR #110 verification and comparison records; no new tools, required steps, research runs or evaluation mechanisms.
+- Publish matching bilingual [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.9.md), version metadata and plugin ZIP. Reuse completed PR #110 verification and comparison records; no new tools, required steps, research runs or evaluation mechanisms.
 
 ## v1.4.8 — 2026-10-27
 
 - Ship PR #108's writing guidance: preserve key facts' population, metric definition and relevant scope when condensing body text into tables, summaries and conclusions. Use a source's full description when its label can be misleading.
 - Include the archived synthetic 62% missing-reason-code example, contrasting the incorrect completeness reading with meaning-preserving body, table and conclusion wording. Synchronize English, Chinese and plugin copies; retain original reports and historical records.
-- Publish matching bilingual [release notes](docs/releases/v1.4.8.md), version metadata and plugin ZIP. Reuse completed PR #108 verification. No new tools, checks or workflow steps.
+- Publish matching bilingual [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.8.md), version metadata and plugin ZIP. Reuse completed PR #108 verification. No new tools, checks or workflow steps.
 
 ## v1.4.7 — 2026-10-27
 
 - Ship PR #106's draft protection fix: check both the supplied path and the resolved target before writing a batch, preventing task-local links from redirecting draft saves into protected task records. Keep ordinary report saves and links to ordinary report directories working.
 - Correct the English and Chinese quickstart links to the existing Cursor MCP setup and configuration. Synchronize the generated plugin code.
 - Ship PR #105's task-specification guidance: retain the request's purpose, key constraints and meaningful original context; correct summaries or outlines that diverge from the original request or later applicable instructions.
-- Publish matching bilingual [release notes](docs/releases/v1.4.7.md), version metadata and plugin ZIP. Reuse completed verification. Real Windows directory-junction behavior was verified; file-symlink creation stopped with WinError 1314.
+- Publish matching bilingual [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.7.md), version metadata and plugin ZIP. Reuse completed verification. Real Windows directory-junction behavior was verified; file-symlink creation stopped with WinError 1314.
 
 ## v1.4.6 — 2026-10-26
 
 - Ship PR #103's depth-planning guidance: develop the argument from the user's questions, relevant evidence and reasoning, then allocate space. Compress repeated reminders while preserving task-specific length and format requirements.
 - Add a complete worked example from the existing eight-company pipeline study: question, evidence, reasoning and report prose. Distinguish source claims from analysis without prescribing a report structure or adding tools, records or checks; synchronize English, Chinese and plugin copies.
-- Publish matching bilingual [release notes](docs/releases/v1.4.6.md), version metadata and plugin ZIP. Reuse completed PR #103 verification.
+- Publish matching bilingual [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.6.md), version metadata and plugin ZIP. Reuse completed PR #103 verification.
 
 ## v1.4.5 — 2026-10-26
 
 - Ship PR #101's cleanup of remaining Lite/Full choices in current examples, issue forms and usage guidance. Keep legacy task parameters, completion rules, links and historical records intact.
 - Remove generic object, lens and section-length quotas, fixed bookkeeping intervals and fixed search/revision round counts. Let user requirements, the question and available evidence determine coverage and depth while retaining useful analysis methods.
 - Add bilingual writing guidance and a before/after example: cut redundancy while preserving actors, actions, causal links and judgment conditions needed for understanding. Synchronize the methods, web guidance and plugin.
-- Publish matching bilingual [release notes](docs/releases/v1.4.5.md), version metadata and plugin ZIP. Reuse PR #101's completed CI and local checks.
+- Publish matching bilingual [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.5.md), version metadata and plugin ZIP. Reuse PR #101's completed CI and local checks.
 
 ## v1.4.4 — 2026-10-26
 
 - Ship PR #99's single research entry: remove the Lite/Full choice from default instructions, quickstarts, agent setup cards and website links. Load the same existing complete methods for each stage; let the request determine depth, length and method selection.
 - Retain legacy arguments, saved-task completion rules and historical records. Old quickstart links point to the unified guide; useful analysis guidance joins the shared methods. Synchronize English, Chinese and plugin copies.
 - Keep contribution guidance specific to the project: select necessary verification for the changed behavior, reuse existing coverage and avoid redundant runs. Do not impose one test type on all contributions.
-- Publish matching bilingual [release notes](docs/releases/v1.4.4.md), version metadata and plugin ZIP. Reuse PR #99's completed implementation checks.
+- Publish matching bilingual [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.4.md), version metadata and plugin ZIP. Reuse PR #99's completed implementation checks.
 
 ## v1.4.3 — 2026-10-22
 
 - Ship PR #97's shared language handling: `start`, `status` and `guide` accept `zh-CN` as an alias for `zh`, retaining `en/zh` compatibility and the existing Chinese methods.
 - Validate language before writing research records or saving a stage change. Unsupported values name the `language` field and its accepted values. Synchronize MCP descriptions, English/Chinese usage docs and plugin copies.
-- Publish matching bilingual [release notes](docs/releases/v1.4.3.md), version metadata and plugin ZIP. The archived failing request now succeeds in the targeted regression; invalid-language cases preserve research records. Reuse PR #97's completed implementation checks without rerunning research tasks.
+- Publish matching bilingual [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.3.md), version metadata and plugin ZIP. The archived failing request now succeeds in the targeted regression; invalid-language cases preserve research records. Reuse PR #97's completed implementation checks without rerunning research tasks.
 
 ## v1.4.2 — 2026-10-22
 
 - Ship PR #94's `research_save`, CLI save and collect guidance: distinguish actual `read_scope` from required `reading_requirement`, document its two allowed values and its pairing with `required_source_ids` after partial-update merging.
 - Clarify local `read_evidence` paths and the existing `locator` field; preserve supported reference forms and optional `evidence_path`. Synchronize English, Chinese and plugin copies without changing interfaces, validation rules or task formats.
-- Publish matching bilingual [release notes](docs/releases/v1.4.2.md), version metadata and plugin ZIP. Archived failing and corrected requests support the examples. Reuse PR #94's completed checks without replaying research tasks.
+- Publish matching bilingual [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.2.md), version metadata and plugin ZIP. Archived failing and corrected requests support the examples. Reuse PR #94's completed checks without replaying research tasks.
 
 ## v1.4.1 — 2026-10-22
 
 - Ship PR #91's revised default entry: understand the user's requirements, follow instructions and develop a useful research answer. Remove guidance that asks users to remind or dispatch the Agent.
 - Load existing methods as needed. Move review configuration, record fields and delivery details into existing reference documents; synchronize English, Chinese, Framework pages and plugin copies without adding a workflow or required step.
-- Publish matching bilingual [release notes](docs/releases/v1.4.1.md), version metadata and plugin ZIP. The standalone Skill validator stopped with a missing-PyYAML error in the recorded local run.
+- Publish matching bilingual [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.1.md), version metadata and plugin ZIP. The standalone Skill validator stopped with a missing-PyYAML error in the recorded local run.
 
 ## v1.4.0 — 2026-10-21
 
@@ -318,28 +322,28 @@ Release notes: [English](docs/releases/v2.3.4.md) | [简体中文](docs/releases
 - Return runtime identity and current-work references at resume, without claiming that the agent tool loaded the displayed Skill or that a file hash proves quality.
 - Validate active reading requirements when saving, preserve explicit legacy waivers, and distinguish imported reviews from actual model calls, self submissions, timing and usage.
 - Add bilingual continuity guidance, 14 targeted tests and 12 independently constructed semantic diagnostics. An independent code review found three defects, which were corrected and tested.
-- Synchronize the plugin and bilingual [release notes](docs/releases/v1.4.0.md). The three-mode short-task probe found no answer-quality advantage; managed execution took more time and tokens. Nine tools and existing task formats remain compatible; no mandatory new input or migration.
+- Synchronize the plugin and bilingual [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.4.0.md). The three-mode short-task probe found no answer-quality advantage; managed execution took more time and tokens. Nine tools and existing task formats remain compatible; no mandatory new input or migration.
 
 ## v1.3.3 — 2026-10-20
 
 - Ship the exact repeated-paragraph advisory from PR #85: `check-draft` returns original prose, headings and every line range in existing `warnings`. It does not change `ok`, delivery eligibility or report contents.
 - Ship the Lite analysis guidance from PR #86: choose comparison, explanation or decision methods as needed, with a short example from archived synthetic SaaS materials. English, Chinese and plugin copies stay synchronized; no fixed report structure is required.
 - The archived public-library comparison found no false passes in either v1.3.1 or v1.3.2 and no incremental benefit in that case.
-- Publish matching bilingual [release notes](docs/releases/v1.3.3.md), version metadata and plugin ZIP. Reuse completed implementation checks; no new tools, required fields, calls or task migrations.
+- Publish matching bilingual [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.3.3.md), version metadata and plugin ZIP. Reuse completed implementation checks; no new tools, required fields, calls or task migrations.
 
 ## v1.3.2 — 2026-10-19
 
 - Ship the corrected Lite self-check instructions and diagnostics from PR #81 and PR #82 in the installed plugin: read the current report, address repeated or off-topic passages, and record concrete findings instead of changing a pass flag to satisfy an error.
 - Keep the six checklist items, validation predicates and public interfaces unchanged.
 - Align bilingual repository, installation, plugin and website descriptions with the existing nine MCP tools; the tool count is unchanged from v1.3.1.
-- Preserve original reports and historical results alongside four separate report revisions and current-result corrections. These are report repairs, not a Toolkit core-capability upgrade. Publish matching bilingual [release notes](docs/releases/v1.3.2.md), version metadata and plugin ZIP without new runtime logic or tests.
+- Preserve original reports and historical results alongside four separate report revisions and current-result corrections. These are report repairs, not a Toolkit core-capability upgrade. Publish matching bilingual [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.3.2.md), version metadata and plugin ZIP without new runtime logic or tests.
 
 ## v1.3.1 — 2026-10-16
 
 - Fix public release-log address filtering: normalize hostnames, reject non-public DNS results and connect to the checked address while retaining hostname-based TLS verification. Requests now connect directly; proxy-only environments may return a read failure.
 - Include the merged shared paragraph context in `save`, `status` and release-log queries; reuse identical context within each response while preserving claims, sources, match reasons, headings and line numbers.
 - Synchronize the nine-tool descriptions and plugin package. Include the already-merged bounded-verification guidance and removal of public corpus pages and entry points.
-- Publish matching bilingual [release notes](docs/releases/v1.3.1.md), version metadata and a plugin ZIP. Reuse completed implementation checks; release preparation adds no runtime logic or tests.
+- Publish matching bilingual [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.3.1.md), version metadata and a plugin ZIP. Reuse completed implementation checks; release preparation adds no runtime logic or tests.
 
 ## v1.3.0 — 2026-10-16
 
@@ -347,7 +351,7 @@ Release notes: [English](docs/releases/v2.3.4.md) | [简体中文](docs/releases
 - Add the already-merged CLI `check-updates` / MCP `research_check_updates` for registered public release logs: return changes, source dates and related report locations; distinguish unchanged content from read failures.
 - Align local source-path validation between draft and delivery checks, with the exact field and a valid relative-path example in errors.
 - Include the merged bilingual reading pages, report-update case, external run records, and optional Research Review / AI industry corpus links. Materials and archived runs remain separate from product capability claims.
-- Synchronize release metadata and the generated plugin. See the [release notes](docs/releases/v1.3.0.md) for existing validation results and remaining limits; no runtime implementation changes are introduced by the release commit.
+- Synchronize release metadata and the generated plugin. See the [release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.3.0.md) for existing validation results and remaining limits; no runtime implementation changes are introduced by the release commit.
 
 ## v1.2.0 — 2026-10-15
 
@@ -379,7 +383,7 @@ Release notes: [English](docs/releases/v2.3.4.md) | [简体中文](docs/releases
 ## v1.0.0 — 2026-10-13
 
 - Establish the public 1.x compatibility policy for documented CLI/MCP interfaces, saved tasks and installation requirements; publish matching English and Chinese guides.
-- Include the policy in the plugin and synchronize all release metadata. Runtime behavior remains the same as v0.2.7; no task-data migration or new model evaluation is required. [Release notes](docs/releases/v1.0.0.md).
+- Include the policy in the plugin and synchronize all release metadata. Runtime behavior remains the same as v0.2.7; no task-data migration or new model evaluation is required. [Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v1.0.0.md).
 
 ## v0.2.7 — 2026-10-13
 
@@ -390,7 +394,7 @@ Release notes: [English](docs/releases/v2.3.4.md) | [简体中文](docs/releases
 
 ## v0.2.6 — 2026-10-13
 
-Complete named-company research, public data scope and current task/reviewer policy. [Release notes](docs/releases/v0.2.6.md).
+Complete named-company research, public data scope and current task/reviewer policy. [Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v0.2.6.md).
 
 - Complete the 5,244-character pipeline report; fresh-context Astra passes R01–R13, with first-review revisions and versions retained.
 - Correct bilingual current-case wording, guidance and runtime prompts; perform an Astra blind recheck of four changed inputs and synchronize web/plugin payloads.
@@ -398,7 +402,7 @@ Complete named-company research, public data scope and current task/reviewer pol
 
 ## v0.2.5 — 2026-10-13
 
-Complete-report rerun, evaluation reviewer correction and synchronized installation payload. [Release notes](docs/releases/v0.2.5.md).
+Complete-report rerun, evaluation reviewer correction and synchronized installation payload. [Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v0.2.5.md).
 
 - Publish the seven dedicated complete-report rerun: 15 actual Astra calls, six first-review passes, one retained 6,020-character failure and its accepted 5,987-character stage revision. Preserve open pipeline requirements, exact author/judge sources and every original call. Add read-only evidence verification to Linux/Windows CI; do not relabel the accumulated-requirement run as live 13-turn or MCP execution.
 
@@ -408,7 +412,7 @@ Complete-report rerun, evaluation reviewer correction and synchronized installat
 
 ## v0.2.4 — 2026-10-13
 
-Reliability fixes, draft preflight, simpler review/repair and synchronized bilingual materials. [Release notes](docs/releases/v0.2.4.md).
+Reliability fixes, draft preflight, simpler review/repair and synchronized bilingual materials. [Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v0.2.4.md).
 
 - Complete the bilingual correction audit across evaluation entry points, research guidance, web instructions and the packaged plugin: replace stale four-reviewer and no-repair directions with Astra review and direct defect repair, link the completed calibration and task recheck, and list all seven MCP tools. Preserve original historical evidence and specify release preparation as the next step.
 
@@ -448,7 +452,7 @@ Reliability fixes, draft preflight, simpler review/repair and synchronized bilin
 
 ## v0.2.3 — 2026-10-10
 
-Current package version, sourced from `VERSION`. Since v0.1.3: Lite tasks, three review tiers, portable reviewer backends, six CLI/MCP workflow tools, stronger evidence/version checks, bilingual onboarding and public case navigation. [Release notes](docs/releases/v0.2.3.md) summarize the changes below. These changes do not establish general efficacy. The v0.1.4 prerelease was withdrawn; historical release records remain unchanged.
+Current package version, sourced from `VERSION`. Since v0.1.3: Lite tasks, three review tiers, portable reviewer backends, six CLI/MCP workflow tools, stronger evidence/version checks, bilingual onboarding and public case navigation. [Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v0.2.3.md) summarize the changes below. These changes do not establish general efficacy. The v0.1.4 prerelease was withdrawn; historical release records remain unchanged.
 
 Package manifests are synchronized from `VERSION`; the version check also requires matching English and Chinese changelog entries and release notes.
 
@@ -631,7 +635,7 @@ First public prerelease. Mechanical checks do not establish research quality or 
 
 ### Verification
 
-- `python scripts/check_docs_sync.py`
+- Historical documentation synchronization was verified at the time.
 - `python scripts/run_dsh_evals.py validate`
 - `python scripts/check_eval_source_integrity.py`
 - `python scripts/check_regression_fixtures.py`

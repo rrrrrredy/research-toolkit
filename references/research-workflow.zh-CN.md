@@ -83,28 +83,22 @@ state/final_delivery.json    # finish 为已验收的最终交付生成
 <!-- method:units -->
 ## 6. 分析单元
 
-选择能形成实质回答的单元：公司、产品、政策、地区、技术机制、计算、比较或连贯论证。分工时保留全部明确对象与地域，明确谁承担跨单元综合。
+按能独立查清的问题分工，保留用户要求的覆盖范围，明确谁来做跨对象比较。能复核的一项事实、一段计算、一个解释或一段文稿都可以是成果。把依据、假设和未决问题留在已有成果中。
 
-在已有提纲或成果中，写清推进单元的问题、相关要求、当前依据、要展开的论证及实际依赖。独立单元可以并行；依赖有争议的定义、决定性计算或正在变化的来源时，先解决并独立核查该前提。
-
-单元负责人从阅读、分析推进到可用正文或其他实质成果。时间线、位置、机制、最强证据、反证和影响按问题选用，不填写通用分析卡。完整推理和原件按[交接方法](subagents-and-review-loop.zh-CN.md#实质研究与交接)交回。
-
-不平均分配各对象篇幅；必需比较用具体的区分性证据展开，解释证据覆盖不均，保留成立条件，不编造对称信息。单元完成对应其真实产物，后续组稿与全文验收仍是另外的工作。
+先核查下游依赖的争议定义或关键计算。其他问题可以并行，几项成果可以共同支撑正文里的一个判断。
 <!-- /method:units -->
 
 <!-- method:depth -->
 ## 7. 深度规划
 
-按已明确的读者、用途和必答问题规划论证，再分配篇幅。对需要展开的问题，想清楚正文要解释什么关系、哪些具体材料支持或改变答案，以及从材料到判断还需要说明哪一步推理。比较、机制解释、反证与建议按问题选用；这些考虑可融入已有提纲或分析笔记，不是固定报告结构或另一份必填清单。
-
-写作时保留使判断成立的具体细节，让读者理解为什么得出结论，而不只看到对象名称、事实罗列和泛泛限定。按问题的重要性、复杂程度与证据安排展开，遵守约定的篇幅和格式，压缩重复背景。材料中的未知只限制受影响的判断，继续展开其他有依据的分析。
+篇幅跟着问题走。读者需要理解证据怎样改变答案，关键计算怎样推得、还有哪些解释、什么条件下判断会变。按问题的重要性和难度决定展开到哪里。
 
 需要从材料展开论证的完整示范时，阅读 [Serving 研究示例](research-workflow.zh-CN.md#示例从-serving-问题到正文论证)。
 <!-- /method:depth -->
 
 ### 示例：从 Serving 问题到正文论证
 
-以下复用[八家公司管线研究](https://github.com/rrrrrredy/research-toolkit/tree/main/evals/repairs/2026-10-13-pipeline-complete)中已取得的材料，示范其中一个问题的展开。该研究的[首次审阅 F02](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/repairs/2026-10-13-pipeline-complete/reviews/01-review.json)指出：提到容器、轨迹和部署配置，仍不足以解释 Serving 在 Agent 任务中的变化。
+以下复用[八家公司管线研究](https://github.com/rrrrrredy/research-toolkit/tree/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete)中已取得的材料，示范其中一个问题的展开。该研究的[首次审阅 F02](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/reviews/01-review.json)指出：提到容器、轨迹和部署配置，仍不足以解释 Serving 在 Agent 任务中的变化。
 
 **用户问题（据原任务归纳）**：Agent 出现后，Serving 的侧重点发生什么变化？公司的具体设计怎样体现这些变化及其取舍？
 
@@ -112,47 +106,43 @@ state/final_delivery.json    # finish 为已验收的最终交付生成
 
 | 材料中的具体事实或来源说法 | 对问题的作用 |
 | --- | --- |
-| [Gemini 2.5 技术报告 §2.5](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/repairs/2026-10-13-pipeline-complete/sources.md#s03)介绍额外推理计算和可设定的思考预算，并报告预算与任务表现的关系。 | 用于解释一次回答的质量与推理计算之间怎样取舍。 |
-| [Seed2.0 模型卡 §1–2](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/repairs/2026-10-13-pipeline-complete/sources.md#s07)将不同规格定位于复杂推理、通用应用或高吞吐低延迟负荷。 | 用于比较通过选择模型规格适配负荷的设计，不把官方定位当作跨公司实测排名。 |
-| [2025 年 5 月 Codex 系统卡首页](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/repairs/2026-10-13-pipeline-complete/sources.md#s01)描述装有仓库和开发依赖的独立容器，以及其中的文件修改、命令执行和结果交付。 | 用于说明完整任务还包含模型生成之外的执行环节；不代表当前所有 Codex 形态。 |
+| [Gemini 2.5 技术报告 §2.5](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s03)介绍额外推理计算和可设定的思考预算，并报告预算与任务表现的关系。 | 用于解释一次回答的质量与推理计算之间怎样取舍。 |
+| [Seed2.0 模型卡 §1–2](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s07)将不同规格定位于复杂推理、通用应用或高吞吐低延迟负荷。 | 用于比较通过选择模型规格适配负荷的设计，不把官方定位当作跨公司实测排名。 |
+| [2025 年 5 月 Codex 系统卡首页](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s01)描述装有仓库和开发依赖的独立容器，以及其中的文件修改、命令执行和结果交付。 | 用于说明完整任务还包含模型生成之外的执行环节；不代表当前所有 Codex 形态。 |
 
 **如何形成论证**：前两项支持比较模型调用层面的计算选择，第三项提供任务执行层面的具体实例。综合分析说明，研究这些已记载的设计时，为什么还要考察完整任务的质量、时间与成本。跨公司的效果估计需要共同任务下的测量；判断早期系统中的工具或状态管理情况，需要相应系统的历史记录。
 
 **可写入正文的示范：**
 
-> Serving 的取舍既发生在模型调用中，也发生在完整任务中。Gemini 2.5 的思考预算允许调节一次回答投入的推理计算；Seed2.0 则用不同规格适配能力、速度与吞吐需求。前者调节思考投入，后者选择承担负荷的模型，两者提供了不同的调节方式。因此，比较方案时除了模型名称，还需结合任务需要的能力，说明采用什么推理预算或模型规格。[Gemini 技术报告](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/repairs/2026-10-13-pipeline-complete/sources.md#s03)；[Seed 模型卡](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/repairs/2026-10-13-pipeline-complete/sources.md#s07)
+> Serving 的取舍既发生在模型调用中，也发生在完整任务中。Gemini 2.5 的思考预算允许调节一次回答投入的推理计算；Seed2.0 则用不同规格适配能力、速度与吞吐需求。前者调节思考投入，后者选择承担负荷的模型，两者提供了不同的调节方式。因此，比较方案时除了模型名称，还需结合任务需要的能力，说明采用什么推理预算或模型规格。[Gemini 技术报告](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s03)；[Seed 模型卡](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s07)
 >
-> 2025 年 5 月的 Codex 把代码任务放进配置了仓库和依赖的容器，模型还要修改文件、执行命令并交付结果。本文因此认为，这类任务的 Serving 分析应覆盖完成任务所需的推理、环境准备与工具执行。如果额外纠错耗用了节省的生成时间，这部分节省就被抵消；如果主要等待来自工具，应同时比较工具执行与模型推理的调整方案。这些是比较设计时的分析条件。系统卡提供了执行方式的描述；对具体方案作总体排序，还需在满足任务质量的前提下测量整项任务的时延与成本。[Codex 系统卡](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/repairs/2026-10-13-pipeline-complete/sources.md#s01)
+> 2025 年 5 月的 Codex 把代码任务放进配置了仓库和依赖的容器，模型还要修改文件、执行命令并交付结果。本文因此认为，这类任务的 Serving 分析应覆盖完成任务所需的推理、环境准备与工具执行。如果额外纠错耗用了节省的生成时间，这部分节省就被抵消；如果主要等待来自工具，应同时比较工具执行与模型推理的调整方案。这些是比较设计时的分析条件。系统卡提供了执行方式的描述；对具体方案作总体排序，还需在满足任务质量的前提下测量整项任务的时延与成本。[Codex 系统卡](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s01)
 
 示范保留了具体设计，解释它们怎样改变比较对象，再得出有条件的判断。实际报告应使用本题证据展开相应问题，不照搬这里的 Serving 结论或段落安排。
 
 ## 8. 分阶段执行
 
-按单元的实际输入与依赖推进。形成提纲后，在大范围依赖写作前取得独立的要求与结构核查；重要证据、计算和前提可用时即进行相关核查。逐步产出连贯分析与正文，由指定写入者整合已就绪成果。
+深度研究与已有完整流程在大范围依赖提纲写作前，先独立核查要求与结构。关键证据和前提就绪时及时核查。主笔自主安排动笔时间。
 
 新材料或指令改变前提时，更新提纲、受影响的任务和下游正文，同时保留有效工作，独立分支继续。完整内容审阅、审计与最终验收按[统一角色方法](subagents-and-review-loop.zh-CN.md#阶段安排与验收)执行，早期局部检查保留真实范围。工具阶段记录这些工作，不强制所有分支同时进入同一阶段。
 
 <!-- method:assembly -->
 ## 9. 组稿
 
-明确一位主稿写入负责人。组稿前读取当前提纲、有效要求、完整分支分析与稿件、原件位置及实质交接。定义或前提冲突交回相关研究者处理，不能把分支摘要直接拼成报告，也不能凭完成消息判定可用。可以一边整合已就绪单元，一边继续其他独立研究，未满足的依赖保持可见。
+由一位主笔读完有关原件和完整成果，解决定义与证据冲突。思路清楚可以一次成稿，遇到长推导、输出限制或需要单独打磨的部分，也可以拆开写。提纲随论证调整。
 
-从已有稿件和提纲中找出各部分实际回答的问题，按读者理解它们所需的关系组织全文。前文提供的事实可以成为后文解释的依据；重复回答同一问题的段落可以合并；缺少中间推理的地方补足解释。若材料改变了原来的判断，调整提纲和结论，不围绕最初设想挑选材料。
+一个小节是否值得独立展开，取决于它能帮读者想清什么问题。单条事实可以放回它支持的判断旁。几组人研究同一项决策，正文就把差异放在一起解释，写清会改变结论的计算、反例和适用条件。
 
-多对象研究既要保留明确要求的对象和维度，也要让读者看到它们之间的关系。共同背景集中交代，具名段落保留能说明独特机制的事实，跨对象部分解释哪些差异影响整体判断。材料不足的对象明确可回答的范围，不用其他公司的事实补齐。篇幅服务问题的重要性和复杂程度，同时完成要求的覆盖。
-
-综合段承接正文已展开的依据，说明它们共同支持什么、哪些条件造成分化，以及这对原问题意味着什么；开篇与结尾据此呈现答案。不要只把各节结论再排列一遍，也不必为每篇报告另设综合章节。事实、推断与建议在整篇中保持各自含义；影响结论的限定跟随相应判断。
-
-核心洞察、范围、主体分析、反证、影响和参考资料按任务取用或合并。引用采用约定形式；行内链接可提供出处，附录仅在任务允许且有用时添加。已有结构能充分回答问题时保留，不因使用本方法而全文重写。
+通读全文，接上跨节的推理，合并反复出现的背景，保留读者要求的范围、比较与引用形式。
 
 多轮修订和旧任务恢复见[任务接续](task-continuity.zh-CN.md)，复用本任务的规格、要求与状态，不建立第二套记录。
 <!-- /method:assembly -->
 
 ### 示例：把八家公司研究组织成完整论证
 
-以下解说复用[管线研究归档](https://github.com/rrrrrredy/research-toolkit/tree/main/evals/repairs/2026-10-13-pipeline-complete)，不是新研究或新的效果对照。问题据原任务及审阅记录归纳：八家模型公司的数据、训练、Infra、评测和组织怎样配合，Agent 又改变了什么？对象覆盖与公司差异都需要回答。
+以下解说复用[管线研究归档](https://github.com/rrrrrredy/research-toolkit/tree/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete)，不是新研究或新的效果对照。问题据原任务及审阅记录归纳：八家模型公司的数据、训练、Infra、评测和组织怎样配合，Agent 又改变了什么？对象覆盖与公司差异都需要回答。
 
-[原稿](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/repairs/2026-10-13-pipeline-complete/versions/01-report.zh-CN.md)已有管线总览、八家公司对比、数据与标注、训练／Infra／评测、Harness 与 Coding Agent 等章节。[首次审阅 F01—F03](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/repairs/2026-10-13-pipeline-complete/reviews/01-review.json)仍发现已取得的组织职责未充分进入正文、Serving 的变化没有展开，以及任务过程话语混入正文。[修订稿](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/repairs/2026-10-13-pipeline-complete/report.zh-CN.md)保留了原有主结构，补实这些回答。章节存在本身没有解决问题，修订也不需要换一套目录。
+[原稿](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/versions/01-report.zh-CN.md)已有管线总览、八家公司对比、数据与标注、训练／Infra／评测、Harness 与 Coding Agent 等章节。[首次审阅 F01—F03](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/reviews/01-review.json)仍发现已取得的组织职责未充分进入正文、Serving 的变化没有展开，以及任务过程话语混入正文。[修订稿](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/report.zh-CN.md)保留了原有主结构，补实这些回答。章节存在本身没有解决问题，修订也不需要换一套目录。
 
 | 原有部分 | 在整篇论证中的作用与修订落点 |
 | --- | --- |
@@ -162,10 +152,10 @@ state/final_delivery.json    # finish 为已验收的最终交付生成
 | Harness 与 Coding Agent | 解释有状态执行为何使分析扩展到环境和整项任务；修订补入 Serving 的推理预算、工具等待与任务总成本，承接前文的训练和交付问题。 |
 | 核心要点与不确定性 | 回答各家的差异与可借鉴的组织安排，同时保留历史时点及未公开事项；不把这些安排写成八家公司共同采用的制度。 |
 
-例如，公司段介绍 Kimi 的任务判据后，可以连接到跨公司评测分析。下面两段是依据归档正文与[来源 S02、S05](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/repairs/2026-10-13-pipeline-complete/sources.md)编写的教学衔接，未改写历史报告：
+例如，公司段介绍 Kimi 的任务判据后，可以连接到跨公司评测分析。下面两段是依据归档正文与[来源 S02、S05](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md)编写的教学衔接，未改写历史报告：
 
-> Kimi K2 的数据团队编写复杂条件指令和任务判据，训练端结合可验证反馈与模型评价。这让数据工作的作用延伸到“什么行为值得学习”：任务如何定义、结果如何判断，会影响哪些轨迹进入训练。[Kimi 材料](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/repairs/2026-10-13-pipeline-complete/sources.md#s05)
+> Kimi K2 的数据团队编写复杂条件指令和任务判据，训练端结合可验证反馈与模型评价。这让数据工作的作用延伸到“什么行为值得学习”：任务如何定义、结果如何判断，会影响哪些轨迹进入训练。[Kimi 材料](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s05)
 >
-> 这些判据解决的是训练反馈问题，发布评测还要回答产品能否交付。Claude 4 公开的发布程序说明评测结论怎样进入发布责任和决策。把两者联系起来，可以区分反馈进入学习和证据进入发布判断这两种作用；不能据此推定两家公司内部的完整分工相同。对组织设计的启发，是明确评测结果由谁使用、用来作什么决定。[Claude 材料](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/repairs/2026-10-13-pipeline-complete/sources.md#s02)
+> 这些判据解决的是训练反馈问题，发布评测还要回答产品能否交付。Claude 4 公开的发布程序说明评测结论怎样进入发布责任和决策。把两者联系起来，可以区分反馈进入学习和证据进入发布判断这两种作用；不能据此推定两家公司内部的完整分工相同。对组织设计的启发，是明确评测结果由谁使用、用来作什么决定。[Claude 材料](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s02)
 
 前段提供具名机制，后段用另一项材料展开职责差异并形成建议。实际报告按自己的问题建立这种联系，不沿用本例的公司组合或章节顺序。
