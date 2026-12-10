@@ -696,9 +696,14 @@ def finish_recorded(workspace, task, message, artifact):
             save_text(root, "logs/review.jsonl", safe_path(candidate, "logs/review.jsonl").read_text(encoding="utf-8"))
         if measured_requirements is not None:
             save_text(root, requirement_name, measured_requirements)
-        save_text(root, "delivery_message.md", message)
-        save(root, "state/final_delivery.json", receipt)
-        save(root, "state/progress.json", terminal)
+        # A replay of an already sealed delivery must not replace the original files.
+        # Compare only after all candidate and concurrent-change checks have passed.
+        if progress != terminal or not all(
+                safe_path(root, name).is_file() and safe_path(root, name).read_bytes() == (candidate / name).read_bytes()
+                for name in ("delivery_message.md", "state/final_delivery.json", "state/progress.json")):
+            save_text(root, "delivery_message.md", message)
+            save(root, "state/final_delivery.json", receipt)
+            save(root, "state/progress.json", terminal)
     return {"completed": True, "artifact": str(safe_path(root, artifact)),
             "delivery_check": result, "message": message}
 

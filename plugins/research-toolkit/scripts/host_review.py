@@ -5,6 +5,7 @@ source reader, storage and review log; it never starts a second agent runtime.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import uuid
@@ -24,6 +25,21 @@ REVIEW_GROUPS = {
     "process_and_expression": ["process_language", "natural_expression"],
 }
 NATIVE_CONTRACTS = {2, 3}
+# digest({role: methods(role) ...}) from the release trees, never a job-supplied
+# checksum. Pin complete bundles so prefixes cannot be swapped between releases.
+PRE_BE49E6B_METHODS = frozenset({
+    "be9a43450db2366be5c3abc7d329114fc8b36176dca80f62a6d86c170557afca",  # v2.0.0
+    "5a1d226fb843f3722390bac9609ca8257fab7b2fb5e7cb8e645e8c1ec291b4ab",  # v2.2.0
+    "111ee8952de9e4ac7a0c053d19199609a7c1736559e60bc95aa89e4714a59dc4",  # v2.3.2
+    "803956279daff26141039ec38524ab50967ab8920f531826e984c857a765cd33",  # v2.3.4
+    "f8f1703f3e3f6f30d7b61a7bf201033ecd1e0824c0990f3e650042a2f39af3a6",  # v2.4.0–v2.5.8
+    "24dbe3ea49cc0928f8a0ba4e52203b0c7275c5922ca812305848c8df843b578b",  # v3.0.0
+    "26e20ea65e754518b6c54585c0533d14db4761d44bcdb9ede3656733c1e98d4f",  # v3.1.0
+    "23525870f7cb82da7f356950e38fd5cf4e59542675b1409484509a4ea127c512",  # v3.1.1
+    "408b8c813467b914a023070009a91759012f0131b35505c69e737d2df89e5012",  # v3.2.0
+    "c82ff460b03cec7ef37e73326238ec6b65d8bc868e9cb5577a394953a98d4257",  # v3.3.0
+})
+V340_METHODS = "4590ebcd22d5a86c7df0ada95dd0fa45b4da97a6545f90db5bf606fe713bd369"
 GENERATED_REGISTRIES = {"data/source_registry.csv", "data/claims_registry.csv"}
 SAMPLING = ("Read the whole current report and original evidence. Check every effective requirement, "
     "decisive claim, important number/citation, counterexample, required finding and consequential "
@@ -119,6 +135,8 @@ def report_changes(previous, current):
 
 def revision_context(root, previous_plan, packet, bindings):
     """Point the next review agent to retained work; never reuse its approval."""
+    if previous_plan.get("contract_version") not in NATIVE_CONTRACTS:
+        raise ValueError("A historical author review cannot supply independent revision context.")
     previous = load(root, previous_plan["input"]["path"])
     selected = selected_results(root, previous_plan)
     audits = effective_audit(selected).get("result_data", {}).get("review_checks", {})
@@ -321,6 +339,7 @@ def assessment_steps(plan, selected):
 
 
 def selected_results(root, plan):
+    historical = historical_methods(plan)
     selected = {}
     for row in history(root):
         if (row.get("contract_version") == plan["contract_version"] and row.get("input_version") == plan["input_version"]
@@ -329,7 +348,14 @@ def selected_results(root, plan):
     # Reject dependent work whose review, blind, audit or verification inputs changed.
     for slot in assessment_steps(plan, selected):
         key = result_key(slot)
-        if slot["role"] == "reviewer" or key not in selected:
+        if key not in selected:
+            continue
+        if slot["role"] == "reviewer":
+            # Validate legacy inputs before handing retained work to a dependent role.
+            if historical:
+                _, expected = assignment(root, plan, slot, selected, persist=False)
+                if selected[key]["input"] != expected:
+                    raise ValueError(f"Retained input changed for {key}.")
             continue
         try:
             _, expected = assignment(root, plan, slot, selected, persist=False)
@@ -432,11 +458,31 @@ def methods(role):
     return "\n\n".join(x["content"] for x in guidance("review", methods=names[role])["guidance"])
 
 
-def load_assignment(root, name):
+def historical_methods(plan):
+    instructions = plan["instructions"]
+    if plan.get("route") == "standard":
+        from standard_review import INSTRUCTIONS
+    elif plan.get("purpose") == "review_only":
+        from review_opinion import INSTRUCTIONS
+    else:
+        bundle = digest(instructions)
+        if bundle in PRE_BE49E6B_METHODS:
+            return True
+        if bundle == V340_METHODS:
+            return False
+        raise ValueError("Unrecognized frozen review instructions.")
+    if instructions != {"reviewer": INSTRUCTIONS}:
+        raise ValueError("Unrecognized single-review instructions.")
+    return False
+
+
+def load_assignment(root, name, *, expected_input=None):
     """Read a role assignment with its complete, verified frozen input."""
     request = load(root, name)
     if "shared_input" in request:
         shared = request.pop("shared_input")
+        if "assignment" in request or (expected_input is not None and shared != expected_input):
+            raise ValueError("Conflicting frozen role input: " + name)
         if reference(root, shared["path"]) != shared:
             raise ValueError("Frozen role input changed: " + shared["path"])
         request["assignment"] = load(root, shared["path"])
@@ -444,6 +490,7 @@ def load_assignment(root, name):
 
 
 def assignment(root, plan, slot, selected, *, persist=True):
+    historical = historical_methods(plan)
     phase = slot.get("phase")
     input_ref = plan["blind_input"] if phase == "blind" else plan["input"]
     packet = load(root, input_ref["path"])
@@ -515,12 +562,23 @@ def assignment(root, plan, slot, selected, *, persist=True):
         request["purpose"] = "review_only"
     elif role == "reviewer":
         from research_workflow import REVIEW_INSTRUCTIONS
-        request["instructions"] += "\n" + REVIEW_INSTRUCTIONS
+        body = REVIEW_INSTRUCTIONS
+        if historical:
+            # v2.5.8 (85ac484) and v3.3.0 (26459e0) use this exact pair.
+            body = body.replace("Judge the current text. Report each distinct issue once with all affected locations.",
+                                "Judge the actual current text, not an author's assertion that feedback was applied.")
+            if hashlib.sha256(body.encode()).hexdigest() != "cf5d7b35ba76cf6c0a70ce3db2f1994d016f7b4e690dcdd8d4ba1ce0d07368fd":
+                raise ValueError("Cannot reconstruct the released reviewer template.")
+        request["instructions"] += "\n" + body
         request["instructions"] += ("\nYour assigned perspective is " + slot["slot_id"] +
             ". Read the complete supplied draft and relevant originals. Do the assigned substantive assessment "
             "in a context separate from every producer and the other perspectives. Do not edit the draft.")
         if 'structure_and_depth' in slot.get('dimensions', []) and 'production_history' in packet:
-            request['instructions'] += ("\nIf the user requested staged work, inspect production_history "
+            request['instructions'] += (
+                "\nWhen the task requires progressive research or writing, inspect production_history "
+                "and its retained drafts against the requested progression; save counts alone do not establish substantive stages."
+                if historical else
+                "\nIf the user requested staged work, inspect production_history "
                 "and the retained drafts against that request. Otherwise judge the argument across sections, regardless of drafting order.")
     elif role != "verifier" and phase != "blind":
         content = {s["slot_id"]: selected[s["slot_id"]] for s in plan["slots"] if s["role"] == "reviewer"}
@@ -623,7 +681,21 @@ for defects), and open_issues (list). Pass requires no necessary corrections.
     request["instructions"] += "\nReturn input_version and assignment_version exactly as supplied, alongside the requested assessment fields."
     request["assignment_version"] = digest(request)
     name = f"{run_prefix(plan['input_version'])}/jobs/{slot['slot_id']}-{request['assignment_version'][:16]}.json"
-    if safe_path(root, name).is_file() and load_assignment(root, name) == request:
+    path = safe_path(root, name)
+    if role == "reviewer":
+        # Derive the only permissible name from the rebuilt request. Never pick a
+        # directory entry by ordering, or replace an unrecognized pending job.
+        recorded = selected.get(result_key(slot), {}).get("input")
+        if recorded and recorded["path"] != name:
+            raise ValueError("Unrecognized frozen reviewer assignment: " + slot["slot_id"])
+        if not recorded and any(p.name != path.name for p in path.parent.glob(slot["slot_id"] + "-*.json")):
+            raise ValueError("Conflicting pending reviewer assignment: " + slot["slot_id"])
+        if (recorded or historical) and not path.is_file():
+            raise ValueError("Missing frozen reviewer assignment: " + slot["slot_id"])
+    if path.is_file():
+        saved = load_assignment(root, name, expected_input=input_ref)
+        if saved != request or digest({k: v for k, v in saved.items() if k != "assignment_version"}) != saved["assignment_version"]:
+            raise ValueError("Retained assignment changed: " + name)
         # Preserve originally saved inline assignments and their checksums.
         ref = reference(root, name)
     elif persist:
@@ -949,11 +1021,15 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
         raise ValueError("Complete the actual research brief before review.")
     if purpose not in {"report_delivery", "evaluation"}:
         raise ValueError("purpose must be report_delivery, evaluation or review_only.")
-    old = progress.get("review_plan") if scope == "full_report" else progress.get("unit_review_plans", {}).get(scope)
+    previous = progress.get("review_plan") if scope == "full_report" else progress.get("unit_review_plans", {}).get(scope)
+    # A v1 self-review is archival evidence only. Never inherit its slots or instructions.
+    old = previous if previous and previous.get("contract_version") in NATIVE_CONTRACTS else None
     version_number = 2
     if scope == "full_report":
-        version_number = ((old or {}).get("contract_version") if (old or {}).get("contract_version") in NATIVE_CONTRACTS
-                          else 3 if progress.get("review_contract") == 3 else 2)
+        if old:
+            version_number = old["contract_version"]
+        elif previous or progress.get("review_contract") == 3:
+            version_number = workflow.CURRENT_REVIEW_CONTRACT
     if audit is not None and type(audit) is not bool:
         raise ValueError("audit must be true or false when supplied.")
     audit_required = scope == "full_report" or bool(old and old.get("audit_required")) or audit is True
@@ -983,7 +1059,7 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
     if fresh_final and (not old or old["input_version"] != version or not old.get("final_continuation")
                         or host_result is not None or "acceptance" in selected_results(root, old)):
         raise ValueError("Only an unfinished final correction review can switch to a fresh blind assessment.")
-    if old and old.get("input_version") != version:
+    if previous and previous.get("input_version") != version:
         if deep and host_result is None:
             revision = True
         elif not revision or deep:
@@ -1017,9 +1093,18 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
                 retained = prior_final_for_correction(root, old, packet, bindings, plan["producer_contexts"])
                 if retained:
                     plan["final_continuation"] = retained
-    if old != plan:
-        if old:
-            frozen(root, "reviews/plans/" + digest(old) + ".json", old)
+    if previous != plan:
+        if previous:
+            frozen(root, "reviews/plans/" + digest(previous) + ".json", previous)
+            # Successful delivery replaces the live receipt. Preserve the exact v1 bytes first.
+            receipt = safe_path(root, "state/final_delivery.json")
+            if not old and scope == "full_report" and receipt.is_file():
+                archive = f"reviews/plans/{digest(previous)}-receipt.json"
+                original = receipt.read_bytes()
+                if not safe_path(root, archive).exists():
+                    save_text(root, archive, original.decode("utf-8"), newline="")
+                if safe_path(root, archive).read_bytes() != original:
+                    raise ValueError("Historical receipt differs from its retained copy.")
         frozen(root, "reviews/plans/" + digest(plan) + ".json", plan)
         if scope == "full_report":
             progress.update(review_plan=plan, stage="review", status="in_progress")

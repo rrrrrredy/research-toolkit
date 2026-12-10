@@ -351,13 +351,16 @@ def finish(root, progress, artifact, message):
     if safe_path(root, archive).exists() and load(root, archive) != receipt:
         raise ValueError("This version is already sealed with its original delivery message.")
     native.checked_files(root, plan)
-    save_text(root, archived_message, message, newline="")
-    native.frozen(root, archive, receipt)
-    save_text(root, "delivery_message.md", message, newline="")
-    save(root, "state/final_delivery.json", receipt)
-    save(root, "state/progress.json", {**progress, "stage": "final", "status": "complete",
-                                      "next_action": "Delivered.", "open_issues": []})
-    result = delivery_check(root, load(root, "state/progress.json"), artifact)
+    terminal = {**progress, "stage": "final", "status": "complete", "next_action": "Delivered.", "open_issues": []}
+    # The archive above binds the requested message. Revalidate a sealed replay in place.
+    result = delivery_check(root, progress, artifact) if progress == terminal else None
+    if not result or not result["ok"]:
+        save_text(root, archived_message, message, newline="")
+        native.frozen(root, archive, receipt)
+        save_text(root, "delivery_message.md", message, newline="")
+        save(root, "state/final_delivery.json", receipt)
+        save(root, "state/progress.json", terminal)
+        result = delivery_check(root, load(root, "state/progress.json"), artifact)
     return {"completed": result["ok"], "artifact": str(safe_path(root, artifact)),
             "message": message, "delivery_check": result}
 
