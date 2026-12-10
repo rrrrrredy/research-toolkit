@@ -6,9 +6,9 @@
   "read_scope": "selected complete sections and passages named, not blanket full-paper read",
   "version_model_evaluation": "v2 2023-12-03; GPT4 experiments May5–16 2023; 100harder Game24 tasks",
   "observation": "Partial-state search mechanism; exact task scoring versus preference evaluation",
-  "original_text_path": "C:\\Users\\luosong03\\Documents\\ChatGPT\\Others\\work\\astra-api-current-chat-20261109\\work\\implementation\\sources\\TTC011\\original.txt",
-  "original_path": "C:\\Users\\luosong03\\Documents\\ChatGPT\\Others\\work\\astra-api-current-chat-20261109\\work\\implementation\\sources\\TTC011\\original.html",
+  "original_text_path": "<redacted-local-capture>/long_research_test_time_compute/TTC011/original.txt",
+  "original_path": "<redacted-local-capture>/long_research_test_time_compute/TTC011/original.html",
   "text_sha256": "6be1d75baff52305ac9196bf4ee8283cd713f32379a757c9fe8f912bcf95a21a",
-  "retrieval_record": "C:\\Users\\luosong03\\Documents\\ChatGPT\\Others\\work\\astra-api-current-chat-20261109\\work\\implementation\\sources\\TTC011\\retrieval.json",
-  "reader": "/root/ttc_research"
+  "retrieval_record": "<redacted-local-capture>/long_research_test_time_compute/TTC011/retrieval.json",
+  "reader": "<redacted-host-session>"
 }

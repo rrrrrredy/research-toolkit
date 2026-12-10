@@ -2,7 +2,7 @@
   "source_id": "PTT02",
   "source_url": "https://arxiv.org/html/2305.18290v2",
   "recorded_at": "2026-11-09T12:03:15.454755+00:00",
-  "producer": "Codex /root/remaining_research_inputs",
+  "producer": "Codex <redacted-host-session>",
   "reading_date_utc": "2026-11-09",
   "method": "local original.txt",
   "actually_read": "DPO方法第4–5节行131–163；Author Contributions行605–612；限制行253",

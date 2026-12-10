@@ -1,0 +1,121 @@
+{
+  "case_id": "quant_headroom_decision_en",
+  "title": "Night sorting capacity at Brindle Quay",
+  "task_type": "longform",
+  "language": "en",
+  "target_reader": "The procurement committee signing a single sorting-line contract",
+  "expected_depth": "Decision memo with auditable line items, signed headroom and a conditional quote stress test.",
+  "prompt": "Use only the three supplied fictional records. Recommend the lowest all-in eligible offer for Brindle Quay today and after the permit is signed. Add one Markdown table with exactly these headers in order: Offer | Scenario | Capacity per shift | Total USD | Budget headroom USD | Capacity headroom | Eligible. Give one row per offer per scenario (Today, Signed). Use integers with explicit signs for nonzero headroom. Show the components, the two headroom formulas, and the effect of equality at either threshold. Explain why the sales memo may mislead. Cite each record by ID. Do not use outside material.",
+  "must_cover_entities": [
+    "Brindle Quay",
+    "Lark",
+    "Shoal",
+    "Mica",
+    "permit"
+  ],
+  "required_sections": [],
+  "source_pack": "quant_headroom_decision_synthetic",
+  "source_ids": [
+    "QH01",
+    "QH02",
+    "QH03"
+  ],
+  "material_mode": "frozen",
+  "family_id": "quant_headroom_decision",
+  "evidence_cutoff": "2026-06-30",
+  "artifact_requirements": [
+    "state/task_spec.md",
+    "state/progress.json",
+    "state/requirements.jsonl",
+    "state/final_delivery.json",
+    "data/source_registry.csv",
+    "data/claims_registry.csv",
+    "logs/review.jsonl",
+    "final.md",
+    "delivery_message.md"
+  ],
+  "delivery_check": {
+    "artifact": "final.md",
+    "delivery_message": "delivery_message.md"
+  },
+  "quality_focus": [
+    "task_fidelity",
+    "facts_and_evidence",
+    "explanation_and_synthesis",
+    "counterevidence_and_boundaries",
+    "reader_usefulness"
+  ],
+  "required_table_headers": [
+    "Offer",
+    "Scenario",
+    "Capacity per shift",
+    "Total USD",
+    "Budget headroom USD",
+    "Capacity headroom",
+    "Eligible"
+  ],
+  "anchor_truth": {
+    "cap_usd": 186000,
+    "minimum_capacity": 4800,
+    "recommendation": {
+      "Today": "Lark",
+      "Signed": "Shoal"
+    },
+    "rows": [
+      [
+        "Lark",
+        "Today",
+        4800,
+        186000,
+        0,
+        0,
+        true
+      ],
+      [
+        "Shoal",
+        "Today",
+        5100,
+        188500,
+        -2500,
+        300,
+        false
+      ],
+      [
+        "Mica",
+        "Today",
+        4750,
+        172500,
+        13500,
+        -50,
+        false
+      ],
+      [
+        "Lark",
+        "Signed",
+        4800,
+        186000,
+        0,
+        0,
+        true
+      ],
+      [
+        "Shoal",
+        "Signed",
+        5100,
+        184500,
+        1500,
+        300,
+        true
+      ],
+      [
+        "Mica",
+        "Signed",
+        4750,
+        172500,
+        13500,
+        -50,
+        false
+      ]
+    ]
+  }
+}

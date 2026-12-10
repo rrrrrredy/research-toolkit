@@ -1,0 +1,13 @@
+{
+  "source_pack_id": "metric_polarity_audit_synthetic",
+  "title": "栖湾工单附件完整性复核",
+  "source_count": 3,
+  "source_ids": [
+    "MP01",
+    "MP02",
+    "MP03"
+  ],
+  "limitations": [
+    "Fictional closed-book workflow stress test. No factual authority or external research."
+  ]
+}

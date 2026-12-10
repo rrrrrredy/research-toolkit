@@ -6,9 +6,9 @@
   "read_scope": "selected complete sections and passages named, not blanket full-paper read",
   "version_model_evaluation": "ACL2026 Findings pp23967–23977; exact R1 checkpoint insufficiently specified",
   "observation": "Numerical thresholds withheld because declared denominator, flip counts and figure/table values conflict",
-  "original_text_path": "C:\\Users\\luosong03\\Documents\\ChatGPT\\Others\\work\\astra-api-current-chat-20261109\\work\\implementation\\sources\\TTC006\\original.txt",
-  "original_path": "C:\\Users\\luosong03\\Documents\\ChatGPT\\Others\\work\\astra-api-current-chat-20261109\\work\\implementation\\sources\\TTC006\\original.pdf",
+  "original_text_path": "<redacted-local-capture>/long_research_test_time_compute/TTC006/original.txt",
+  "original_path": "<redacted-local-capture>/long_research_test_time_compute/TTC006/original.pdf",
   "text_sha256": "c8903b481b539cc387d0f7b9fda999814c90799b98046c478140712b023996d4",
-  "retrieval_record": "C:\\Users\\luosong03\\Documents\\ChatGPT\\Others\\work\\astra-api-current-chat-20261109\\work\\implementation\\sources\\TTC006\\retrieval.json",
-  "reader": "/root/ttc_research"
+  "retrieval_record": "<redacted-local-capture>/long_research_test_time_compute/TTC006/retrieval.json",
+  "reader": "<redacted-host-session>"
 }

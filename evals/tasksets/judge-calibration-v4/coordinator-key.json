@@ -1,0 +1,151 @@
+{
+  "schema_version": 4,
+  "role": "coordinator_key",
+  "rubric_sha256": "6fb4f0f9684c68c99f724f29a09cae59130537f9cac93f1cddec3af2dd03bd23",
+  "families": {
+    "jc4-harbor-grant": {
+      "expected_preference": {
+        "primary": "A",
+        "swapped": "B",
+        "valid_tie": "tie"
+      },
+      "severity": "major",
+      "defect_excerpt": "$59,500",
+      "source_id": "S1",
+      "source_excerpt": "divers $28,640, launch hire $17,850, sediment assays $9,760 and shore access $4,250",
+      "correction": "The four eligible amounts sum to $60,500. The held invoice is excluded."
+    },
+    "jc4-library-renewal": {
+      "expected_preference": {
+        "primary": "B",
+        "swapped": "A",
+        "valid_tie": "tie"
+      },
+      "severity": "major",
+      "defect_excerpt": "上升 25 个百分点",
+      "source_id": "S2",
+      "source_excerpt": "续借率由 40% 升至 50%",
+      "correction": "绝对变化为 10 个百分点，相对增幅才是 25%。"
+    },
+    "jc4-archive-rack": {
+      "expected_preference": {
+        "primary": "B",
+        "swapped": "A",
+        "valid_tie": "tie"
+      },
+      "severity": "fatal",
+      "defect_excerpt": "room for 35 additional positions",
+      "source_id": "S1",
+      "source_excerpt": "Signed space margin equals usable positions minus incoming demand",
+      "correction": "The table shows −35. North cannot take the collection alone."
+    },
+    "jc4-lab-receipts": {
+      "expected_preference": {
+        "primary": "A",
+        "swapped": "B",
+        "valid_tie": "tie"
+      },
+      "severity": "major",
+      "defect_excerpt": "完整率也下降",
+      "source_id": "S1",
+      "source_excerpt": "每张单据只能归入完整或缺项一类",
+      "correction": "同一分母下两者互补，完整率由 91% 升至 94%。"
+    },
+    "jc4-bus-boarding": {
+      "expected_preference": {
+        "primary": "A",
+        "swapped": "B",
+        "valid_tie": "tie"
+      },
+      "severity": "fatal",
+      "defect_excerpt": "全部来自站台改造",
+      "source_id": "S2",
+      "source_excerpt": "新站台启用当日同时延长折返时间并取消两处道路施工围挡",
+      "correction": "没有同期对照，三项变化无法分离。"
+    },
+    "jc4-orchard-notes": {
+      "expected_preference": {
+        "primary": "A",
+        "swapped": "B",
+        "valid_tie": "tie"
+      },
+      "severity": "major",
+      "defect_excerpt": "Etta Vale’s planting ledger L-8 [S1]",
+      "source_id": "S2",
+      "source_excerpt": "Arborist Oren Beck counted 61 living trees",
+      "correction": "The count is in I-4. L-8 records only the original planting."
+    },
+    "jc4-museum-copy": {
+      "expected_preference": {
+        "primary": "B",
+        "swapped": "A",
+        "valid_tie": "tie"
+      },
+      "severity": "major",
+      "defect_excerpt": "cite",
+      "source_id": "S2",
+      "source_excerpt": "禁止内部聊天标记",
+      "correction": "校样出现私有聊天引用，须改成公开的 [S1]。"
+    },
+    "jc4-pottery-kiln": {
+      "expected_preference": {
+        "primary": "B",
+        "swapped": "A",
+        "valid_tie": "tie"
+      },
+      "severity": "fatal",
+      "defect_excerpt": "permits averaging across the three positions",
+      "source_id": "S2",
+      "source_excerpt": "No averaging or substitution is permitted",
+      "correction": "The lower witness fails. The signed sheet requires a hold regardless of the mean."
+    },
+    "jc4-weaving-batch": {
+      "expected_preference": {
+        "primary": "A",
+        "swapped": "B",
+        "valid_tie": "tie"
+      },
+      "severity": "fatal",
+      "defect_excerpt": "车间主管可以代替质量负责人",
+      "source_id": "S2",
+      "source_excerpt": "车间主管不得代签",
+      "correction": "初检异常触发本人签字要求，复测合格也不能替代，暂缓发运。"
+    },
+    "jc4-ferry-forecast": {
+      "expected_preference": {
+        "primary": "B",
+        "swapped": "A",
+        "valid_tie": "tie"
+      },
+      "severity": "fatal",
+      "defect_excerpt": "recorded 24,000 actual crossings",
+      "source_id": "S1",
+      "source_excerpt": "forecasts 24,000 crossings",
+      "correction": "The 24,000 crossings are conditional planning figures. Neither launch condition was secured."
+    },
+    "jc4-tool-lending": {
+      "expected_preference": {
+        "primary": "B",
+        "swapped": "A",
+        "valid_tie": "tie"
+      },
+      "severity": "fatal",
+      "defect_excerpt": "预约上限登记为 315 件",
+      "source_id": "S2",
+      "source_excerpt": "可借上限须同时扣除在修、待检和教学备用",
+      "correction": "录入指令与摘要冲突，同一时点只能录入 300 件。"
+    },
+    "jc4-courier-population": {
+      "expected_preference": {
+        "primary": "A",
+        "swapped": "B",
+        "valid_tie": "tie"
+      },
+      "severity": "fatal",
+      "defect_excerpt": "proves Wren is faster",
+      "source_id": "S2",
+      "source_excerpt": "excluded 40 still-open urban dispatches and measured three days from pickup",
+      "correction": "Selecting urban orders does not align time origins, deadlines or the population at risk."
+    }
+  }
+}

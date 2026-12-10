@@ -6,10 +6,23 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 from check_delivery import resolve_inside, sha256_file
+
+
+def local_capture(value):
+    """Inspect decoded fields, including nested records, without treating https:/ as a drive."""
+    if isinstance(value, dict):
+        return any(local_capture(k) or local_capture(v) for k, v in value.items())
+    if isinstance(value, list):
+        return any(local_capture(v) for v in value)
+    if not isinstance(value, str):
+        return False
+    text = re.sub(r"https?://[^\s<>\"']+", "", value, flags=re.I)
+    return bool(re.search(r"(?<![A-Za-z0-9_])[A-Za-z]:[\\/]|/(?:root|Users|home)/", text))
 
 
 INSUFFICIENT_SOURCE_MARKERS = [
@@ -112,6 +125,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evals-dir", default="evals")
     parser.add_argument("--purpose", choices=("workflow", "factual"), default="workflow")
+    parser.add_argument("--cache-dir", type=Path, help="Require verified cached objects for factual checks")
     parser.add_argument("--case", help="Check one case by its filename stem in evals-dir/cases and only its referenced pack.")
     args = parser.parse_args()
 
@@ -126,6 +140,14 @@ def main() -> int:
     public_count = 0
     originals_checked = 0
     unavailable_originals = 0
+    cache = args.cache_dir.resolve() if args.cache_dir and args.purpose == "factual" else None
+    if cache is not None:
+        from hydrate_source_packs import read_index, verified_object
+        try:
+            index = read_index(cache)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            print(f"Eval source cache failure: {exc}")
+            return 1
 
     try:
         packs_dir = evals_dir / "source_packs"
@@ -188,6 +210,12 @@ def main() -> int:
             continue
 
         pack_id = str(manifest.get("source_pack_id", "")).strip()
+        for note in sorted((pack_dir / "reading").glob("*.json")):
+            try:
+                if local_capture(read_json(note)):
+                    failures.append(f"{pack_id}/reading/{note.name}: local absolute path in reading record")
+            except (ValueError, OSError) as exc:
+                failures.append(f"{note.name}: invalid reading record: {exc}")
         if not pack_id:
             failures.append(f"{manifest_path}: missing source_pack_id")
             continue
@@ -249,7 +277,10 @@ def main() -> int:
                     )
                 else:
                     try:
-                        if not original.is_file():
+                        if cache is not None:
+                            verified_object(cache, index, row)
+                            originals_checked += 1
+                        elif not original.is_file():
                             if args.purpose == "factual":
                                 failures.append(
                                     f"{pack_id}/{source_id}/evidence_path: complete retrieved original is missing or not a file: "
@@ -267,6 +298,8 @@ def main() -> int:
                                 )
                             else:
                                 originals_checked += 1
+                    except (KeyError, TypeError, ValueError) as exc:
+                        failures.append(f"{pack_id}/{source_id}: cannot verify cached original: {exc}")
                     except OSError as exc:
                         failures.append(f"{pack_id}/{source_id}/evidence_path: cannot read {row['evidence_path']!r}: {exc}")
             if contradictory_content(row):

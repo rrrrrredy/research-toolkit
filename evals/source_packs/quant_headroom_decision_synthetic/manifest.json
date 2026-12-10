@@ -1,0 +1,13 @@
+{
+  "source_pack_id": "quant_headroom_decision_synthetic",
+  "title": "Night sorting capacity at Brindle Quay",
+  "source_count": 3,
+  "source_ids": [
+    "QH01",
+    "QH02",
+    "QH03"
+  ],
+  "limitations": [
+    "Fictional closed-book workflow stress test. No factual authority or external research."
+  ]
+}

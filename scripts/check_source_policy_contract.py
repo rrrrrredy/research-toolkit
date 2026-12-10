@@ -125,6 +125,57 @@ class SourcePolicyTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("purpose=workflow", result.stdout)
 
+    def test_synthetic_decision_tables(self):
+        def inputs(name):
+            case = checker.read_json(REPO / "evals/cases" / (name + ".json"))
+            pack = case["source_pack"]
+            self.assertEqual(case["material_mode"], "frozen")
+            self.assertEqual(self.policies[pack]["kind"], "synthetic")
+            self.assertEqual(self.policies[pack]["allowed_purposes"], ["workflow"])
+            self.assertFalse(self.policies[pack]["factual_authority"])
+            self.assertIn(" | ".join(case["required_table_headers"]), case["prompt"])
+            records = checker.read_jsonl(REPO / "evals/source_packs" / pack / "sources.jsonl")
+            self.assertEqual(case["source_ids"], [r["source_id"] for r in records])
+            return case["anchor_truth"], [line.split(" | ") for line in records[1]["summary"].splitlines()[1:]
+                                           if " | " in line]
+
+        truth, quotes = inputs("quant_headroom_decision_en")
+        self.assertEqual(len(quotes), 3)
+        expected = []
+        for scenario in ("Today", "Signed"):
+            eligible = []
+            for offer, capacity, *costs in quotes:
+                total = sum(map(int, costs)) - (4000 if scenario == "Signed" and offer == "Shoal" else 0)
+                budget, space = 186000 - total, int(capacity) - 4800
+                ok = min(budget, space) >= 0
+                expected.append([offer, scenario, int(capacity), total, budget, space, ok])
+                if ok:
+                    eligible.append((total, offer))
+            self.assertEqual(min(eligible)[1], truth["recommendation"][scenario])
+        self.assertEqual(expected, truth["rows"])
+
+        truth, ledger = inputs("metric_polarity_audit_zh")
+        self.assertEqual(len(ledger), 4)
+        counts = {(station, period): (int(n), int(m)) for station, period, n, m in ledger}
+        rows = []
+        for station in ("东站", "西站", "合并"):
+            rates = []
+            for period in ("上期", "本期"):
+                if station == "合并":
+                    n, m = map(sum, zip(counts["东站", period], counts["西站", period]))
+                else:
+                    n, m = counts[station, period]
+                rates.append(100 * m / n)
+                rows.append([station, period, n, m, rates[-1], 100 - rates[-1]])
+            delta = rates[1] - rates[0]
+            self.assertEqual(truth["missing_pp"][station], round(delta, 2))
+            self.assertEqual(truth["complete_pp"][station], round(-delta, 2))
+            self.assertEqual(truth["relative_missing_pct"][station], round(100 * delta / rates[0], 2))
+        self.assertEqual(rows, truth["rows"])
+        self.assertEqual(truth["prior_weight_missing_pct"], (rows[0][2]*rows[1][4]+rows[2][2]*rows[3][4])/rows[4][2])
+        self.assertEqual(truth["cancel_reinspection"], rates[1] <= 5 and max(truth["missing_pp"].values()) <= 0)
+        self.assertFalse(truth["causal_effect_identified"])
+
     def test_current_inputs_cannot_be_called_factual_benchmark(self):
         result = self.run_checker("--purpose", "factual")
         self.assertNotEqual(result.returncode, 0, result.stdout)

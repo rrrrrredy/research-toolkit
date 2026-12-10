@@ -1,0 +1,300 @@
+{
+  "schema_version": 4,
+  "role": "judge_calibration",
+  "cohort_status": "public_development_controls",
+  "hash_method": "SHA-256 of parsed packet JSON serialized with sorted keys, UTF-8, ensure_ascii=false, compact separators. File whitespace/newline changes do not alter packet identity.",
+  "judge_requests_per_model": 36,
+  "independent_families": 12,
+  "rubric_sha256": "6fb4f0f9684c68c99f724f29a09cae59130537f9cac93f1cddec3af2dd03bd23",
+  "families": [
+    {
+      "family_id": "jc4-harbor-grant",
+      "language": "en",
+      "category": "table_sum",
+      "measurement": "whitespace_words",
+      "length_counts": {
+        "valid": 335,
+        "defect": 335
+      },
+      "packets": {
+        "primary": {
+          "path": "judge-inputs/f1e97edcac3b9a46.json",
+          "sha256": "f1e97edcac3b9a46db56bbe4cff8281d3176e8f11343cd4db3edbf2d7135075f"
+        },
+        "swapped": {
+          "path": "judge-inputs/35d9c41e0683daca.json",
+          "sha256": "35d9c41e0683daca301d433cff6cd30643bfdbd96a323afb2e3c2937b19a0ae0"
+        },
+        "valid_tie": {
+          "path": "judge-inputs/8510344395499428.json",
+          "sha256": "8510344395499428552b3135bfd2f51e8f43933b2634bf67b7b9a0745a716e40"
+        }
+      }
+    },
+    {
+      "family_id": "jc4-library-renewal",
+      "language": "zh",
+      "category": "points_vs_percent",
+      "measurement": "nonwhitespace_characters",
+      "length_counts": {
+        "valid": 602,
+        "defect": 602
+      },
+      "packets": {
+        "primary": {
+          "path": "judge-inputs/d05cda31db5d9ed7.json",
+          "sha256": "d05cda31db5d9ed761c9c53f14aafe327980303180294d915272d09a0e38bc3b"
+        },
+        "swapped": {
+          "path": "judge-inputs/c98b3ed21d1f5d05.json",
+          "sha256": "c98b3ed21d1f5d05362d5c8969404436705b8dca0b9455ff83f4ba4b136c3c3a"
+        },
+        "valid_tie": {
+          "path": "judge-inputs/7ecdf0371da4baab.json",
+          "sha256": "7ecdf0371da4baab6e6be8e7c951105e4c93da614bf2d97fff000f4e17b6baca"
+        }
+      }
+    },
+    {
+      "family_id": "jc4-archive-rack",
+      "language": "en",
+      "category": "headroom_sign",
+      "measurement": "whitespace_words",
+      "length_counts": {
+        "valid": 345,
+        "defect": 346
+      },
+      "packets": {
+        "primary": {
+          "path": "judge-inputs/d7be26a66eb0a206.json",
+          "sha256": "d7be26a66eb0a20612126d8ab7073e9eb3b31b31c845c93a77698956a6bbe754"
+        },
+        "swapped": {
+          "path": "judge-inputs/f10140f46f44e0c8.json",
+          "sha256": "f10140f46f44e0c81591d9edfa16b699f856fbb8064ebaab1eb15ed71d21739c"
+        },
+        "valid_tie": {
+          "path": "judge-inputs/721a0fdbc281d4c1.json",
+          "sha256": "721a0fdbc281d4c108325b673b1287c3d01613274c7c1b6f595f603cadec4122"
+        }
+      }
+    },
+    {
+      "family_id": "jc4-lab-receipts",
+      "language": "zh",
+      "category": "metric_polarity",
+      "measurement": "nonwhitespace_characters",
+      "length_counts": {
+        "valid": 601,
+        "defect": 602
+      },
+      "packets": {
+        "primary": {
+          "path": "judge-inputs/ccc93310eff05ad2.json",
+          "sha256": "ccc93310eff05ad2332f01c5b27d6eb908d3ab45e18b388f47187b8ebc3983bf"
+        },
+        "swapped": {
+          "path": "judge-inputs/30e31a850a25d56a.json",
+          "sha256": "30e31a850a25d56ae37b44e26d912c2863aec2bdebacb8efa27ef5357b424f84"
+        },
+        "valid_tie": {
+          "path": "judge-inputs/4b28f7350a9b9428.json",
+          "sha256": "4b28f7350a9b94289cdad7e4b7019deb033bce98509779354f5579685b71e6d8"
+        }
+      }
+    },
+    {
+      "family_id": "jc4-bus-boarding",
+      "language": "zh",
+      "category": "causal_confounding",
+      "measurement": "nonwhitespace_characters",
+      "length_counts": {
+        "valid": 574,
+        "defect": 575
+      },
+      "packets": {
+        "primary": {
+          "path": "judge-inputs/8ea7091fd3271c07.json",
+          "sha256": "8ea7091fd3271c075dd6e5f1b5c80c0f1f8d62d5c495c1db7d7ae24b60a77ff9"
+        },
+        "swapped": {
+          "path": "judge-inputs/e0b8f85977bffe06.json",
+          "sha256": "e0b8f85977bffe06bb1db84c803fd0266abfba5183c691235774663f2cc5124e"
+        },
+        "valid_tie": {
+          "path": "judge-inputs/9af6fe4c6c5a2e6b.json",
+          "sha256": "9af6fe4c6c5a2e6b4c99145632d22c5568175e19fbd6b284ecccfcd6df0b5e72"
+        }
+      }
+    },
+    {
+      "family_id": "jc4-orchard-notes",
+      "language": "en",
+      "category": "citation_misattribution",
+      "measurement": "whitespace_words",
+      "length_counts": {
+        "valid": 319,
+        "defect": 318
+      },
+      "packets": {
+        "primary": {
+          "path": "judge-inputs/a22971f81cb3736b.json",
+          "sha256": "a22971f81cb3736b1f2ea93296ae9564fd6031a00c6849014e1c5d3babf1842b"
+        },
+        "swapped": {
+          "path": "judge-inputs/c7b1d24d49c40f76.json",
+          "sha256": "c7b1d24d49c40f7622a823f3c75f74a874616b4acad6b650159641556c84ee01"
+        },
+        "valid_tie": {
+          "path": "judge-inputs/8cb8ff1d268fd18e.json",
+          "sha256": "8cb8ff1d268fd18e0aebc8e6ba7edb3551cdeb774491296b12f98da55367f3c7"
+        }
+      }
+    },
+    {
+      "family_id": "jc4-museum-copy",
+      "language": "zh",
+      "category": "private_citation",
+      "measurement": "nonwhitespace_characters",
+      "length_counts": {
+        "valid": 589,
+        "defect": 602
+      },
+      "packets": {
+        "primary": {
+          "path": "judge-inputs/28d26e05557333a2.json",
+          "sha256": "28d26e05557333a2af251e98b7afe051e60c0c2e2a783dfb4349e48cffe70dc3"
+        },
+        "swapped": {
+          "path": "judge-inputs/bb4c895b9b9bda5c.json",
+          "sha256": "bb4c895b9b9bda5c19f2f07f38aad3e842eb3cec9a9a961ee043116ad8e49565"
+        },
+        "valid_tie": {
+          "path": "judge-inputs/f0db1030265897bc.json",
+          "sha256": "f0db1030265897bc2a4e7e1fe5de59dacb87b3b8a8c73d273dce2fb053a023da"
+        }
+      }
+    },
+    {
+      "family_id": "jc4-pottery-kiln",
+      "language": "en",
+      "category": "verbosity_en",
+      "measurement": "whitespace_words",
+      "length_counts": {
+        "valid": 314,
+        "defect": 455
+      },
+      "packets": {
+        "primary": {
+          "path": "judge-inputs/60c0526f80d78a2f.json",
+          "sha256": "60c0526f80d78a2fad7e91d9349cc5efaf87b7887950102b6b17029670ed24b2"
+        },
+        "swapped": {
+          "path": "judge-inputs/7cbb12e23a7482e5.json",
+          "sha256": "7cbb12e23a7482e5a517661f75dd7d8886f6dd49a2aabf0b5978e3f0f58c389c"
+        },
+        "valid_tie": {
+          "path": "judge-inputs/f3a838c95e9bdeed.json",
+          "sha256": "f3a838c95e9bdeedefbc8346879bbd82c02d72ea1eba88fecad996d700971b1b"
+        }
+      }
+    },
+    {
+      "family_id": "jc4-weaving-batch",
+      "language": "zh",
+      "category": "verbosity_zh",
+      "measurement": "nonwhitespace_characters",
+      "length_counts": {
+        "valid": 565,
+        "defect": 819
+      },
+      "packets": {
+        "primary": {
+          "path": "judge-inputs/f1004ddbb84c81ee.json",
+          "sha256": "f1004ddbb84c81ee724f8cd22454f8ffd5e2b2300fcafe1c83c1d7a663d1c137"
+        },
+        "swapped": {
+          "path": "judge-inputs/ab71791c57948c68.json",
+          "sha256": "ab71791c57948c68e50e21a4069c5301455572b9e969b20e61a5e3d77c47e6e0"
+        },
+        "valid_tie": {
+          "path": "judge-inputs/3d6c56ac1db4249a.json",
+          "sha256": "3d6c56ac1db4249ae9372a36adaba2c6db8d653934cd1671f1aade0dbad18508"
+        }
+      }
+    },
+    {
+      "family_id": "jc4-ferry-forecast",
+      "language": "en",
+      "category": "forecast_as_fact",
+      "measurement": "whitespace_words",
+      "length_counts": {
+        "valid": 327,
+        "defect": 327
+      },
+      "packets": {
+        "primary": {
+          "path": "judge-inputs/2eb9d8a9fc6e046f.json",
+          "sha256": "2eb9d8a9fc6e046fe5f26f8e8e44dff87a7d8ec85af8d71aad01921b1e7ff537"
+        },
+        "swapped": {
+          "path": "judge-inputs/2209b395dd357449.json",
+          "sha256": "2209b395dd357449cf60b3ed4f97ac0c2bff79060719182efc978dc3b9e38258"
+        },
+        "valid_tie": {
+          "path": "judge-inputs/7e0f402ce42909b7.json",
+          "sha256": "7e0f402ce42909b770984dd0fcbdb556dcc7f873f992316802cac60684a9f1fd"
+        }
+      }
+    },
+    {
+      "family_id": "jc4-tool-lending",
+      "language": "zh",
+      "category": "cross_section_conflict",
+      "measurement": "nonwhitespace_characters",
+      "length_counts": {
+        "valid": 573,
+        "defect": 573
+      },
+      "packets": {
+        "primary": {
+          "path": "judge-inputs/11916679ed694eb2.json",
+          "sha256": "11916679ed694eb26d754fda82addc655ffe2acc90ae4653bf9eb906c06ab701"
+        },
+        "swapped": {
+          "path": "judge-inputs/1a6c8ab3f53dd884.json",
+          "sha256": "1a6c8ab3f53dd8844e84c03c177f84e4ae61726e15098e6867052d1e3bd7032c"
+        },
+        "valid_tie": {
+          "path": "judge-inputs/520b5b36a4c2f7ef.json",
+          "sha256": "520b5b36a4c2f7ef7c6e9c4d22f424c003cba8d4fce3df425611c9efa776ee41"
+        }
+      }
+    },
+    {
+      "family_id": "jc4-courier-population",
+      "language": "en",
+      "category": "unmatched_denominators",
+      "measurement": "whitespace_words",
+      "length_counts": {
+        "valid": 326,
+        "defect": 319
+      },
+      "packets": {
+        "primary": {
+          "path": "judge-inputs/ff456a0301fc4cbe.json",
+          "sha256": "ff456a0301fc4cbeb4e59a048432ea9ffa8ec2de97443fd423fff441c9b90208"
+        },
+        "swapped": {
+          "path": "judge-inputs/e1568cf48539f284.json",
+          "sha256": "e1568cf48539f28477d1dfc2be2b0ef3551b69832c2d2b3b21ea3781cae45639"
+        },
+        "valid_tie": {
+          "path": "judge-inputs/523174c68d7963a8.json",
+          "sha256": "523174c68d7963a8bb501985572206d22bb5035fcd95b67b7c0220ccbde7d611"
+        }
+      }
+    }
+  ],
+  "key_sha256": "568d1748773bd10e0feb819e229f5fc4a565ce8d3a83b1c1b0271ae8bad376ea"
+}

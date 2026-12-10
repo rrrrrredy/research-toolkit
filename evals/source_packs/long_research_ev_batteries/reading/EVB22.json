@@ -2,7 +2,7 @@
   "source_id": "EVB22",
   "source_url": "https://www.naf.no/elbil/elprix-nytt/elprix-vinter-2026-ladetest",
   "recorded_at": "2026-11-09T12:03:15.454755+00:00",
-  "producer": "Codex /root/remaining_research_inputs",
+  "producer": "Codex <redacted-host-session>",
   "reading_date_utc": "2026-11-09",
   "method": "local original.txt",
   "actually_read": "2026充电测试主体：气温、冷浸、提前两小时预热、SOC窗口",

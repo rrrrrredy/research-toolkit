@@ -1,8 +1,8 @@
-# 历史评测量表
+# 评测量表
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-本目录两份 JSON 保留早期七维量表的权重、措辞与例子引用，用于解释历史研究。
+[双盲对比 v2](blinded-pairwise.v2.json)用于 [v4 校准对照](../README.zh-CN.md#双盲裁判校准)，按缺陷定位和五维相对比较裁决。[v1](blinded-pairwise.v1.json)保留给历史运行。两份早期七维量表仍保留原有权重、措辞与示例。
 
 新报告评测使用[现行标准](../../docs/report-evaluation-standard.zh-CN.md)：五个维度，0—4 分或 `not_assessed`，严重错误另记，语义评审由 LLM 承担。旧 `research_quality.json` 中的人工评审表述仅适用于旧研究，不是当前验收要求。不要将旧加权结果与当前尺度混合。
 

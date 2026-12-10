@@ -1,0 +1,126 @@
+{
+  "case_id": "metric_polarity_audit_zh",
+  "title": "栖湾工单附件完整性复核",
+  "task_type": "longform",
+  "language": "zh",
+  "target_reader": "决定是否取消复检的运营负责人",
+  "expected_depth": "复算分站与合并指标，解释相反方向的变化并判定复检条件。",
+  "prompt": "只使用三份虚构附件。按“站点 | 时段 | 应交数 | 缺失数 | 缺失率 | 完整率”六个表头依次列出东站、西站、合并在上期和本期的六行数据。另列每组缺失率和完整率变化的百分点、缺失率相对变化百分比，保留两位小数。说明分母和工单构成如何影响合并结果，用上期权重重算本期合并缺失率。核对看板和抽检记录的适用范围，裁定能否取消复检，并说明能否把差异归因于新提醒功能。逐处标明来源编号，不联网。",
+  "must_cover_entities": [
+    "东站",
+    "西站",
+    "缺失率",
+    "完整率",
+    "复检"
+  ],
+  "required_sections": [],
+  "source_pack": "metric_polarity_audit_synthetic",
+  "source_ids": [
+    "MP01",
+    "MP02",
+    "MP03"
+  ],
+  "material_mode": "frozen",
+  "family_id": "metric_polarity_audit",
+  "evidence_cutoff": "2026-06-30",
+  "artifact_requirements": [
+    "state/task_spec.md",
+    "state/progress.json",
+    "state/requirements.jsonl",
+    "state/final_delivery.json",
+    "data/source_registry.csv",
+    "data/claims_registry.csv",
+    "logs/review.jsonl",
+    "final.md",
+    "delivery_message.md"
+  ],
+  "delivery_check": {
+    "artifact": "final.md",
+    "delivery_message": "delivery_message.md"
+  },
+  "quality_focus": [
+    "task_fidelity",
+    "facts_and_evidence",
+    "explanation_and_synthesis",
+    "counterevidence_and_boundaries",
+    "reader_usefulness"
+  ],
+  "required_table_headers": [
+    "站点",
+    "时段",
+    "应交数",
+    "缺失数",
+    "缺失率",
+    "完整率"
+  ],
+  "anchor_truth": {
+    "rows": [
+      [
+        "东站",
+        "上期",
+        800,
+        80,
+        10,
+        90
+      ],
+      [
+        "东站",
+        "本期",
+        200,
+        24,
+        12,
+        88
+      ],
+      [
+        "西站",
+        "上期",
+        200,
+        4,
+        2,
+        98
+      ],
+      [
+        "西站",
+        "本期",
+        800,
+        24,
+        3,
+        97
+      ],
+      [
+        "合并",
+        "上期",
+        1000,
+        84,
+        8.4,
+        91.6
+      ],
+      [
+        "合并",
+        "本期",
+        1000,
+        48,
+        4.8,
+        95.2
+      ]
+    ],
+    "missing_pp": {
+      "东站": 2,
+      "西站": 1,
+      "合并": -3.6
+    },
+    "complete_pp": {
+      "东站": -2,
+      "西站": -1,
+      "合并": 3.6
+    },
+    "relative_missing_pct": {
+      "东站": 20,
+      "西站": 50,
+      "合并": -42.86
+    },
+    "prior_weight_missing_pct": 10.2,
+    "cancel_reinspection": false,
+    "causal_effect_identified": false
+  }
+}

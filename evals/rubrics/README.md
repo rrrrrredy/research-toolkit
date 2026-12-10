@@ -1,8 +1,8 @@
-# Historical evaluation rubrics
+# Evaluation rubrics
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-The two JSON files in this directory retain earlier seven-dimension rubrics. Their weights, wording and example references are preserved for interpreting historical studies.
+[Blinded pairwise v2](blinded-pairwise.v2.json) uses located defects and five relative comparisons for the [v4 calibration controls](../README.md#pairwise-calibration). Keep [v1](blinded-pairwise.v1.json) for historical runs. The two earlier seven-dimension rubrics retain their weights, wording and examples.
 
 For new report evaluations, use the [current report-evaluation standard](../../docs/report-evaluation-standard.md): five dimensions, 0–4 or `not_assessed`, with critical errors recorded separately. Semantic review uses LLM reviewers. The older `research_quality.json` references to human review are historical instructions, not current acceptance requirements. Do not pool its weighted results with the current scale.
 

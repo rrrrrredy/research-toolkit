@@ -198,6 +198,26 @@
       "provenance_status": "Source URLs, actual reading scopes and hashes of retained local document captures. Additional web-only reading remains separately recorded.",
       "rights_status": "Public package contains source metadata and original research reading notes. Third-party complete documents are retained locally and are not republished with this package.",
       "excluded_claims": []
+    },
+    "quant_headroom_decision_synthetic": {
+      "kind": "synthetic",
+      "allowed_purposes": [
+        "workflow"
+      ],
+      "factual_authority": false,
+      "provenance_status": "Fictional Tier 2B exercise. All inputs are included in the pack.",
+      "rights_status": "Repository-authored synthetic fixture under the repository license.",
+      "excluded_claims": []
+    },
+    "metric_polarity_audit_synthetic": {
+      "kind": "synthetic",
+      "allowed_purposes": [
+        "workflow"
+      ],
+      "factual_authority": false,
+      "provenance_status": "Fictional Tier 2B exercise. All inputs are included in the pack.",
+      "rights_status": "Repository-authored synthetic fixture under the repository license.",
+      "excluded_claims": []
     }
   }
 }

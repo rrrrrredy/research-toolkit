@@ -19,6 +19,7 @@ CHECKS = (
     'scripts/check_version.py --self-test',
     'scripts/run_dsh_evals.py validate',
     'scripts/check_eval_source_integrity.py',
+    'scripts/check_hydrate_source_packs.py',
     'scripts/check_source_policy_contract.py',
     'scripts/check_source_extraction.py',
     'scripts/check_regression_fixtures.py',
@@ -46,6 +47,7 @@ CHECKS = (
     'scripts/check_blinded_evals.py',
     'scripts/check_blinded_protocol_v2.py',
     'scripts/check_judge_calibration.py --self-test',
+    'scripts/check_judge_calibration_v4.py --self-test',
     'scripts/check_live_execution.py',
     'scripts/check_feedback_probes.py',
 )
