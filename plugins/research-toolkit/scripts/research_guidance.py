@@ -45,6 +45,7 @@ METHODS = {
     'evidence': ('references/research-standard.md', ['evidence', 'source-safety']),
     'analyze': ('references/research-standard.md', ['research-loop', 'lenses']),
     'write': ('references/writing-style.md', ['writing', 'language-style']),
+    'writing-examples': ('references/writing-style.md', ['writing-examples']),
     'review': ('references/subagents-and-review-loop.md', ['review']),
     'audit': ('references/subagents-and-review-loop.md', ['audit']),
     'acceptance': ('references/subagents-and-review-loop.md', ['acceptance']),

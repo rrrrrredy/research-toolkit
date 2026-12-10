@@ -116,6 +116,8 @@ For CLI/MCP-managed tasks, use the source and claim fields in [§3](#3-state-sys
 Divide research where questions or evidence can be investigated independently. Keep the requested coverage and decide who will compare results. A useful contribution might be a verified fact, a calculation, an explanation or a passage. Share its sources, assumptions and unresolved issues in the existing work.
 
 Check a disputed definition or decisive calculation before other work relies on it. Independent questions can move ahead. The writer can combine results from several assignments in a single argument.
+
+Explain uneven evidence coverage and its conditions without forcing symmetry. Never fill gaps for one subject with facts about another.
 <!-- /method:units -->
 
 <!-- method:depth -->

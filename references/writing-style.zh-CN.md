@@ -27,8 +27,11 @@
 
 修订时改准原判断，沿着推理找到随之变化的结论。保留未受影响的分析、归属和可用链接。具体写出什么条件会改变答案，反复提醒“仍有局限”通常可以删去。
 
+不为字数或指标凑篇幅，有明确篇幅要求时在定向修订后重测实际字数。不得把增长预测写成已有需求或既成事实，缺失测量值标为未知。
+
 <!-- /method:writing -->
 
+<!-- method:writing-examples -->
 ## 研究段落的取舍示范
 
 以下取材于[归档中文报告](https://github.com/rrrrrredy/research-toolkit/tree/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/)。调整段落位置的建议是编辑示范，原稿保持原样。
@@ -40,6 +43,7 @@
 **在同一任务里比较。** 逐家介绍功能，读者还得自己拼出差异。[Personal Agent 修订稿](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/personal_agents_zh/final.md#L51-L58)把同一趟旅行交给千问、Manus 和 Gemini，比较谁能进入账户、能代办到哪一步、付款后拿什么核对。原有小节里就能把差异讲清楚。
 
 **把限定写进判断。** [推理预算算例](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/test_time_compute_zh/final.md#L143)中，只说“费用可能波动”没有交代决策后果。生成 7 个候选、工具重试 2 次就要 0.10020 美元。若每题硬上限是 0.10 美元，重试前要先扣除在途费用预留，能完成的候选数和对应成功率都会受影响。
+<!-- /method:writing-examples -->
 
 <!-- method:language-style -->
 ## 中文长文

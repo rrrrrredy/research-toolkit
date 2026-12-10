@@ -22,7 +22,7 @@ The task is the requested research deliverable. Additional databases, taxonomies
 4. Before consequential results become premises for dependent work, obtain relevant independent scrutiny. Update affected work when those premises or user instructions change; independent branches can proceed.
 5. Keep facts, source claims, interpretations, judgments and uncertainty distinct. Read required originals, preserve their conditions and carry consequential counterevidence into the argument.
 6. Choose analytical methods for the question, rather than copying a previous topic's structure. Develop the comparisons and mechanisms the reader needs; fulfill explicit depth and length requirements.
-7. Every complete research delivery requires seven content perspectives across three independent non-author groups, applicable domain review, an independent audit and a separate final acceptance context. Author checks cannot replace these responsibilities. Their methods and separation are defined in [subagents and review](subagents-and-review-loop.md).
+7. For `deep` and existing full workflows, three independent non-author groups cover seven perspectives, with specialist review as needed, independent audit and separate final acceptance. `standard` requires one independent exit check per delivery version. `review_only` seals the independent opinion byte for byte. See [independent roles](subagents-and-review-loop.md).
 8. Preserve original artifacts, substantive handoffs, review replies and failures. Repair confirmed defects in the actual text. Authors may respond to findings; the independent audit adjudicates consequential disputes and no-change decisions.
 9. Keep production history outside reader-facing prose unless requested. The report presents the research; the delivery statement accurately describes its scope, current state and material limitations.
 
@@ -46,7 +46,7 @@ Stages identify the current focus and support recovery; dependencies determine w
 | `draft` | Produce usable argument units; the named writer integrates ready contributions | The writing develops its question, preserves sources and conditions, and fits the evolving outline |
 | `review` | Independent reviewers inspect the actual assigned artifact and inputs | Required substantive coverage is present; findings are retained for correction and audit |
 | `revise` | Apply necessary fixes and reconcile affected dependencies | Current text and relevant independent findings agree; disputes and unfinished work remain visible |
-| `final` | Complete report, independent content review, audit and acceptance | Necessary corrections are resolved and the actual delivery satisfies effective requirements |
+| `final` | Deliver the report or sealed opinion | Full workflows pass audit and final acceptance. `standard` passes the current exit check. `review_only` preserves the exact opinion, even if negative |
 
 Managed `progress.json.status` remains `in_progress`, `paused`, `blocked` or `complete`; preserve the real stage and next action. `stage: final` with `status: complete` is reserved for accepted full delivery. A local milestone does not close the task.
 

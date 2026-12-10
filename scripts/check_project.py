@@ -6,6 +6,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKS = (
+    'scripts/check_markdown_links.py --self-test',
     'scripts/check_agent_matrix.py',
     'scripts/check_claim_consistency.py',
     'scripts/check_version.py --self-test',

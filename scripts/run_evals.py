@@ -906,7 +906,9 @@ def make_prompt(case: dict[str, Any], sources_by_id: dict[str, dict[str, Any]]) 
         source_instructions.append("final.md 使用读者可识别的来源标题和引用，不展示内部来源 ID。")
         review_lines = [
             "## 评审与修复",
-            "实际执行的研究与模型评测都提供真实任务和用户视角。新研究交付按 references/subagents-and-review-loop.zh-CN.md 完成各项独立内容视角、适用的领域专审、审计与最终验收；历史评测的单一评分结果不能替代当前研究交付职责。",
+            "实际执行的研究与模型评测都提供真实任务和用户视角。"
+            "按 references/subagents-and-review-loop.zh-CN.md 分档交付。`deep` 和既有完整流程须完成三组七视角独立评审、适用领域专审、独立审计与最终验收。"
+            "`standard` 每个交付版本做一次独立出口核查。`review_only` 按原字节封存独立意见。历史评分不能替代这些职责。",
             "评审须收到同一题目、当前报告、完整来源及必要出处信息。盲评只隐藏作者身份、私有 notes 和分组映射，不删除判断所需证据。分工、评审输入或验收标准变化时，对受影响部分针对性复验。",
             "仅在题目明确要求篇幅时测量对应范围。作者将确认的问题修入正文并另存版本，相关独立审阅者核查改文。保留首稿、原评审和失败，不对未修改稿件反复测试以取得通过。",
             "",
@@ -936,7 +938,11 @@ def make_prompt(case: dict[str, Any], sources_by_id: dict[str, dict[str, Any]]) 
         source_instructions.append("Use reader-facing source titles and citations in final.md; do not expose internal source ids.")
         review_lines = [
             "## Review and repair",
-            "Executed research and model evaluations provide real tasks and a user perspective. For new research delivery, follow references/subagents-and-review-loop.md for each independent content perspective, applicable domain review, audit and final acceptance. A historical evaluation's single scoring result does not replace current research-delivery responsibilities.",
+            "Executed research and model evaluations provide real tasks and a user perspective. "
+            "Follow references/subagents-and-review-loop.md. `deep` and existing full workflows require three independent groups "
+            "covering seven perspectives, applicable domain review, independent audit and final acceptance. "
+            "`standard` needs one independent exit check per delivery version. "
+            "`review_only` seals the independent opinion byte for byte. Historical scores cannot replace these duties.",
             "Give the reviewer the same task, current report, complete sources and necessary provenance. Blind review hides only author identity, private notes and condition mappings, not evidence needed for judgment. Changes to assignments, reviewer inputs or acceptance criteria require targeted revalidation.",
             "Measure length only where the task explicitly requires it. The author repairs confirmed defects in a separately saved version, and the relevant independent reviewers examine the revision. Preserve first drafts, original reviews and failures; do not repeatedly test unchanged reports for a pass.",
             "",

@@ -27,8 +27,11 @@ Keep terms stable when they refer to the same thing. If 62% of manual edits lack
 
 In a revision, correct the affected claim and follow its implications. Keep unaffected findings, attribution and working links. A useful caveat identifies what changes under which condition. Repeated assurances that a conclusion has limits can usually go.
 
+Avoid padding for a count or score and remeasure the text after targeted edits when length is specified. Keep growth forecasts distinct from actual demand or observed facts and mark missing measurements as unknown.
+
 <!-- /method:writing -->
 
+<!-- method:writing-examples -->
 ## Worked Choices in Research Prose
 
 These editorial examples use the [archived Chinese reports](https://github.com/rrrrrredy/research-toolkit/tree/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/). The suggested edits below leave the original manuscripts intact.
@@ -40,6 +43,7 @@ These editorial examples use the [archived Chinese reports](https://github.com/r
 **Bring the comparison together.** Separate feature descriptions leave readers to compare products themselves. In the [personal agent revision](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/personal_agents_zh/final.md#L51-L58), one travel request puts Qwen, Manus and Gemini side by side. Who can enter the booking account, who can act, and what evidence of payment comes back? The comparison fits within the existing section.
 
 **Put the exception where it changes the decision.** A general warning about variable costs adds little to the [inference budget](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/test_time_compute_zh/final.md#L143). With seven candidates and two retries, the example costs $0.10020. A strict $0.10 cap requires reserving in-flight costs before another attempt. The expected success rate can then change.
+<!-- /method:writing-examples -->
 
 <!-- method:language-style -->
 ## Chinese Longform Preferences

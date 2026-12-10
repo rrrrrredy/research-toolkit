@@ -19,7 +19,7 @@
 
 ## 九个工具何时用、何时可忽略
 
-统一入口支持为新建工具管理任务选档。原稿纯审用 `review_only`，限源报告或修订用 `standard`，广泛取证的深度研究用 `deep`。省略 `route` 沿用任务已有流程。[研究入口](conduct-research.zh-CN.md)
+统一入口支持为新建工具管理任务选档。原稿纯审用 `review_only`，限源报告或修订用 `standard`，广泛取证的深度研究用 `deep`。省略 `route` 沿用任务已有流程。[研究入口](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/conduct-research.zh-CN.md)
 
 下表适用于选择了本地任务管理的情况，MCP 与[共享 CLI](#只用-skill或使用-cli)均可使用。纯 Skill 保留相同研究和独立审阅职责，不必创建这些登记表或回执。
 
@@ -355,7 +355,7 @@ Agent 工具继续返回的审阅、审计或验收任务。摘要用于定位�
 
 ## 已验证的范围
 
-现有软件检查使用明确标注的合成材料，验证记录一致性、原始输入绑定、打包及 MCP 传输。真实 Agent 工具执行另有其来源、回复和结果。[评测现状](../evals/README.zh-CN.md)列出实际观察。
+现有软件检查使用明确标注的合成材料，验证记录一致性、原始输入绑定、打包及 MCP 传输。真实 Agent 工具执行另有其来源、回复和结果。[评测现状](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/README.zh-CN.md)列出实际观察。
 
 当前交付要求独立内容审阅、审计和验收。工具落实保存的完成契约，Agent 实际阅读并作出内容判断。旧回执按原契约保留，不写成当前验收。具体失败按[修复说明](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/failure-handling.zh-CN.md)接续受影响工作。
 

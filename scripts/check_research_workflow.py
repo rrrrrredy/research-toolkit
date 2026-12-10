@@ -18,6 +18,7 @@ from types import SimpleNamespace
 import uuid
 
 import check_historical_review as history
+import research_guidance as guide
 import research_workflow as workflow
 from review_runner import ReviewFailure, review_readiness, run_reviewer
 from task_storage import digest
@@ -1185,6 +1186,44 @@ def import_standard(workspace, task, prepared, response, *, host_task="standard-
 
 
 class RoutedWorkflowTests(unittest.TestCase):
+    def test_compact_status_defers_to_explicit_requests(self):
+        with tempfile.TemporaryDirectory() as folder:
+            workspace = Path(folder)
+            workflow.start(workspace, "case", BRIEF, route="standard")
+            compact = workflow.status(workspace, "case", compact=True)
+            self.assertEqual(compact["guidance"], [])
+            self.assertEqual(compact["available_methods"], list(guide.METHODS))
+            full = workflow.status(workspace, "case", compact=False)
+            self.assertTrue(full["guidance"])
+            self.assertEqual(full["guidance"], guide.guidance("collect")["guidance"])
+            for request, stage in [({"methods": ["depth"]}, "collect"),
+                                   ({"work": {"question": "Which shipments?"}}, "collect"),
+                                   ({"stage": "draft"}, "draft")]:
+                with self.subTest(request=request):
+                    result = workflow.status(workspace, "case", compact=True, **request)
+                    expected = guide.guidance(stage, methods=request.get("methods"))
+                    self.assertTrue(result["guidance"])
+                    self.assertEqual(result["guidance"], expected["guidance"])
+            for value in ("true", 1, None):
+                with self.subTest(compact=value), self.assertRaisesRegex(ValueError, "compact"):
+                    workflow.status(workspace, "case", compact=value)
+
+    def test_method_index_and_opt_in_examples(self):
+        self.assertEqual(guide.method_index("draft"), {
+            "stage": "draft", "guidance": [], "available_methods": list(guide.METHODS)})
+        with self.assertRaisesRegex(ValueError, "stage"):
+            guide.method_index("unknown")
+        for language, heading in [("en", "## Worked Choices in Research Prose"),
+                                  ("zh", "## 研究段落的取舍示范")]:
+            with self.subTest(language=language):
+                examples = guide.guidance("draft", language, methods=["writing-examples"])
+                content = examples["guidance"][0]["content"]
+                self.assertIn(heading, content)
+                self.assertEqual(content.count("\n**"), 4)
+                for stage in ("draft", "revise"):
+                    for item in guide.guidance(stage, language)["guidance"]:
+                        self.assertNotIn(heading, item["content"])
+
     def test_cli_route_defaults_and_resume_preserve_legacy(self):
         with tempfile.TemporaryDirectory() as folder:
             workspace = Path(folder)

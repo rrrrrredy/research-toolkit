@@ -34,7 +34,7 @@ The writer checks the complete argument against the contributions and originals.
 
 ## Report Use and Expression Review Gate
 
-After substantive revisions have stabilized, two separate independent agents examine the complete report: one for reader usefulness and one for natural expression. Apply their [assigned methods](subagents-and-review-loop.md#assign-work-by-perspective) to the actual reader-facing prose. Repair concrete defects while preserving facts, conditions and analytical depth. Author editing prepares this work; it does not replace either perspective.
+In the [three parallel groups](subagents-and-review-loop.md#assign-work-by-perspective), the requirements group checks reader usefulness and the process language group checks natural expression. Both read the complete report. No extra reviewers are needed. Preserve facts, conditions and analytical depth when correcting defects.
 
 ## Review Validity and Sampling
 
@@ -50,7 +50,7 @@ A separate final acceptance context reads the current complete report and confir
 - Required reading and object coverage are complete; the report provides the explanations, comparisons and depth the question needs.
 - Important statements, citations and qualifications retain their meaning across prose, tables and conclusions.
 - The text serves its reader; production records remain outside it unless requested.
-- All seven perspectives across the three independent groups, applicable domain review and independent audit are complete for the current result, with necessary fixes checked in the actual text.
+- Verify three groups, seven perspectives, applicable specialist review, independent audit and current fixes for `deep` and existing full workflows. `standard` needs one independent exit check per version. `review_only` seals the exact bytes of the independent opinion.
 - Acceptance findings and any consequential sample checks are resolved, and the delivery statement matches the actual artifact and remaining evidence limitations.
 
 Use the [final acceptance method](subagents-and-review-loop.md#stage-scheduling-and-acceptance). An acceptor's PASS cannot replace a missing assignment or an author's unsupported claim that a fix was applied.
