@@ -1,0 +1,476 @@
+{
+  "b1_measured_offline": {
+    "base_commit": "b9a690b471d1e4f6d8a166dd33b38b00ed951faa",
+    "branch": "feat/p0-2-eval-replay-baseline",
+    "environment": "macOS, CPython 3.13.2, offline synthetic host replies, fixed UUID sequence and UTC clock",
+    "units": "UTF-8, text files with LF. Raw decorated tool __doc__ via AST. JSON ensure_ascii=False with separators comma/colon or indent=2, excluding terminal print newline. Absolute prefixes replaced by $WORKSPACE and $TOOLKIT.",
+    "fixtures": "A empty start through final. B deep: 30 local synthetic sources, 50 claims, two saved analysis units; full-report reviews, audit, blind and reconciliation. False/True in status = compact, in review = include_assignment (first prepare then same-plan re-entry).",
+    "counts": "Per operation: csv.DictReader constructions, sha256_file and host_review.assignment calls, shutil.copytree calls including recursion and outermost roots, bytes sent to copyfile within those trees. Unprofiled finish on a separate identical copy. Timing is observational only.",
+    "cap_rule": "Integer floor(1.02 * measured); ceilings may only be lowered. No timing threshold.",
+    "finish_ms_observation": 400.468,
+    "metrics": {
+      "files": {
+        "skills": {
+          "SKILL.md": 7930,
+          "SKILL.zh-CN.md": 6641
+        },
+        "references": {
+          "gotchas.md": 6331,
+          "gotchas.zh-CN.md": 3702,
+          "horizontal-vertical-analysis.md": 4381,
+          "horizontal-vertical-analysis.zh-CN.md": 3240,
+          "optional-analysis-lenses.md": 8315,
+          "optional-analysis-lenses.zh-CN.md": 6272,
+          "postmortem-lessons.md": 4452,
+          "postmortem-lessons.zh-CN.md": 3627,
+          "quality-gates.md": 5964,
+          "quality-gates.zh-CN.md": 4635,
+          "research-standard.md": 18282,
+          "research-standard.zh-CN.md": 13771,
+          "research-workflow.md": 24128,
+          "research-workflow.zh-CN.md": 18993,
+          "subagents-and-review-loop.md": 16336,
+          "subagents-and-review-loop.zh-CN.md": 13099,
+          "task-continuity.md": 7026,
+          "task-continuity.zh-CN.md": 5416,
+          "writing-style.md": 5630,
+          "writing-style.zh-CN.md": 5058
+        },
+        "reference_bytes": 178658,
+        "mcp_docstrings": {
+          "research_start": 1124,
+          "research_save": 3982,
+          "research_check_updates": 413,
+          "research_status": 3010,
+          "research_guide": 542,
+          "research_review": 3513,
+          "research_finish": 1119,
+          "research_check_draft": 463,
+          "research_check_reviewer": 94
+        },
+        "mcp_bytes": 14260
+      },
+      "responses": {
+        "A.start": {
+          "compact_json": 8838,
+          "indent_2": 9253
+        },
+        "A.status.brief.False": {
+          "compact_json": 8349,
+          "indent_2": 8760
+        },
+        "A.status.brief.True": {
+          "compact_json": 1771,
+          "indent_2": 2129
+        },
+        "A.status.collect.False": {
+          "compact_json": 8911,
+          "indent_2": 9445
+        },
+        "A.status.collect.True": {
+          "compact_json": 2180,
+          "indent_2": 2611
+        },
+        "A.status.analyze.False": {
+          "compact_json": 9236,
+          "indent_2": 10111
+        },
+        "A.status.analyze.True": {
+          "compact_json": 2789,
+          "indent_2": 3602
+        },
+        "A.status.draft.False": {
+          "compact_json": 5912,
+          "indent_2": 6778
+        },
+        "A.status.draft.True": {
+          "compact_json": 2783,
+          "indent_2": 3596
+        },
+        "A.status.revise.False": {
+          "compact_json": 13078,
+          "indent_2": 13994
+        },
+        "A.status.revise.True": {
+          "compact_json": 2786,
+          "indent_2": 3599
+        },
+        "A.status.review.False": {
+          "compact_json": 26279,
+          "indent_2": 28129
+        },
+        "A.status.review.True": {
+          "compact_json": 19117,
+          "indent_2": 20914
+        },
+        "A.status.final.False": {
+          "compact_json": 26357,
+          "indent_2": 28540
+        },
+        "A.status.final.True": {
+          "compact_json": 20258,
+          "indent_2": 22388
+        },
+        "B.start": {
+          "compact_json": 8554,
+          "indent_2": 9037
+        },
+        "B.save": {
+          "compact_json": 36027,
+          "indent_2": 48828
+        },
+        "B.status.draft.False": {
+          "compact_json": 38590,
+          "indent_2": 50680
+        },
+        "B.status.draft.True": {
+          "compact_json": 35461,
+          "indent_2": 47498
+        },
+        "B.review.False": {
+          "compact_json": 2696,
+          "indent_2": 3243
+        },
+        "B.review.True": {
+          "compact_json": 189230,
+          "indent_2": 203738
+        },
+        "B.status.review.False": {
+          "compact_json": 61166,
+          "indent_2": 74311
+        },
+        "B.status.review.True": {
+          "compact_json": 54004,
+          "indent_2": 67096
+        },
+        "B.review.completed": {
+          "compact_json": 863,
+          "indent_2": 1032
+        },
+        "B.status.reviewed.False": {
+          "compact_json": 61166,
+          "indent_2": 74311
+        },
+        "B.status.reviewed.True": {
+          "compact_json": 54004,
+          "indent_2": 67096
+        },
+        "B.finish": {
+          "compact_json": 1136,
+          "indent_2": 1456
+        },
+        "B.status.final.False": {
+          "compact_json": 61245,
+          "indent_2": 74723
+        },
+        "B.status.final.True": {
+          "compact_json": 55146,
+          "indent_2": 68571
+        }
+      },
+      "operations": {
+        "save": {
+          "csv_parses": 242,
+          "sha256_file": 103,
+          "assignment": 0,
+          "copytree": 0,
+          "copytree_roots": 0,
+          "copied_bytes": 0
+        },
+        "review.False": {
+          "csv_parses": 244,
+          "sha256_file": 190,
+          "assignment": 3,
+          "copytree": 0,
+          "copytree_roots": 0,
+          "copied_bytes": 0
+        },
+        "review.True": {
+          "csv_parses": 244,
+          "sha256_file": 192,
+          "assignment": 3,
+          "copytree": 0,
+          "copytree_roots": 0,
+          "copied_bytes": 0
+        },
+        "review.completed": {
+          "csv_parses": 244,
+          "sha256_file": 234,
+          "assignment": 15,
+          "copytree": 0,
+          "copytree_roots": 0,
+          "copied_bytes": 0
+        },
+        "finish": {
+          "csv_parses": 160,
+          "sha256_file": 550,
+          "assignment": 30,
+          "copytree": 23,
+          "copytree_roots": 1,
+          "copied_bytes": 464551
+        }
+      },
+      "report_bytes": 15707
+    },
+    "ceilings": {
+      "files": {
+        "skills": {
+          "SKILL.md": 8088,
+          "SKILL.zh-CN.md": 6773
+        },
+        "references": {
+          "gotchas.md": 6457,
+          "gotchas.zh-CN.md": 3776,
+          "horizontal-vertical-analysis.md": 4468,
+          "horizontal-vertical-analysis.zh-CN.md": 3304,
+          "optional-analysis-lenses.md": 8481,
+          "optional-analysis-lenses.zh-CN.md": 6397,
+          "postmortem-lessons.md": 4541,
+          "postmortem-lessons.zh-CN.md": 3699,
+          "quality-gates.md": 6083,
+          "quality-gates.zh-CN.md": 4727,
+          "research-standard.md": 18647,
+          "research-standard.zh-CN.md": 14046,
+          "research-workflow.md": 24610,
+          "research-workflow.zh-CN.md": 19372,
+          "subagents-and-review-loop.md": 16662,
+          "subagents-and-review-loop.zh-CN.md": 13360,
+          "task-continuity.md": 7166,
+          "task-continuity.zh-CN.md": 5524,
+          "writing-style.md": 5742,
+          "writing-style.zh-CN.md": 5159
+        },
+        "reference_bytes": 182231,
+        "mcp_docstrings": {
+          "research_start": 1146,
+          "research_save": 4061,
+          "research_check_updates": 421,
+          "research_status": 3070,
+          "research_guide": 552,
+          "research_review": 3583,
+          "research_finish": 1141,
+          "research_check_draft": 472,
+          "research_check_reviewer": 95
+        },
+        "mcp_bytes": 14545
+      },
+      "responses": {
+        "A.start": {
+          "compact_json": 9014,
+          "indent_2": 9438
+        },
+        "A.status.brief.False": {
+          "compact_json": 8515,
+          "indent_2": 8935
+        },
+        "A.status.brief.True": {
+          "compact_json": 1806,
+          "indent_2": 2171
+        },
+        "A.status.collect.False": {
+          "compact_json": 9089,
+          "indent_2": 9633
+        },
+        "A.status.collect.True": {
+          "compact_json": 2223,
+          "indent_2": 2663
+        },
+        "A.status.analyze.False": {
+          "compact_json": 9420,
+          "indent_2": 10313
+        },
+        "A.status.analyze.True": {
+          "compact_json": 2844,
+          "indent_2": 3674
+        },
+        "A.status.draft.False": {
+          "compact_json": 6030,
+          "indent_2": 6913
+        },
+        "A.status.draft.True": {
+          "compact_json": 2838,
+          "indent_2": 3667
+        },
+        "A.status.revise.False": {
+          "compact_json": 13339,
+          "indent_2": 14273
+        },
+        "A.status.revise.True": {
+          "compact_json": 2841,
+          "indent_2": 3670
+        },
+        "A.status.review.False": {
+          "compact_json": 26804,
+          "indent_2": 28691
+        },
+        "A.status.review.True": {
+          "compact_json": 19499,
+          "indent_2": 21332
+        },
+        "A.status.final.False": {
+          "compact_json": 26884,
+          "indent_2": 29110
+        },
+        "A.status.final.True": {
+          "compact_json": 20663,
+          "indent_2": 22835
+        },
+        "B.start": {
+          "compact_json": 8725,
+          "indent_2": 9217
+        },
+        "B.save": {
+          "compact_json": 36747,
+          "indent_2": 49804
+        },
+        "B.status.draft.False": {
+          "compact_json": 39361,
+          "indent_2": 51693
+        },
+        "B.status.draft.True": {
+          "compact_json": 36170,
+          "indent_2": 48447
+        },
+        "B.review.False": {
+          "compact_json": 2749,
+          "indent_2": 3307
+        },
+        "B.review.True": {
+          "compact_json": 193014,
+          "indent_2": 207812
+        },
+        "B.status.review.False": {
+          "compact_json": 62389,
+          "indent_2": 75797
+        },
+        "B.status.review.True": {
+          "compact_json": 55084,
+          "indent_2": 68437
+        },
+        "B.review.completed": {
+          "compact_json": 880,
+          "indent_2": 1052
+        },
+        "B.status.reviewed.False": {
+          "compact_json": 62389,
+          "indent_2": 75797
+        },
+        "B.status.reviewed.True": {
+          "compact_json": 55084,
+          "indent_2": 68437
+        },
+        "B.finish": {
+          "compact_json": 1158,
+          "indent_2": 1485
+        },
+        "B.status.final.False": {
+          "compact_json": 62469,
+          "indent_2": 76217
+        },
+        "B.status.final.True": {
+          "compact_json": 56248,
+          "indent_2": 69942
+        }
+      },
+      "operations": {
+        "save": {
+          "csv_parses": 246,
+          "sha256_file": 105,
+          "assignment": 0,
+          "copytree": 0,
+          "copytree_roots": 0,
+          "copied_bytes": 0
+        },
+        "review.False": {
+          "csv_parses": 248,
+          "sha256_file": 193,
+          "assignment": 3,
+          "copytree": 0,
+          "copytree_roots": 0,
+          "copied_bytes": 0
+        },
+        "review.True": {
+          "csv_parses": 248,
+          "sha256_file": 195,
+          "assignment": 3,
+          "copytree": 0,
+          "copytree_roots": 0,
+          "copied_bytes": 0
+        },
+        "review.completed": {
+          "csv_parses": 248,
+          "sha256_file": 238,
+          "assignment": 15,
+          "copytree": 0,
+          "copytree_roots": 0,
+          "copied_bytes": 0
+        },
+        "finish": {
+          "csv_parses": 163,
+          "sha256_file": 561,
+          "assignment": 30,
+          "copytree": 23,
+          "copytree_roots": 1,
+          "copied_bytes": 473842
+        }
+      },
+      "report_bytes": 16021
+    },
+    "suite_observation": {
+      "checks": 38,
+      "serial_seconds": 119.898,
+      "jobs_4_seconds": 52.351,
+      "failed_in_both": [
+        "scripts/check_saved_contracts.py",
+        "scripts/check_mcp_contract.py"
+      ],
+      "note": "One local run per mode. Both ran all commands. The saved-contract failure is a compatibility regression. MCP is unavailable. Timings are not limits."
+    }
+  },
+  "b0_vs_b1_diff_note": {
+    "B0": "c1b668fccb09436e604d9ff4fd8b983510fb3bea",
+    "B1": "b9a690b471d1e4f6d8a166dd33b38b00ed951faa",
+    "scope": "Core workflow, host review, route, record, storage and delivery implementations are byte-identical. Packaged runtime differs in research_guidance.py (writing-examples registration). Documentation, guidance text, links, eval prompt, calibration notes and checks also changed. B1 response sizes cannot be attributed to B0."
+  },
+  "archived_reference_metrics": {
+    "tag": "archive/pre-cleanup-2026-12",
+    "commit": "b88f513860b339c596ca1dafa0b3fe3917a6aa3e",
+    "december": {
+      "source": "docs/markdown/case-study/workflow-evaluation-2026-12/index.md",
+      "author_units": 130,
+      "models": [
+        "deepseek-flash",
+        "glm-5.4",
+        "kimi-k3.1-pro",
+        "LongCat-2.5"
+      ],
+      "batches": {
+        "probe_v4": 96,
+        "R6": 5,
+        "R7": 27,
+        "R8": 2
+      },
+      "delivered": {
+        "probe_v4": 60,
+        "R6": 4,
+        "R7": 23,
+        "R8": 2
+      },
+      "limitations": "Experimental v4. R6/R8 retest known failures. Probe: 104 valid blinded readings of 52 completed pairs. Units are not independent questions or a current five-model baseline."
+    },
+    "november": {
+      "source": "evals/studies/2026-11-09-long-research/reports/*/delivery/",
+      "contract": 2,
+      "reports": 15,
+      "questions": 13,
+      "reports_with_full_major": 4,
+      "full_major": 5,
+      "unit_major": 1,
+      "limitations": "Count major finding records by scope in logs/review.jsonl, including repaired versions. Translations share questions. No current model quality or efficacy inference."
+    },
+    "gpai": {
+      "source": "docs/case-study/v3-review/live/receipt.json",
+      "scope": "Separate grouped review and delivery case, excluded from the fifteen reports and December units."
+    }
+  }
+}

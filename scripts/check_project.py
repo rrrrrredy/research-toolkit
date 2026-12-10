@@ -1,11 +1,18 @@
-"""Run the repository checks with Python 3.11+ and requirements-mcp.txt."""
+"""Run isolated repository checks with Python 3.11+ and requirements-mcp.txt."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
+from time import perf_counter
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKS = (
+    'scripts/check_saved_contracts.py',
+    'scripts/check_context_budgets.py',
+    'scripts/check_optimized_runtime.py',
     'scripts/check_markdown_links.py --self-test',
     'scripts/check_agent_matrix.py',
     'scripts/check_claim_consistency.py',
@@ -44,14 +51,49 @@ CHECKS = (
 )
 
 
+def run_check(command):
+    start = perf_counter()
+    # Repository inputs are read-only. Build/version mutations use fixture copies,
+    # loopback servers bind port 0, and the MCP artifact sink is private per check.
+    try:
+        with tempfile.TemporaryDirectory(prefix="rt-", dir=os.getenv("IRF_TEST_TMPDIR")) as tmp:
+            folder = str(Path(tmp).resolve())
+            env = dict(os.environ, TMPDIR=folder, TEMP=folder, TMP=folder, IRF_TEST_TMPDIR=folder,
+                       PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1", RESEARCH_TOOLKIT_TELEMETRY="off",
+                       RESEARCH_TOOLKIT_REVIEW_CONFIG="", RESEARCH_TOOLKIT_REVIEW_BACKEND="",
+                       RESEARCH_TOOLKIT_USAGE_HOME=str(Path(folder) / "usage"))
+            env.setdefault("IRF_TEST_ARTIFACT_DIR", str(Path(folder) / "artifacts"))
+            result = subprocess.run([sys.executable, *command.split()], cwd=ROOT, env=env,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            code, output = result.returncode, result.stdout.decode("utf-8", errors="backslashreplace")
+    except OSError as exc:
+        code, output = 1, str(exc)
+    return code, output, perf_counter() - start
+
+
 def main():
-    env = {**os.environ, "PYTHONUTF8": "1", "RESEARCH_TOOLKIT_TELEMETRY": "off"}
-    for command in CHECKS:
-        print("+ " + command, flush=True)
-        result = subprocess.run([sys.executable, *command.split()], cwd=ROOT, env=env)
-        if result.returncode:
-            return result.returncode
-    return 0
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--serial", action="store_true")
+    mode.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1))
+    args = parser.parse_args()
+    if args.jobs < 1 or not __debug__:
+        parser.error("Use positive --jobs and run the checker without -O.")
+    jobs = 1 if args.serial else args.jobs
+    start = perf_counter()
+    failed = []
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        pending = {pool.submit(run_check, cmd): cmd for cmd in CHECKS}
+        for future in as_completed(pending):
+            command = pending[future]
+            code, output, elapsed = future.result()
+            print(f"+ {command} [exit={code} {elapsed:.3f}s]\n{output.rstrip()}", flush=True)
+            if code:
+                failed.append(command)
+    print(f"{len(CHECKS)-len(failed)}/{len(CHECKS)} passed, jobs={jobs}, total={perf_counter()-start:.3f}s")
+    for command in sorted(failed):
+        print("FAILED:", command)
+    return int(bool(failed))
 
 
 if __name__ == "__main__":
