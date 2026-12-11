@@ -4,8 +4,10 @@ import hashlib
 import http.client
 import json
 import os
+from pathlib import Path
 import re
 import signal
+import ssl
 import tempfile
 import time
 from urllib.parse import urlsplit
@@ -107,10 +109,40 @@ def deadline(seconds):
         signal.signal(signal.SIGALRM, old)
 
 
+def tls_context():
+    context = ssl.create_default_context()
+    system_ca = Path("/etc/ssl/cert.pem")
+    if not context.cert_store_stats()["x509_ca"] and system_ca.is_file():
+        context.load_verify_locations(cafile=str(system_ca))
+    return context
+
+
+def model_matches(model, actual):
+    return actual == model or (model == MODELS[-1] and isinstance(actual, str)
+                               and actual.startswith(model + "-") and len(actual) > len(model) + 1)
+
+
+def diagnostic(value, *, message=False):
+    if not isinstance(value, (str, int)) or isinstance(value, bool):
+        return None
+    text = str(value)
+    # Never retain a header dump, authorization value, URL credential or key fragment.
+    if re.search(r"(?i)\b(?:bearer|basic|authorization|cookie|api[-_ ]?key|request[-_ ]?headers?)\b"
+                 r"|(?im:^[ \t]*[\w-]+:[ \t]+)|://[^/\s]+@|[?&](?:key|token)=", text):
+        return "[redacted]"
+    try:
+        guard(text)
+    except Halt:
+        return "[redacted]"
+    if message:
+        return guard(text[:240])
+    return text if re.fullmatch(r"[a-zA-Z0-9_.\[\]-]{1,100}", text) else None
+
+
 def post(model, body, timeout):
     host, path, key = endpoint(model)
     # Direct TLS. Never follow a redirect, consult ambient proxies or log headers.
-    conn = http.client.HTTPSConnection(host, timeout=timeout)
+    conn = http.client.HTTPSConnection(host, timeout=timeout, context=tls_context())
     try:
         conn.request("POST", path, body, {"Authorization": "Bearer " + key, "Content-Type": "application/json"})
         with conn.getresponse() as response:
@@ -122,8 +154,9 @@ def post(model, body, timeout):
 def parse_reply(status, raw, model, probe):
     if len(raw) > MAX_REPLY:
         raise ValueError
-    reply = strict(guard(raw.decode()))
-    guard(canonical(reply))
+    reply = strict(raw.decode())
+    if status == 200:
+        guard(canonical(reply))
     if not isinstance(reply, dict):
         raise ValueError
     usage = reply.get("usage")
@@ -141,18 +174,18 @@ def parse_reply(status, raw, model, probe):
                                        if isinstance(details, dict) else None),
                tokens=total if valid else None, billing="known" if valid else "unknown_billing")
     if status != 200:
-        # Provider error bodies may echo credentials. Retain only a constrained error class.
         error = reply.get("error")
-        code = error.get("code") if isinstance(error, dict) else None
-        if code is not None and re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", str(code)):
-            row["provider_code"] = str(code)
+        error = error if isinstance(error, dict) else reply
+        for key in ("type", "param", "code", "message"):
+            row["provider_" + key] = diagnostic(error.get(key), message=key == "message")
+        guard(canonical(row))
         return row
     choices = reply.get("choices")
     choice = choices[0] if isinstance(choices, list) and choices and isinstance(choices[0], dict) else {}
     message = choice.get("message") or {}
     content = message.get("content") if isinstance(message, dict) else None
     row.update(response=reply, finish=choice.get("finish_reason"))
-    if actual != model:
+    if not model_matches(model, actual):
         row["error"] = "model_mismatch"
     elif not valid:
         row["error"] = "invalid_usage"
@@ -180,7 +213,8 @@ HTTP_ERRORS = {400: "bad_request", 401: "authentication", 403: "forbidden", 404:
 
 class Ledger:
     """A durable reservation precedes every transmission. A crash never authorizes a replay."""
-    def __init__(self, root, fingerprint):
+    def __init__(self, root, fingerprint, *, previous=None):
+        self.previous = previous
         self.root = root
         self.rows = {}
         self.fingerprint = fingerprint
@@ -199,7 +233,8 @@ class Ledger:
         save(dest, row)
 
     def pool(self, pool):
-        return [r for r in self.rows.values() if r["pool"] == pool]
+        prior = self.previous.pool(pool) if self.previous else []
+        return prior + [r for r in self.rows.values() if r["pool"] == pool]
 
     def unit(self, unit):
         return [r for r in self.rows.values() if r["unit"] == unit]
@@ -262,6 +297,9 @@ class Ledger:
             row["error"] = HTTP_ERRORS.get(status, "invalid_response")
         if status is not None:
             row["http"] = status
+            if status != 200:
+                for field in ("provider_type", "provider_param", "provider_code", "provider_message"):
+                    row.setdefault(field, None)
         if row.get("error") == "disconnected":
             row["billing"] = "unknown_billing"
         row["seconds"] = round(time.monotonic() - start, 6)
@@ -282,4 +320,3 @@ def content(row):
     if row.get("error"):
         return ""
     return row["response"]["choices"][0]["message"].get("content") or ""
-

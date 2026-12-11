@@ -14,12 +14,15 @@ import zipfile
 import check_judge_calibration_v4 as v4
 from benchmark_metrics import ANCHORS, METRICS, METHODS, assess, comparison, summarize
 from benchmark_transport import (Halt, UnitLimit, Ledger, LIMITS, MODELS, PROVIDERS, canonical, content,
-                                 endpoint, guard, read, save, sha, strict, totals)
+                                 endpoint, guard, model_matches, read, save, sha, strict, totals)
 from task_lock import task_lock
 
 ROOT = Path(__file__).resolve().parents[1]
 EVAL = ROOT / "evals"
-RUN = EVAL / "runs/p0-3b-baseline"
+PREVIOUS = EVAL / "runs/p0-3b-baseline"
+RUN = EVAL / "runs/p0-3b-baseline-v2"
+PRIOR_PROTOCOL = "6ddb32207a9f4b30d07b47ff7b80e911c251d70ca1ed3fa000f4d07dbafeb47f"
+PRIOR_RECORDS = "b66bbcd92114c8b22fad8301fedfd1e4f0cf524f9245f0345838d68236b39746"
 PROTOCOL = EVAL / "benchmark_protocol.json"
 SUMMARY = EVAL / "baseline_p0_3b_summary.json"
 B0 = "c1b668fccb09436e604d9ff4fd8b983510fb3bea"
@@ -39,7 +42,7 @@ EXIT = ("Independent standard reviewer. Follow the packet instructions. Return o
         "Provide coverage for all non-inline targets and requirements={} if none are active.")
 JUDGE = "Apply the enclosed rubric to the anonymous reports. Return only the requested JSON object."
 REVISE = "Replace the entire draft, addressing the verified review findings. Keep the original brief and evidence."
-CAPS = {"probe": 1, "author": 12288, "exit": 4096, "judge": 4096}
+CAPS = {"probe": 16, "author": 16384, "exit": 8192, "judge": 8192}
 SHARED = 6
 
 
@@ -94,10 +97,14 @@ def protocol(src):
     manifest, _ = v4.verify_pack()
     cases = inputs()
     prompts = methods(src)
-    return dict(version="P0.3b-1", models={m: {"host": h, "output_field": field}
+    return dict(version="P0.3b-2", models={m: {"host": h, "output_field": field}
                 for m, (_, h, field) in PROVIDERS.items()}, budgets=LIMITS, max_output_tokens=CAPS,
-                probe="One user digit per provider, one completion token, no retry. Under USD 0.02 target. "
-                      "Exact model and valid metering required. Charge to judge pool.",
+                probe="One digit, at most 16 completion tokens. No automatic retries. Require valid usage and "
+                      "exact identity or an OpenAI snapshot prefixed with the requested ID and a hyphen.",
+                continuation=dict(protocol_sha256=PRIOR_PROTOCOL, records_sha256=PRIOR_RECORDS,
+                                  judge_reserved_or_used=1400, reuse_probes=list(MODELS[:-1]),
+                                  rule="Import the four verified domestic identities and account for all six "
+                                       "prior attempts once. Only probe OpenAI again in this continuation."),
                 source_scope="Four frozen synthetic workflow exercises. No public factual inference.",
                 dev_slice=[dict(path="evals/" + rel, case_id=c["case_id"], pack=c["source_pack"],
                                 case_sha256=sha(canonical(c)), common_input_sha256=sha(canonical(p)))
@@ -186,22 +193,42 @@ def chat(system, packet):
     return [dict(role="system", content=system), dict(role="user", content=canonical(packet))]
 
 
+def prior_ledger():
+    prior = Ledger(PREVIOUS, PRIOR_PROTOCOL)
+    digest = sha(canonical({name: row["record_sha256"] for name, row in prior.rows.items()}))
+    if digest != PRIOR_RECORDS or prior.summary()["judge"]["reserved_or_used"] != 1400:
+        raise Halt("prior_ledger_changed")
+    return prior
+
+
 def probe_table(book):
     fields = ("model", "http", "endpoint", "actual_model", "tokens", "usage", "billing", "error",
-              "provider_code", "seconds", "cached_tokens", "finish")
-    return [{k: r[k] for k in fields if k in r} for r in book.rows.values() if r["id"].startswith("probe_")]
+              "provider_type", "provider_param", "provider_code", "provider_message",
+              "seconds", "cached_tokens", "finish", "output_limit")
+    result = []
+    for i, model in enumerate(MODELS):
+        prior = book.previous if model != MODELS[-1] else None
+        row = (prior or book).rows.get(f"probe_{i}")
+        if row:
+            result.append(dict(reused=bool(prior), **{k: row[k] for k in fields if k in row}))
+    return result
 
 
 def probes(book, live):
     for i, model in enumerate(MODELS):
         name = f"probe_{i}"
-        if not live and name not in book.rows:
+        prior = book.previous if model != MODELS[-1] else None
+        ledger = prior or book
+        if (prior or not live) and name not in ledger.rows:
             raise Halt("probe_required")
-        row = book.call(name, model, [{"role": "user", "content": "1"}], CAPS["probe"], probe=True)
+        # Calling an existing id validates its original request hash without dispatch.
+        cap = 1 if prior else CAPS["probe"]
+        row = ledger.call(name, model, [{"role": "user", "content": "1"}], cap, probe=True)
         host, path, _ = endpoint(model)
         if row["endpoint"] != host + path:
             raise Halt("endpoint_changed")
-        if row["error"] or row["actual_model"] != model or row["billing"] != "known":
+        if (row["error"] or row.get("http") != 200 or not model_matches(model, row.get("actual_model"))
+                or row["billing"] != "known"):
             raise Halt(row.get("error") or "probe_failed")
 
 
@@ -385,7 +412,8 @@ def stage(mode, root=RUN, summary_path=SUMMARY):
         if protocol(src) != frozen:
             raise Halt("protocol_drift")
         fingerprint = sha(canonical(frozen))
-        book = Ledger(root, fingerprint)
+        previous = prior_ledger() if root == RUN else None
+        book = Ledger(root, fingerprint, previous=previous)
         status = dict(mode=mode, protocol_sha256=fingerprint, complete=False)
         try:
             probes(book, mode == "probe")
@@ -399,6 +427,8 @@ def stage(mode, root=RUN, summary_path=SUMMARY):
             raise
         finally:
             status.update(budget=book.summary(), probes=probe_table(book))
+            if previous:
+                status["included_prior_budget"] = previous.summary()
             if (root / "calibration.json").is_file():
                 status["calibration"] = read(root / "calibration.json")
             save(root / "status.json", status)
@@ -410,7 +440,7 @@ def main():
     parser.add_argument("--mode", choices=("probe", "calibrate", "baseline"), required=True)
     args = parser.parse_args()
     try:
-        if not __debug__ or not git("check-ignore", "evals/runs/p0-3b-baseline/status.json"):
+        if not __debug__ or not git("check-ignore", str((RUN / "status.json").relative_to(ROOT))):
             raise Halt("unsafe_runtime")
         print(guard(canonical(stage(args.mode))))
         return 0
@@ -424,4 +454,3 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

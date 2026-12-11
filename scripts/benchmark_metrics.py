@@ -205,4 +205,3 @@ def summarize(units, pairs):
                           for method in METHODS[1:]}
         result[model] = stats
     return result
-

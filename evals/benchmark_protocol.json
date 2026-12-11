@@ -1,5 +1,5 @@
 {
-  "version": "P0.3b-1",
+  "version": "P0.3b-2",
   "models": {
     "deepseek-v4-pro": {
       "host": "api.deepseek.com",
@@ -30,12 +30,24 @@
     "judge": 1500000
   },
   "max_output_tokens": {
-    "probe": 1,
-    "author": 12288,
-    "exit": 4096,
-    "judge": 4096
+    "probe": 16,
+    "author": 16384,
+    "exit": 8192,
+    "judge": 8192
   },
-  "probe": "One user digit per provider, one completion token, no retry. Under USD 0.02 target. Exact model and valid metering required. Charge to judge pool.",
+  "probe": "One digit, at most 16 completion tokens. No automatic retries. Require valid usage and exact identity or an OpenAI snapshot prefixed with the requested ID and a hyphen.",
+  "continuation": {
+    "protocol_sha256": "6ddb32207a9f4b30d07b47ff7b80e911c251d70ca1ed3fa000f4d07dbafeb47f",
+    "records_sha256": "b66bbcd92114c8b22fad8301fedfd1e4f0cf524f9245f0345838d68236b39746",
+    "judge_reserved_or_used": 1400,
+    "reuse_probes": [
+      "deepseek-v4-pro",
+      "kimi-k3.1-pro",
+      "glm-5.4",
+      "LongCat-2.5"
+    ],
+    "rule": "Import the four verified domestic identities and account for all six prior attempts once. Only probe OpenAI again in this continuation."
+  },
   "source_scope": "Four frozen synthetic workflow exercises. No public factual inference.",
   "dev_slice": [
     {
@@ -146,9 +158,9 @@
     }
   },
   "implementation_sha256": {
-    "benchmark_metrics.py": "9bacbc2c18003871da6712e21fc36709a8be2bdc5fe6b1170d3f01fadb00efbf",
-    "benchmark_transport.py": "f589c08419a3f86427ec8c54dff47e5310b78367804aa25129ca2c9b58932cf2",
-    "run_benchmark.py": "5ebacb45da61a051c16b01c5aa3309764e5e266ab8c3d7484f9ff5c3b1e43700",
+    "benchmark_metrics.py": "25e71db45ee2c82391f5d5d0d72863ec22ddda07f643a5c85a4f0f21697eb686",
+    "benchmark_transport.py": "be4c4e36ea0b72e0e108380ef20476362ab2a704f40e8bb62bd161f24667e94a",
+    "run_benchmark.py": "9eddabd22180b36906da16b8886a0e67bbb8aebc46a23f46c17ab0cbaf8b1a77",
     "check_judge_calibration_v4.py": "2b9286d49f5943c50eb4df4f3c54859726767fd047859cb0974d65e600c96405"
   }
 }

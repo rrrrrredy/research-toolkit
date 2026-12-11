@@ -12,7 +12,7 @@ import threading
 import time
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import benchmark_metrics as metrics
 import benchmark_transport as tx
@@ -76,7 +76,7 @@ class Controls(unittest.TestCase):
             env[prefix + "_BASE_URL"] = "https://" + host + "/v1"
         stack.enter_context(patch.dict(os.environ, env))
         stack.enter_context(patch.object(http.client, "HTTPSConnection",
-                            lambda host, timeout: http.client.HTTPConnection(*self.api.server_address, timeout=timeout)))
+                            lambda host, timeout, context: http.client.HTTPConnection(*self.api.server_address, timeout=timeout)))
         self.book = tx.Ledger(self.root, "fixed")
 
     def tearDown(self):
@@ -91,12 +91,74 @@ class Controls(unittest.TestCase):
         run.probes(self.book, True)
         self.assertEqual(len(self.api.requests), 5)
         for i, data in enumerate(self.api.requests):
-            self.assertEqual(data[tx.PROVIDERS[tx.MODELS[i]][2]], 1)
+            self.assertEqual(data[tx.PROVIDERS[tx.MODELS[i]][2]], 16)
             self.assertEqual(self.book.rows[f"probe_{i}"]["cached_tokens"], 3)
         run.probes(tx.Ledger(self.root, "fixed"), True)
         self.assertEqual(len(self.api.requests), 5)
         with self.assertRaises(tx.Halt):
             tx.Ledger(self.root, "changed")
+
+    def test_v2_diagnostics_and_headers(self):
+        message = "Minimum completion limit exceeded. " * 12
+        error = dict(type="invalid_request_error", param="max_completion_tokens", code="too_small", message=message)
+        self.api.handler = lambda d: (400, {"error": error})
+        row = self.call()
+        self.assertEqual(row["http"], 400)
+        for key in error:
+            self.assertEqual(row["provider_"+key], error[key][:240])
+        for unsafe in (self.api.fake, "Authorization: Bearer private-value", "X-Token: private-value",
+                       "Token " + tx.MARKERS[0] + "abcdef", "HTTP headers: " + tx.MARKERS[1] + "xyz",
+                       "x"*248 + self.api.fake):
+            raw = tx.canonical({"error": dict(error, message=unsafe)}).encode()
+            parsed = tx.parse_reply(400, raw, tx.MODELS[-1], True)
+            self.assertEqual(parsed["provider_message"], "[redacted]")
+            self.assertNotIn("response", parsed)
+            tx.guard(tx.canonical(parsed))
+
+    def test_identity_and_tls(self):
+        for model in tx.MODELS:
+            actual = model + "-2026-12-01"
+            parsed = tx.parse_reply(200, tx.canonical(response(actual, "ok")).encode(), model, True)
+            self.assertEqual(parsed["actual_model"], actual)
+            self.assertEqual(parsed.get("error"), None if model == tx.MODELS[-1] else "model_mismatch")
+        self.assertFalse(tx.model_matches(tx.MODELS[-1], "gpt-6.2-astra2"))
+        self.assertFalse(tx.model_matches(tx.MODELS[-1], None))
+        for roots, available in ((0, True), (1, True), (0, False)):
+            ctx = MagicMock()
+            ctx.cert_store_stats.return_value = {"x509_ca": roots}
+            with patch.object(tx.ssl, "create_default_context", return_value=ctx), patch.object(
+                    Path, "is_file", return_value=available):
+                self.assertIs(tx.tls_context(), ctx)
+            if not roots and available:
+                ctx.load_verify_locations.assert_called_once_with(cafile="/etc/ssl/cert.pem")
+            else:
+                ctx.load_verify_locations.assert_not_called()
+        real = tx.tls_context()
+        self.assertTrue(real.check_hostname)
+        self.assertEqual(real.verify_mode, tx.ssl.CERT_REQUIRED)
+
+    def test_continue_prior_probes_only_once(self):
+        self.assertEqual(run.CAPS, {"probe":16, "author":16384, "exit":8192, "judge":8192})
+        for i, model in enumerate(tx.MODELS[:-1]):
+            self.book.call(f"probe_{i}", model, [{"role":"user","content":"1"}], 1, probe=True)
+        self.api.handler = lambda d: (400, {"error":{"type":"invalid_request_error","message":"limit too small"}})
+        self.book.call("probe_4", tx.MODELS[-1], [{"role":"user","content":"1"}], 1, probe=True)
+        old = self.book.summary()["judge"]["reserved_or_used"]
+        self.api.requests.clear()
+        self.api.handler = lambda d: (200, response(d["model"] + "-2026-12-01", "ok"))
+        new = tx.Ledger(self.root/"v2", "v2", previous=self.book)
+        with patch.dict(tx.LIMITS, {"judge": old+1}), self.assertRaisesRegex(tx.Halt, "judge_budget"):
+            run.probes(new, True)
+        self.assertFalse(self.api.requests)
+        run.probes(new, True)
+        resumed = tx.Ledger(self.root/"v2", "v2", previous=self.book)
+        run.probes(resumed, False)
+        self.assertEqual([d["model"] for d in self.api.requests], [tx.MODELS[-1]])
+        self.assertEqual(self.api.requests[0]["max_completion_tokens"], 16)
+        self.assertEqual(resumed.summary()["judge"]["reserved_or_used"], old+20)
+        self.assertEqual([p["reused"] for p in run.probe_table(resumed)], [True]*4+[False])
+        self.assertEqual(run.probe_table(resumed)[4]["actual_model"], tx.MODELS[-1]+"-2026-12-01")
+        self.assertEqual(self.book.rows["probe_4"]["http"], 400)
 
     def test_failed_probe_and_stage_gates(self):
         with self.assertRaisesRegex(tx.Halt, "probe_required"):
@@ -258,4 +320,3 @@ class Controls(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
-
