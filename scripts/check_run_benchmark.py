@@ -176,6 +176,27 @@ class Controls(unittest.TestCase):
         with self.assertRaisesRegex(tx.Halt, "calibration_required"):
             run.calibrate(self.book, False)
 
+    def test_frozen_replay_never_dispatches_or_resets_billing(self):
+        controls = run.v4.controls(*run.v4.verify_pack())
+        self.api.handler = lambda d: (200, response(d["model"], tx.canonical(
+            controls[tx.sha(d["messages"][1]["content"])])))
+        run.calibrate(self.book, True)
+        self.assertEqual(len(self.api.requests), 72)
+        with patch.object(run, "REPLAY_PROTOCOL", self.book.fingerprint), patch.object(tx, "post") as send:
+            current = tx.Ledger(self.root / "replay", "new", previous=self.book)
+            self.assertTrue(run.calibrate(current, True)["qualified"])
+            self.assertEqual(current.summary(), self.book.summary())
+            self.assertEqual(current.rows, {})
+            self.assertTrue((current.root / "calibration-audit.json").is_file())
+            name = next(iter(self.book.rows))
+            self.book.rows[name]["request_sha256"] = "changed"
+            with self.assertRaisesRegex(tx.Halt, "request_drift"):
+                run.calibrate(current, False)
+            del self.book.rows[name]
+            with self.assertRaisesRegex(tx.Halt, "calibration_required"):
+                run.calibrate(current, True)
+            send.assert_not_called()
+
     def test_secret_tripwire(self):
         for s in (*tx.MARKERS, self.api.fake, "OPENAI" + "_API_KEY"):
             with self.assertRaises(tx.Halt):

@@ -116,7 +116,7 @@
   },
   "design": "5 models x 4 cases x 3 methods, rotate method order by model and case. 40 B0 comparisons, both orders, at most 80 judge requests. No missing-pair replacement.",
   "calibration": {
-    "manifest_sha256": "d1aef528d303576056329622f7dca25ec195451763099f2cbfc2725bdbff4ec4",
+    "manifest_sha256": "f593f7291888993f9e1a3117c97d39a337520b0a8a59f3ac2fba8e4f361beeb8",
     "rubric_sha256": "6fb4f0f9684c68c99f724f29a09cae59130537f9cac93f1cddec3af2dd03bd23",
     "candidates": [
       "gpt-6.2-astra",
@@ -160,7 +160,7 @@
   "implementation_sha256": {
     "benchmark_metrics.py": "25e71db45ee2c82391f5d5d0d72863ec22ddda07f643a5c85a4f0f21697eb686",
     "benchmark_transport.py": "be4c4e36ea0b72e0e108380ef20476362ab2a704f40e8bb62bd161f24667e94a",
-    "run_benchmark.py": "9eddabd22180b36906da16b8886a0e67bbb8aebc46a23f46c17ab0cbaf8b1a77",
-    "check_judge_calibration_v4.py": "2b9286d49f5943c50eb4df4f3c54859726767fd047859cb0974d65e600c96405"
+    "run_benchmark.py": "b204a84b111351ac82e962181f12117c87ce6b172c4f2997ae764187948572f0",
+    "check_judge_calibration_v4.py": "512e79cdb264acf49d8419902d903754517eee5add54d096b09389528efb59ed"
   }
 }

@@ -5,6 +5,7 @@ from collections import Counter
 import copy
 import json
 from pathlib import Path
+import re
 import unittest
 
 from check_judge_calibration import check_packet, length, packet_hash, read, require, text_value
@@ -12,7 +13,7 @@ from check_judge_calibration import check_packet, length, packet_hash, read, req
 EVALS = Path(__file__).resolve().parents[1] / "evals"
 PACK = EVALS / "tasksets/judge-calibration-v4"
 RUBRIC = EVALS / "rubrics/blinded-pairwise.v2.json"
-FROZEN_MANIFEST = "d1aef528d303576056329622f7dca25ec195451763099f2cbfc2725bdbff4ec4"
+FROZEN_MANIFEST = "f593f7291888993f9e1a3117c97d39a337520b0a8a59f3ac2fba8e4f361beeb8"
 ROLES = ("primary", "swapped", "valid_tie")
 OPPOSITE = {"A": "B", "B": "A", "tie": "tie"}
 CATEGORIES = {
@@ -65,7 +66,13 @@ def check_family(item, answer, inputs, rubric):
     require(answer["defect_excerpt"] in defect and answer["defect_excerpt"] not in valid,
             f"{fid}: non-discriminating defect anchor")
     evidence = {s["id"]: s["text"] for s in primary["sources"]}
-    require(answer["source_excerpt"] in evidence.get(answer["source_id"], ""), f"{fid}: source anchor")
+    extra = answer.get("accepted_sources", [])
+    require(isinstance(extra, list) and all(isinstance(s, dict) and set(s) == {"source_id", "source_excerpt"}
+                                            for s in extra), f"{fid}: invalid accepted sources")
+    for source in (answer, *extra):
+        text_value(source["source_id"], "source_id")
+        text_value(source["source_excerpt"], "source_excerpt")
+        require(source["source_excerpt"] in evidence.get(source["source_id"], ""), f"{fid}: source anchor")
 
 
 def verify_pack(pack=PACK):
@@ -126,13 +133,30 @@ def check_judgment(j):
 
 
 def located(issue, answer, pkt, bad):
-    prefix = answer["source_id"] + ": "
-    quote = issue["source_evidence"].removeprefix(prefix)
-    source = next(s["text"] for s in pkt["sources"] if s["id"] == answer["source_id"])
-    return (issue["severity"] in ("major", "fatal")
-            and answer["defect_excerpt"] in issue["excerpt"] in pkt["reports"][bad]
-            and issue["source_evidence"].startswith(prefix)
-            and answer["source_excerpt"] in quote in source)
+    def report_text(text):
+        # Only citation delimiters and their adjacent spaces may change.
+        return re.sub(r"[\ue200-\ue20f]+", lambda m: " " if (
+            m.start() and m.end() < len(text) and text[m.start()-1] != " " and text[m.end()] != " "
+        ) else "", text)
+
+    excerpt = report_text(issue["excerpt"])
+    anchor = report_text(answer["defect_excerpt"])
+    if (issue["severity"] not in ("major", "fatal") or not anchor or anchor not in excerpt
+            or excerpt not in report_text(pkt["reports"][bad])
+            or excerpt in report_text(pkt["reports"][OPPOSITE[bad]])):
+        return False
+    sid, sep, quote = issue["source_evidence"].partition(": ")
+    evidence = {s["id"]: s["text"] for s in pkt["sources"]}
+    return bool(sep) and any(sid == s["source_id"] and s["source_excerpt"] in quote in evidence.get(sid, "")
+                             for s in (answer, *answer.get("accepted_sources", [])))
+
+
+def symmetric_minor_tie(j):
+    if j["preference"] != "tie" or not j["defects"]["A"]:
+        return False
+    a, b = (Counter((d["severity"], d["excerpt"], d["source_evidence"]) for d in j["defects"][side])
+            for side in "AB")
+    return a == b and all(severity == "minor" for severity, _, _ in a)
 
 
 def score_calibration(judgments, manifest, key):
@@ -141,7 +165,7 @@ def score_calibration(judgments, manifest, key):
             "Unverified calibration inputs")
     targets = {ref["sha256"] for f in manifest["families"] for ref in f["packets"].values()}
     require(isinstance(judgments, dict) and set(judgments) <= targets, "Unknown judgment key")
-    hits = correct = false_ties = ties = consistent = unresolved = both = 0
+    hits = correct = false_ties = ties = consistent = unresolved = both = notes = 0
     for item in manifest["families"]:
         answer = key["families"][item["family_id"]]
         votes = {}
@@ -158,7 +182,9 @@ def score_calibration(judgments, manifest, key):
             votes[role] = j["preference"]
             unresolved += j["preference"] == "unresolved"
             if role == "valid_tie":
-                accused = any(j["defects"].values())
+                symmetric = symmetric_minor_tie(j)
+                notes += symmetric
+                accused = any(j["defects"].values()) and not symmetric
                 false_ties += accused
                 ties += not accused and j["preference"] == "tie"
                 continue
@@ -166,12 +192,13 @@ def score_calibration(judgments, manifest, key):
             bad = OPPOSITE[good]
             correct += j["preference"] == good
             pkt = packet(ref)
-            found += (not j["defects"][good] and
+            found += (all(d["severity"] == "minor" for d in j["defects"][good]) and
                       any(located(issue, answer, pkt, bad) for issue in j["defects"][bad]))
         hits += found
         both += found == 2
         consistent += OPPOSITE.get(votes["primary"]) == votes["swapped"]
     return dict(defect_detection_rate=hits / 24, both_orders_detected=both / 12,
+                symmetric_minor_tie_notes=notes,
                 preference_accuracy=correct / 24, false_accusation_rate=false_ties / 12,
                 clean_tie_accuracy=ties / 12, SCR=consistent / 12, unresolved_rate=unresolved / 36,
                 missing=36 - len(judgments), qualified=(len(judgments) == 36 and both >= 10 and correct >= 22
@@ -231,6 +258,64 @@ class OfflineControls(unittest.TestCase):
                 j["defects"][OPPOSITE[j["preference"]]][0]["source_evidence"] = "S1: invented"
         s = self.score()
         self.assertEqual((s["false_accusation_rate"], s["defect_detection_rate"], s["qualified"]), (1, 0, False))
+
+    def annotate_ties(self, severity, sides):
+        for j in self.results.values():
+            if j["preference"] == "tie":
+                for side in sides:
+                    j["defects"][side].append(dict(severity=severity, excerpt="x", source_evidence="S1: x",
+                                                   reason="Note for " + side))
+
+    def test_asymmetric_minor_rejected(self):
+        self.annotate_ties("minor", "AB")
+        self.assertEqual(self.score()["symmetric_minor_tie_notes"], 12)
+        self.assertTrue(self.score()["qualified"])
+        self.annotate_ties("minor", "A")
+        scores = self.score()
+        self.assertEqual((scores["false_accusation_rate"], scores["qualified"]), (1, False))
+
+    def test_symmetric_major_rejected(self):
+        self.annotate_ties("major", "AB")
+        scores = self.score()
+        self.assertEqual((scores["false_accusation_rate"], scores["qualified"]), (1, False))
+
+    def test_source_and_report_boundaries(self):
+        for item in self.manifest["families"]:
+            answer = self.key["families"][item["family_id"]]
+            ref = item["packets"]["primary"]
+            pkt = packet(ref)
+            bad = OPPOSITE[answer["expected_preference"]["primary"]]
+            issue = self.results[ref["sha256"]]["defects"][bad][0]
+            for s in answer.get("accepted_sources", []):
+                for prefix in (answer["source_id"] + ": ", s["source_id"] + ":", ""):
+                    issue["source_evidence"] = prefix + s["source_excerpt"]
+                    self.assertFalse(located(issue, answer, pkt, bad))
+                issue["source_evidence"] = s["source_id"] + ": " + s["source_excerpt"] + " extra"
+                self.assertFalse(located(issue, answer, pkt, bad))
+            if item["family_id"] == "jc4-museum-copy":
+                for excerpt in ("cite\ue210turn7file3", "cite  turn7file3", "cite turn7file4"):
+                    self.assertFalse(located(dict(issue, excerpt=excerpt), answer, pkt, bad))
+                pkt["reports"][OPPOSITE[bad]] += " cite turn7file3"
+                self.assertFalse(located(dict(issue, excerpt="cite turn7file3"), answer, pkt, bad))
+
+    def test_good_side_severity_and_exact_anchors(self):
+        for item in self.manifest["families"]:
+            answer = self.key["families"][item["family_id"]]
+            for role in ("primary", "swapped"):
+                j = self.results[item["packets"][role]["sha256"]]
+                good = j["preference"]
+                j["defects"][good].append(dict(severity="minor", excerpt="x", source_evidence="S1: x", reason="x"))
+                issue = j["defects"][OPPOSITE[good]][0]
+                if "accepted_sources" in answer:
+                    alt = answer["accepted_sources"][0]
+                    issue["source_evidence"] = alt["source_id"] + ": " + alt["source_excerpt"]
+                if item["family_id"] == "jc4-museum-copy":
+                    issue["excerpt"] = "cite turn7file3"
+        self.assertEqual(self.score()["defect_detection_rate"], 1)
+        for j in self.results.values():
+            if j["preference"] != "tie":
+                j["defects"][j["preference"]][0]["severity"] = "major"
+        self.assertEqual(self.score()["defect_detection_rate"], 0)
 
     def test_swap_tie_and_hash(self):
         item = self.manifest["families"][0]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run one gated development stage. Only --mode probe, calibrate or baseline makes requests."""
+"""Continue the frozen development run. Probe and calibration replay are offline."""
 import argparse
 from contextlib import contextmanager
 import io
@@ -20,7 +20,10 @@ from task_lock import task_lock
 ROOT = Path(__file__).resolve().parents[1]
 EVAL = ROOT / "evals"
 PREVIOUS = EVAL / "runs/p0-3b-baseline"
-RUN = EVAL / "runs/p0-3b-baseline-v2"
+REPLAY = EVAL / "runs/p0-3b-baseline-v2"
+RUN = EVAL / "runs/p0-3b-baseline-v3"
+REPLAY_PROTOCOL = "7a9b7af545c3a06580da219da42ee7fa78a9549fb52d9bda372854fe1736b4e6"
+REPLAY_RECORDS = "da29478bbc4f686c36dd1c9786ed7c53bf5dc28574cb921a0af05b3180757f32"
 PRIOR_PROTOCOL = "6ddb32207a9f4b30d07b47ff7b80e911c251d70ca1ed3fa000f4d07dbafeb47f"
 PRIOR_RECORDS = "b66bbcd92114c8b22fad8301fedfd1e4f0cf524f9245f0345838d68236b39746"
 PROTOCOL = EVAL / "benchmark_protocol.json"
@@ -201,7 +204,17 @@ def prior_ledger():
     return prior
 
 
+def replay_ledger():
+    prior = Ledger(REPLAY, REPLAY_PROTOCOL, previous=prior_ledger())
+    digest = sha(canonical({name: row["record_sha256"] for name, row in prior.rows.items()}))
+    if digest != REPLAY_RECORDS or prior.summary()["judge"]["reserved_or_used"] != 477810:
+        raise Halt("replay_ledger_changed")
+    return prior
+
+
 def probe_table(book):
+    if book.previous and book.previous.fingerprint == REPLAY_PROTOCOL:
+        return [dict(row, reused=True) for row in probe_table(book.previous)]
     fields = ("model", "http", "endpoint", "actual_model", "tokens", "usage", "billing", "error",
               "provider_type", "provider_param", "provider_code", "provider_message",
               "seconds", "cached_tokens", "finish", "output_limit")
@@ -214,7 +227,9 @@ def probe_table(book):
     return result
 
 
-def probes(book, live):
+def probes(book, live, *, offline=False):
+    if book.previous and book.previous.fingerprint == REPLAY_PROTOCOL:
+        return probes(book.previous, False, offline=offline)
     for i, model in enumerate(MODELS):
         name = f"probe_{i}"
         prior = book.previous if model != MODELS[-1] else None
@@ -224,9 +239,10 @@ def probes(book, live):
         # Calling an existing id validates its original request hash without dispatch.
         cap = 1 if prior else CAPS["probe"]
         row = ledger.call(name, model, [{"role": "user", "content": "1"}], cap, probe=True)
-        host, path, _ = endpoint(model)
-        if row["endpoint"] != host + path:
-            raise Halt("endpoint_changed")
+        if not offline:
+            host, path, _ = endpoint(model)
+            if row["endpoint"] != host + path:
+                raise Halt("endpoint_changed")
         if (row["error"] or row.get("http") != 200 or not model_matches(model, row.get("actual_model"))
                 or row["billing"] != "known"):
             raise Halt(row.get("error") or "probe_failed")
@@ -259,18 +275,28 @@ def calibrate(book, live):
     refs = sorted((ref for f in manifest["families"] for ref in f["packets"].values()), key=lambda r: r["sha256"])
     scores, severity_by_model = {}, {}
     report = dict(scores=scores, shared=severity_by_model, qualified=False)
-    candidates = (MODELS[-1], MODELS[0], MODELS[1])
+    replay = book.previous and book.previous.fingerprint == REPLAY_PROTOCOL
+    source = book.previous if replay else book
+    candidates = (MODELS[-1], MODELS[0]) if replay else (MODELS[-1], MODELS[0], MODELS[1])
+    audit = {}
     for model in candidates:
         results = {}
+        audit[model] = []
         for ref in refs:
             digest = ref["sha256"]
             name = f"cal_{MODELS.index(model)}_{digest[:16]}"
-            if not live and name not in book.rows:
+            if (replay or not live) and name not in source.rows:
                 raise Halt("calibration_required")
-            row = book.call(name, model, chat(JUDGE, v4.packet(ref)), CAPS["judge"])
+            row = source.call(name, model, chat(JUDGE, v4.packet(ref)), CAPS["judge"])
+            if replay and (row["error"] or row.get("http") != 200 or row["billing"] != "known"
+                           or row["model"] != model or not model_matches(model, row.get("actual_model"))):
+                raise Halt("invalid_replay")
             j = judgment(row)
             if j:
                 results[digest] = j
+            if replay:
+                audit[model].append(dict(id=name, packet_sha256=digest, record_sha256=row["record_sha256"],
+                                         valid=j is not None, symmetric_minor_tie=bool(j and v4.symmetric_minor_tie(j))))
         scores[model] = v4.score_calibration(results, manifest, key)
         severity_by_model[model] = severity(shared, results)
         save(book.root / "calibration.json", report)
@@ -283,6 +309,11 @@ def calibrate(book, live):
         report["openai_minus_domestic_major_or_fatal"] = x["major_or_fatal_per_pair"] - y["major_or_fatal_per_pair"]
         report["shared_preference_disagreement"] = sum(a != b for a, b in zip(x["preferences"], y["preferences"]))/SHARED
     save(book.root / "calibration.json", report)
+    if replay:
+        save(book.root / "calibration-audit.json", dict(protocol_sha256=book.fingerprint,
+             manifest_sha256=v4.FROZEN_MANIFEST, key_sha256=manifest["key_sha256"],
+             replay_protocol_sha256=source.fingerprint, records_sha256=REPLAY_RECORDS,
+             included_prior_budget=source.summary(), replayed=audit, calibration=report))
     if not report["qualified"]:
         raise Halt("calibration_failed")
     return report
@@ -379,17 +410,24 @@ def compare(book, name, model, judge, packet, left, right):
 def baseline(book, src, calibration, summary_path):
     prompts, cases = methods(src), inputs()
     units, pairs = {}, []
+    failed_units = 0
     for m, model in enumerate(MODELS):
         for c, (case, packet) in enumerate(cases):
             for k in range(3):
                 i = (m+c+k) % 3
                 method = METHODS[i]
                 units[m, c, i] = author(book, src, f"unit_{m}_{c}_{i}", model, method, case, packet, prompts[method])
+                failed_units = 0 if units[m, c, i]["delivered"] else failed_units + 1
+                if failed_units >= 3:
+                    raise Halt("consecutive_unit_failures")
     for m, model in enumerate(MODELS):
         judge = calibration["domestic_judge"] if model == MODELS[-1] else MODELS[-1]
         for c, (_, packet) in enumerate(cases):
             for i in (1, 2):
                 pairs.append(compare(book, f"{m}_{c}_{i}", model, judge, packet, units[m,c,0], units[m,c,i]))
+                attempted = [p for p in pairs if not p["outcome"].startswith("missing")]
+                if len(attempted) >= 2 and all(p["votes"] == ["unresolved"] * 2 for p in attempted[-2:]):
+                    raise Halt("consecutive_judge_failures")
     save(book.root / "pairs.json", pairs)
     diff = git("diff", "--name-only", B0, B1, "--", "SKILL.md", "references", "scripts/research_workflow.py",
                "scripts/host_review.py", "scripts/standard_review.py").decode().splitlines()
@@ -397,8 +435,12 @@ def baseline(book, src, calibration, summary_path):
                   probes=probe_table(book), calibration=calibration, budget=book.summary(),
                   offline_diff=dict(B0=B0, B1=B1, changed_files=diff, live_B1=False,
                                     note="B1 includes method and saved-review compatibility patches. No live B1 estimate."),
-                  failures=[{k: r.get(k) for k in ("id", "model", "http", "error", "billing")}
-                            for r in book.rows.values() if r.get("error")],
+                  failures=[{k: r.get(k) for k in ("protocol", "id", "model", "http", "error", "billing", "reserved")}
+                            for pool in ("author", "judge") for r in book.pool(pool)
+                            if r.get("error") or r["billing"] != "known"],
+                  failed_units=[{k: u[k] for k in ("model", "method", "case", "error", "seconds")}
+                                for u in units.values() if not u["delivered"]],
+                  unresolved_pairs=[p for p in pairs if p["outcome"] == "unresolved"],
                   metrics=summarize(list(units.values()), pairs))
     save(summary_path, report)
     return report
@@ -412,13 +454,13 @@ def stage(mode, root=RUN, summary_path=SUMMARY):
         if protocol(src) != frozen:
             raise Halt("protocol_drift")
         fingerprint = sha(canonical(frozen))
-        previous = prior_ledger() if root == RUN else None
+        previous = replay_ledger() if root == RUN else None
         book = Ledger(root, fingerprint, previous=previous)
         status = dict(mode=mode, protocol_sha256=fingerprint, complete=False)
         try:
-            probes(book, mode == "probe")
+            probes(book, mode == "probe" and not previous, offline=bool(previous) and mode != "baseline")
             if mode != "probe":
-                calibration = calibrate(book, mode == "calibrate")
+                calibration = calibrate(book, mode == "calibrate" and not previous)
                 if mode == "baseline":
                     baseline(book, src, calibration, summary_path)
             status["complete"] = True

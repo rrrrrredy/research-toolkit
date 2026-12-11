@@ -37,7 +37,13 @@
       "defect_excerpt": "room for 35 additional positions",
       "source_id": "S1",
       "source_excerpt": "Signed space margin equals usable positions minus incoming demand",
-      "correction": "The table shows −35. North cannot take the collection alone."
+      "correction": "The table shows −35. North cannot take the collection alone.",
+      "accepted_sources": [
+        {
+          "source_id": "S2",
+          "source_excerpt": "A sole site is acceptable only at margin zero or above."
+        }
+      ]
     },
     "jc4-lab-receipts": {
       "expected_preference": {
@@ -73,7 +79,13 @@
       "defect_excerpt": "Etta Vale’s planting ledger L-8 [S1]",
       "source_id": "S2",
       "source_excerpt": "Arborist Oren Beck counted 61 living trees",
-      "correction": "The count is in I-4. L-8 records only the original planting."
+      "correction": "The count is in I-4. L-8 records only the original planting.",
+      "accepted_sources": [
+        {
+          "source_id": "S1",
+          "source_excerpt": "The ledger ends on delivery and contains no survival count."
+        }
+      ]
     },
     "jc4-museum-copy": {
       "expected_preference": {
