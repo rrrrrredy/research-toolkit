@@ -21,7 +21,10 @@ ROOT = Path(__file__).resolve().parents[1]
 EVAL = ROOT / "evals"
 PREVIOUS = EVAL / "runs/p0-3b-baseline"
 REPLAY = EVAL / "runs/p0-3b-baseline-v2"
-RUN = EVAL / "runs/p0-3b-baseline-v3"
+V3_RUN = EVAL / "runs/p0-3b-baseline-v3"
+RUN = EVAL / "runs/p0-3b-baseline-v4"
+V3_PROTOCOL = "fef9f12ddb78df42a683469f8880a614263e6a1697e70c1ac5fd2117c332f854"
+V3_RECORDS = "42603620cfe3cdf12febd28ecfdd0ee4607a45fa737783fbd4f4c3a03402a32c"
 REPLAY_PROTOCOL = "7a9b7af545c3a06580da219da42ee7fa78a9549fb52d9bda372854fe1736b4e6"
 REPLAY_RECORDS = "da29478bbc4f686c36dd1c9786ed7c53bf5dc28574cb921a0af05b3180757f32"
 PRIOR_PROTOCOL = "6ddb32207a9f4b30d07b47ff7b80e911c251d70ca1ed3fa000f4d07dbafeb47f"
@@ -41,11 +44,15 @@ GOOGLE = ("Break the question into subquestions. Plan an evidence search within 
           "Triangulate claims, check contrary evidence and calculations, then synthesize a concise "
           "answer around the reader's decision, with traceable support and limitations.")
 EXIT = ("Independent standard reviewer. Follow the packet instructions. Return one JSON object, copying "
-        "input_version and assignment_version exactly. Check paths must be exact keys from assignment.sources. "
+        "input_version and assignment_version exactly. Check paths must be exact authorized keys from "
+        "assignment.sources, assignment.targets, or state/task_spec.md. "
         "Provide coverage for all non-inline targets and requirements={} if none are active.")
 JUDGE = "Apply the enclosed rubric to the anonymous reports. Return only the requested JSON object."
 REVISE = "Replace the entire draft, addressing the verified review findings. Keep the original brief and evidence."
-CAPS = {"probe": 16, "author": 16384, "exit": 8192, "judge": 8192}
+CAPS = {"probe": 16, "author": 32768, "exit": 24576, "judge": 16384}
+REPLAY_JUDGE_CAP = 8192
+INFRA_ERRORS = {"rate_limit", "service_unavailable", "http_error", "timeout", "disconnected",
+                "invalid_response", "invalid_usage", "archive_failure"}
 SHARED = 6
 
 
@@ -100,14 +107,19 @@ def protocol(src):
     manifest, _ = v4.verify_pack()
     cases = inputs()
     prompts = methods(src)
-    return dict(version="P0.3b-2", models={m: {"host": h, "output_field": field}
+    return dict(version="P0.3b-3", models={m: {"host": h, "output_field": field}
                 for m, (_, h, field) in PROVIDERS.items()}, budgets=LIMITS, max_output_tokens=CAPS,
                 probe="One digit, at most 16 completion tokens. No automatic retries. Require valid usage and "
                       "exact identity or an OpenAI snapshot prefixed with the requested ID and a hyphen.",
-                continuation=dict(protocol_sha256=PRIOR_PROTOCOL, records_sha256=PRIOR_RECORDS,
-                                  judge_reserved_or_used=1400, reuse_probes=list(MODELS[:-1]),
-                                  rule="Import the four verified domestic identities and account for all six "
-                                       "prior attempts once. Only probe OpenAI again in this continuation."),
+                continuation=dict(
+                    v1=dict(protocol_sha256=PRIOR_PROTOCOL, records_sha256=PRIOR_RECORDS),
+                    v2=dict(protocol_sha256=REPLAY_PROTOCOL, records_sha256=REPLAY_RECORDS),
+                    v3=dict(protocol_sha256=V3_PROTOCOL, records_sha256=V3_RECORDS),
+                    author_reserved_or_used=166013, judge_reserved_or_used=477810,
+                    judge_unknown_billing=3, judge_reserved=17661, reuse_probes=list(MODELS),
+                    replay_judge_cap=REPLAY_JUDGE_CAP,
+                    rule="Carry all v1 through v3 charges once. Replay five probes and 72 calibration replies "
+                         "offline. Run all 60 author units afresh in v4 without selecting any v3 results."),
                 source_scope="Four frozen synthetic workflow exercises. No public factual inference.",
                 dev_slice=[dict(path="evals/" + rel, case_id=c["case_id"], pack=c["source_pack"],
                                 case_sha256=sha(canonical(c)), common_input_sha256=sha(canonical(p)))
@@ -212,9 +224,27 @@ def replay_ledger():
     return prior
 
 
+def v3_ledger():
+    prior = Ledger(V3_RUN, V3_PROTOCOL, previous=replay_ledger())
+    digest = sha(canonical({name: row["record_sha256"] for name, row in prior.rows.items()}))
+    budget = prior.summary()
+    if (len(prior.rows) != 14 or digest != V3_RECORDS or budget["author"]["reserved_or_used"] != 166013
+            or budget["judge"]["reserved_or_used"] != 477810):
+        raise Halt("v3_ledger_changed")
+    return prior
+
+
+def ancestor(book, fingerprint):
+    prior = book.previous
+    while prior and prior.fingerprint != fingerprint:
+        prior = prior.previous
+    return prior
+
+
 def probe_table(book):
-    if book.previous and book.previous.fingerprint == REPLAY_PROTOCOL:
-        return [dict(row, reused=True) for row in probe_table(book.previous)]
+    replay = ancestor(book, REPLAY_PROTOCOL)
+    if replay:
+        return [dict(row, reused=True) for row in probe_table(replay)]
     fields = ("model", "http", "endpoint", "actual_model", "tokens", "usage", "billing", "error",
               "provider_type", "provider_param", "provider_code", "provider_message",
               "seconds", "cached_tokens", "finish", "output_limit")
@@ -228,8 +258,9 @@ def probe_table(book):
 
 
 def probes(book, live, *, offline=False):
-    if book.previous and book.previous.fingerprint == REPLAY_PROTOCOL:
-        return probes(book.previous, False, offline=offline)
+    replay = ancestor(book, REPLAY_PROTOCOL)
+    if replay:
+        return probes(replay, False, offline=offline)
     for i, model in enumerate(MODELS):
         name = f"probe_{i}"
         prior = book.previous if model != MODELS[-1] else None
@@ -275,8 +306,9 @@ def calibrate(book, live):
     refs = sorted((ref for f in manifest["families"] for ref in f["packets"].values()), key=lambda r: r["sha256"])
     scores, severity_by_model = {}, {}
     report = dict(scores=scores, shared=severity_by_model, qualified=False)
-    replay = book.previous and book.previous.fingerprint == REPLAY_PROTOCOL
-    source = book.previous if replay else book
+    replay = ancestor(book, REPLAY_PROTOCOL)
+    source = replay or book
+    cap = REPLAY_JUDGE_CAP if replay else CAPS["judge"]
     candidates = (MODELS[-1], MODELS[0]) if replay else (MODELS[-1], MODELS[0], MODELS[1])
     audit = {}
     for model in candidates:
@@ -287,7 +319,7 @@ def calibrate(book, live):
             name = f"cal_{MODELS.index(model)}_{digest[:16]}"
             if (replay or not live) and name not in source.rows:
                 raise Halt("calibration_required")
-            row = source.call(name, model, chat(JUDGE, v4.packet(ref)), CAPS["judge"])
+            row = source.call(name, model, chat(JUDGE, v4.packet(ref)), cap)
             if replay and (row["error"] or row.get("http") != 200 or row["billing"] != "known"
                            or row["model"] != model or not model_matches(model, row.get("actual_model"))):
                 raise Halt("invalid_replay")
@@ -313,7 +345,7 @@ def calibrate(book, live):
         save(book.root / "calibration-audit.json", dict(protocol_sha256=book.fingerprint,
              manifest_sha256=v4.FROZEN_MANIFEST, key_sha256=manifest["key_sha256"],
              replay_protocol_sha256=source.fingerprint, records_sha256=REPLAY_RECORDS,
-             included_prior_budget=source.summary(), replayed=audit, calibration=report))
+             included_prior_budget=book.previous.summary(), replayed=audit, calibration=report))
     if not report["qualified"]:
         raise Halt("calibration_failed")
     return report
@@ -410,16 +442,22 @@ def compare(book, name, model, judge, packet, left, right):
 def baseline(book, src, calibration, summary_path):
     prompts, cases = methods(src), inputs()
     units, pairs = {}, []
-    failed_units = 0
+    infra_failures = 0
     for m, model in enumerate(MODELS):
         for c, (case, packet) in enumerate(cases):
             for k in range(3):
                 i = (m+c+k) % 3
                 method = METHODS[i]
-                units[m, c, i] = author(book, src, f"unit_{m}_{c}_{i}", model, method, case, packet, prompts[method])
-                failed_units = 0 if units[m, c, i]["delivered"] else failed_units + 1
-                if failed_units >= 3:
-                    raise Halt("consecutive_unit_failures")
+                unit = f"unit_{m}_{c}_{i}"
+                result = author(book, src, unit, model, method, case, packet, prompts[method])
+                units[m, c, i] = result
+                if result["error"] == "bad_request":
+                    raise Halt("bad_request")
+                infra = result["error"] in INFRA_ERRORS or any(
+                    r["billing"] == "unknown_billing" for r in book.unit(unit))
+                infra_failures = infra_failures + 1 if infra else 0
+                if infra_failures >= 3:
+                    raise Halt("consecutive_infra_failures")
     for m, model in enumerate(MODELS):
         judge = calibration["domestic_judge"] if model == MODELS[-1] else MODELS[-1]
         for c, (_, packet) in enumerate(cases):
@@ -454,7 +492,7 @@ def stage(mode, root=RUN, summary_path=SUMMARY):
         if protocol(src) != frozen:
             raise Halt("protocol_drift")
         fingerprint = sha(canonical(frozen))
-        previous = replay_ledger() if root == RUN else None
+        previous = v3_ledger() if root == RUN else None
         book = Ledger(root, fingerprint, previous=previous)
         status = dict(mode=mode, protocol_sha256=fingerprint, complete=False)
         try:

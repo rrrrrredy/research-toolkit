@@ -280,7 +280,7 @@ class Ledger:
         start = time.monotonic()
         status = None
         try:
-            timeout = (until - time.time()) if unit else (45 if probe else 240)
+            timeout = (until - time.time()) if unit else (45 if probe else 360)
             with deadline(timeout):
                 status, raw = post(model, body, timeout)
             row.update(error=HTTP_ERRORS.get(status, "http_error") if status != 200 else None, http=status)
@@ -311,6 +311,8 @@ class Ledger:
 
     @staticmethod
     def check(row):
+        if row.get("http") == 400 and (row["unit"] or row["id"].startswith("pair_")):
+            raise Halt("bad_request")
         if row["error"] in ("interrupted", "unsafe_response", "reservation_exceeded", "model_mismatch",
                             "authentication", "forbidden", "not_found"):
             raise Halt(row["error"])

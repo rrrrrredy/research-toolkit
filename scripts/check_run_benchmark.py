@@ -138,7 +138,8 @@ class Controls(unittest.TestCase):
         self.assertEqual(real.verify_mode, tx.ssl.CERT_REQUIRED)
 
     def test_continue_prior_probes_only_once(self):
-        self.assertEqual(run.CAPS, {"probe":16, "author":16384, "exit":8192, "judge":8192})
+        self.assertEqual(run.CAPS, {"probe":16, "author":32768, "exit":24576, "judge":16384})
+        self.assertEqual(run.REPLAY_JUDGE_CAP, 8192)
         for i, model in enumerate(tx.MODELS[:-1]):
             self.book.call(f"probe_{i}", model, [{"role":"user","content":"1"}], 1, probe=True)
         self.api.handler = lambda d: (400, {"error":{"type":"invalid_request_error","message":"limit too small"}})
@@ -177,25 +178,92 @@ class Controls(unittest.TestCase):
             run.calibrate(self.book, False)
 
     def test_frozen_replay_never_dispatches_or_resets_billing(self):
+        for i, model in enumerate(tx.MODELS[:-1]):
+            self.book.call(f"probe_{i}", model, [{"role":"user", "content":"1"}], 1, probe=True)
+        v2 = tx.Ledger(self.root / "v2", run.REPLAY_PROTOCOL, previous=self.book)
+        run.probes(v2, True)
+        self.assertEqual(len(self.api.requests), 5)
+        self.api.requests.clear()
         controls = run.v4.controls(*run.v4.verify_pack())
         self.api.handler = lambda d: (200, response(d["model"], tx.canonical(
             controls[tx.sha(d["messages"][1]["content"])])))
-        run.calibrate(self.book, True)
+        with patch.dict(run.CAPS, judge=8192):
+            run.calibrate(v2, True)
         self.assertEqual(len(self.api.requests), 72)
-        with patch.object(run, "REPLAY_PROTOCOL", self.book.fingerprint), patch.object(tx, "post") as send:
-            current = tx.Ledger(self.root / "replay", "new", previous=self.book)
+        self.api.handler = lambda d: (200, response(d["model"], "old"))
+        v3 = tx.Ledger(self.root / "v3", run.V3_PROTOCOL, previous=v2)
+        unit = "unit_0_0_0"
+        v3.call(unit+"_0_write", tx.MODELS[0], [], 16384, unit=unit, until=time.time()+5)
+        current = tx.Ledger(self.root / "v4", "new", previous=v3)
+        with patch.object(tx, "post") as send:
+            run.probes(current, True, offline=True)
+            self.assertEqual([r["reused"] for r in run.probe_table(current)], [True]*5)
             self.assertTrue(run.calibrate(current, True)["qualified"])
-            self.assertEqual(current.summary(), self.book.summary())
+            self.assertEqual(current.summary(), v3.summary())
+            self.assertEqual(current.summary()["judge"]["known_tokens"], (5+72)*20)
+            self.assertEqual(current.summary()["author"]["known_tokens"], 20)
+            self.assertFalse(current.unit(unit))
             self.assertEqual(current.rows, {})
             self.assertTrue((current.root / "calibration-audit.json").is_file())
-            name = next(iter(self.book.rows))
-            self.book.rows[name]["request_sha256"] = "changed"
+            name = next(k for k in v2.rows if k.startswith("cal_"))
+            v2.rows[name]["request_sha256"] = "changed"
             with self.assertRaisesRegex(tx.Halt, "request_drift"):
                 run.calibrate(current, False)
-            del self.book.rows[name]
+            del v2.rows[name]
             with self.assertRaisesRegex(tx.Halt, "calibration_required"):
                 run.calibrate(current, True)
+            del v2.rows["probe_4"]
+            with self.assertRaisesRegex(tx.Halt, "probe_required"):
+                run.probes(current, True)
             send.assert_not_called()
+        self.api.handler = lambda d: (200, response(d["model"], "fresh"))
+        row = current.call(unit+"_0_write", tx.MODELS[0], [], run.CAPS["author"], unit=unit, until=time.time()+5)
+        self.assertEqual((tx.content(row), len(current.unit(unit)), len(current.pool("author"))), ("fresh", 1, 2))
+
+    def baseline(self):
+        with run.archive() as src:
+            return run.baseline(self.book, src, {"domestic_judge": tx.MODELS[0]}, self.root/"summary.json")
+
+    def test_truncated_known_billing_counts_against_delivery(self):
+        def truncate(data):
+            reply = response(data["model"], "")
+            reply["choices"][0]["finish_reason"] = "length"
+            return 200, reply
+        self.api.handler = truncate
+        report = self.baseline()
+        self.assertEqual(len(self.api.requests), 60)
+        self.assertEqual(report["budget"]["author"]["unknown_billing"], 0)
+        for method in metrics.METHODS:
+            row = report["metrics"]["overall"][method]
+            self.assertEqual((row["DCR"], row["failure_types"]), (0, {"truncated":20}))
+
+    def test_infra_breaker_and_bad_request(self):
+        self.api.handler = lambda d: (503, {"error": {}})
+        with self.assertRaisesRegex(tx.Halt, "consecutive_infra_failures"):
+            self.baseline()
+        self.assertEqual(len(self.api.requests), 3)
+        self.assertEqual(self.book.summary()["author"]["unknown_billing"], 3)
+        self.book = tx.Ledger(self.root/"bad", "fixed")
+        self.api.handler = lambda d: (400, {"error": {}})
+        with self.assertRaisesRegex(tx.Halt, "bad_request"):
+            self.baseline()
+        self.assertEqual(len(self.api.requests), 4)
+
+    def test_judge_breakers_and_timeout(self):
+        ok = dict(delivered=True, error=None, case="case", method="Native", report="text", fatal=[])
+        with patch.object(run, "author", return_value=ok), patch.object(tx, "post") as send:
+            send.return_value = (200, tx.canonical(response(tx.MODELS[-1], "invalid")).encode())
+            with self.assertRaisesRegex(tx.Halt, "consecutive_judge_failures"):
+                self.baseline()
+            self.assertEqual(send.call_count, 4)
+            for call in send.call_args_list:
+                self.assertEqual(call.args[2], 360)
+                self.assertEqual(tx.strict(call.args[1])["max_completion_tokens"], 16384)
+            self.book = tx.Ledger(self.root/"bad", "fixed")
+            send.return_value = (400, b'{"error":{}}')
+            with self.assertRaisesRegex(tx.Halt, "bad_request"):
+                self.baseline()
+            self.assertEqual(send.call_count, 5)
 
     def test_secret_tripwire(self):
         for s in (*tx.MARKERS, self.api.fake, "OPENAI" + "_API_KEY"):
