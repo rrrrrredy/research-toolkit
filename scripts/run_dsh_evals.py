@@ -461,7 +461,7 @@ def run_smoke(args: argparse.Namespace) -> int:
             command + ["--profile", "headless", prompt],
             cwd=workspace,
             env=env,
-            timeout=None,
+            timeout=args.timeout,
         )
     except subprocess.TimeoutExpired as exc:
         runtime_error = f"DSH timed out after {exc.timeout} seconds"
@@ -557,7 +557,7 @@ def run_live(args: argparse.Namespace) -> int:
             command + ["--profile", "headless", prompt],
             cwd=workspace,
             env=env,
-            timeout=None,
+            timeout=args.timeout,
         )
     except subprocess.TimeoutExpired as exc:
         runtime_error = f"DSH timed out after {exc.timeout} seconds"
@@ -585,6 +585,7 @@ def run_live(args: argparse.Namespace) -> int:
             "profile": "headless",
             "version": version,
             "exitCode": result.returncode,
+            "elapsedSeconds": elapsed,
             "error": runtime_error,
         },
         "evaluation": evaluation,
