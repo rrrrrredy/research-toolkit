@@ -22,7 +22,11 @@ EVAL = ROOT / "evals"
 PREVIOUS = EVAL / "runs/p0-3b-baseline"
 REPLAY = EVAL / "runs/p0-3b-baseline-v2"
 V3_RUN = EVAL / "runs/p0-3b-baseline-v3"
-RUN = EVAL / "runs/p0-3b-baseline-v4"
+V4_RUN = EVAL / "runs/p0-3b-baseline-v4"
+RUN = EVAL / "runs/p0-3b-baseline-v5"
+V4_PROTOCOL = "00b72717c472f6f5c4e087d278825b7de5e4a65159c9a0ee4adba12fc037a656"
+V4_RECORDS = "c86d4ba26bdaa90ac3122ae3225208dea9c01909bb5f0dffc0a30bc28e6b40b7"
+V4_UNITS = "0318b56f66020725f1c2321187e7d995d58b498584aa781c223e04f12fa50dfe"
 V3_PROTOCOL = "fef9f12ddb78df42a683469f8880a614263e6a1697e70c1ac5fd2117c332f854"
 V3_RECORDS = "42603620cfe3cdf12febd28ecfdd0ee4607a45fa737783fbd4f4c3a03402a32c"
 REPLAY_PROTOCOL = "7a9b7af545c3a06580da219da42ee7fa78a9549fb52d9bda372854fe1736b4e6"
@@ -107,7 +111,7 @@ def protocol(src):
     manifest, _ = v4.verify_pack()
     cases = inputs()
     prompts = methods(src)
-    return dict(version="P0.3b-3", models={m: {"host": h, "output_field": field}
+    return dict(version="P0.3b-4", models={m: {"host": h, "output_field": field}
                 for m, (_, h, field) in PROVIDERS.items()}, budgets=LIMITS, max_output_tokens=CAPS,
                 probe="One digit, at most 16 completion tokens. No automatic retries. Require valid usage and "
                       "exact identity or an OpenAI snapshot prefixed with the requested ID and a hyphen.",
@@ -115,11 +119,15 @@ def protocol(src):
                     v1=dict(protocol_sha256=PRIOR_PROTOCOL, records_sha256=PRIOR_RECORDS),
                     v2=dict(protocol_sha256=REPLAY_PROTOCOL, records_sha256=REPLAY_RECORDS),
                     v3=dict(protocol_sha256=V3_PROTOCOL, records_sha256=V3_RECORDS),
-                    author_reserved_or_used=166013, judge_reserved_or_used=477810,
+                    v4=dict(protocol_sha256=V4_PROTOCOL, records_sha256=V4_RECORDS, units_sha256=V4_UNITS,
+                            reused_units=16),
+                    author_reserved_or_used=399786, judge_reserved_or_used=477810,
+                    author_unknown_billing=1, author_reserved=45288,
                     judge_unknown_billing=3, judge_reserved=17661, reuse_probes=list(MODELS),
                     replay_judge_cap=REPLAY_JUDGE_CAP,
-                    rule="Carry all v1 through v3 charges once. Replay five probes and 72 calibration replies "
-                         "offline. Run all 60 author units afresh in v4 without selecting any v3 results."),
+                    rule="Carry all v1 through v4 charges once. Replay five probes and 72 calibration replies "
+                         "offline. Reuse all 16 completed v4 units including failures with original time and "
+                         "usage. Run all 44 outstanding units in v5 including the interrupted Kimi unit."),
                 source_scope="Four frozen synthetic workflow exercises. No public factual inference.",
                 dev_slice=[dict(path="evals/" + rel, case_id=c["case_id"], pack=c["source_pack"],
                                 case_sha256=sha(canonical(c)), common_input_sha256=sha(canonical(p)))
@@ -231,6 +239,19 @@ def v3_ledger():
     if (len(prior.rows) != 14 or digest != V3_RECORDS or budget["author"]["reserved_or_used"] != 166013
             or budget["judge"]["reserved_or_used"] != 477810):
         raise Halt("v3_ledger_changed")
+    return prior
+
+
+def v4_ledger():
+    prior = Ledger(V4_RUN, V4_PROTOCOL, previous=v3_ledger())
+    digest = sha(canonical({name: r["record_sha256"] for name, r in prior.rows.items()}))
+    budget = prior.summary()
+    if (len(prior.rows) != 22 or digest != V4_RECORDS or budget["author"]["reserved_or_used"] != 399786
+            or budget["judge"]["reserved_or_used"] != 477810):
+        raise Halt("v4_ledger_changed")
+    prior.unit_hashes = {p.stem: read(p)["record_sha256"] for p in (prior.root/"units").glob("*.json")}
+    if len(prior.unit_hashes) != 16 or sha(canonical(prior.unit_hashes)) != V4_UNITS:
+        raise Halt("v4_units_changed")
     return prior
 
 
@@ -353,14 +374,34 @@ def calibrate(book, live):
 
 def author(book, src, unit, model, method, case, packet, system):
     path = book.root / "units" / (unit + ".json")
-    if path.exists():
+    history = ancestor(book, V4_PROTOCOL)
+    reuse = history is not None and unit in history.unit_hashes
+    if reuse:
+        if path.exists() or book.unit(unit):
+            raise Halt("duplicate_unit")
+        path = history.root / "units" / path.name
+    if reuse or path.exists():
         data = read(path)
-        if data.pop("record_sha256", None) != sha(canonical(data)):
+        digest = data.pop("record_sha256", None)
+        if digest != sha(canonical(data)) or (reuse and digest != history.unit_hashes[unit]):
             raise Halt("unit_integrity")
         guard(canonical(data))
         if (data["protocol"], data["model"], data["method"], data["case"]) != (
-                book.fingerprint, model, method, case["case_id"]):
+                V4_PROTOCOL if reuse else book.fingerprint, model, method, case["case_id"]):
             raise Halt("unit_drift")
+        if reuse:
+            charges = totals(history.unit(unit))
+            if charges["unknown_billing"] or any(data[k] != value for k, value in charges.items()):
+                raise Halt("unit_billing_drift")
+            write = unit + "_0_write"
+            if write not in history.rows:
+                raise Halt("request_drift")
+            # An existing call validates the original request digest without creating a reservation.
+            history.call(write, model, chat(system, packet), CAPS["author"], unit=unit)
+            for row in history.unit(unit):
+                if row["id"].endswith("_exit") and (method != "B0" or row["output_limit"] != CAPS["exit"]
+                        or row["messages"][0] != {"role": "system", "sha256": sha(EXIT)}):
+                    raise Halt("request_drift")
         return data
     prior = book.unit(unit)
     started = min((r["started"] for r in prior), default=time.time())
@@ -473,7 +514,8 @@ def baseline(book, src, calibration, summary_path):
                   probes=probe_table(book), calibration=calibration, budget=book.summary(),
                   offline_diff=dict(B0=B0, B1=B1, changed_files=diff, live_B1=False,
                                     note="B1 includes method and saved-review compatibility patches. No live B1 estimate."),
-                  failures=[{k: r.get(k) for k in ("protocol", "id", "model", "http", "error", "billing", "reserved")}
+                  failures=[{k: r.get(k) for k in ("protocol", "id", "model", "http", "error", "guard_reason",
+                                                   "billing", "reserved")}
                             for pool in ("author", "judge") for r in book.pool(pool)
                             if r.get("error") or r["billing"] != "known"],
                   failed_units=[{k: u[k] for k in ("model", "method", "case", "error", "seconds")}
@@ -492,7 +534,7 @@ def stage(mode, root=RUN, summary_path=SUMMARY):
         if protocol(src) != frozen:
             raise Halt("protocol_drift")
         fingerprint = sha(canonical(frozen))
-        previous = v3_ledger() if root == RUN else None
+        previous = v4_ledger() if root == RUN else None
         book = Ledger(root, fingerprint, previous=previous)
         status = dict(mode=mode, protocol_sha256=fingerprint, complete=False)
         try:

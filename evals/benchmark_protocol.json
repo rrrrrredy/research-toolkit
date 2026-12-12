@@ -1,5 +1,5 @@
 {
-  "version": "P0.3b-3",
+  "version": "P0.3b-4",
   "models": {
     "deepseek-v4-pro": {
       "host": "api.deepseek.com",
@@ -49,8 +49,16 @@
       "protocol_sha256": "fef9f12ddb78df42a683469f8880a614263e6a1697e70c1ac5fd2117c332f854",
       "records_sha256": "42603620cfe3cdf12febd28ecfdd0ee4607a45fa737783fbd4f4c3a03402a32c"
     },
-    "author_reserved_or_used": 166013,
+    "v4": {
+      "protocol_sha256": "00b72717c472f6f5c4e087d278825b7de5e4a65159c9a0ee4adba12fc037a656",
+      "records_sha256": "c86d4ba26bdaa90ac3122ae3225208dea9c01909bb5f0dffc0a30bc28e6b40b7",
+      "units_sha256": "0318b56f66020725f1c2321187e7d995d58b498584aa781c223e04f12fa50dfe",
+      "reused_units": 16
+    },
+    "author_reserved_or_used": 399786,
     "judge_reserved_or_used": 477810,
+    "author_unknown_billing": 1,
+    "author_reserved": 45288,
     "judge_unknown_billing": 3,
     "judge_reserved": 17661,
     "reuse_probes": [
@@ -61,7 +69,7 @@
       "gpt-6.2-astra"
     ],
     "replay_judge_cap": 8192,
-    "rule": "Carry all v1 through v3 charges once. Replay five probes and 72 calibration replies offline. Run all 60 author units afresh in v4 without selecting any v3 results."
+    "rule": "Carry all v1 through v4 charges once. Replay five probes and 72 calibration replies offline. Reuse all 16 completed v4 units including failures with original time and usage. Run all 44 outstanding units in v5 including the interrupted Kimi unit."
   },
   "source_scope": "Four frozen synthetic workflow exercises. No public factual inference.",
   "dev_slice": [
@@ -174,8 +182,8 @@
   },
   "implementation_sha256": {
     "benchmark_metrics.py": "25e71db45ee2c82391f5d5d0d72863ec22ddda07f643a5c85a4f0f21697eb686",
-    "benchmark_transport.py": "8b5433bc74d16651fb0922307acdd9f2fcc211fe7cc24b9a44da4778b7c4b18f",
-    "run_benchmark.py": "8dae59bdbe8822d22b4c3a91fcf0c553c6cee95e0590f111266ee1b5b5cd07f9",
+    "benchmark_transport.py": "24942d537e238e11ccad47bf025860361197995da99de924d972f85b6a8d39fe",
+    "run_benchmark.py": "619f1f1159692c2b0008b3054c810c425a6cbaf1cd81feb74b83380adaa986b0",
     "check_judge_calibration_v4.py": "512e79cdb264acf49d8419902d903754517eee5add54d096b09389528efb59ed"
   }
 }

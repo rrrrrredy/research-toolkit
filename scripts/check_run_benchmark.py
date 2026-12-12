@@ -107,7 +107,7 @@ class Controls(unittest.TestCase):
         for key in error:
             self.assertEqual(row["provider_"+key], error[key][:240])
         for unsafe in (self.api.fake, "Authorization: Bearer private-value", "X-Token: private-value",
-                       "Token " + tx.MARKERS[0] + "abcdef", "HTTP headers: " + tx.MARKERS[1] + "xyz",
+                       "Token " + "sk-" + "abcdef", "HTTP headers: " + "ak_" + "xyz",
                        "x"*248 + self.api.fake):
             raw = tx.canonical({"error": dict(error, message=unsafe)}).encode()
             parsed = tx.parse_reply(400, raw, tx.MODELS[-1], True)
@@ -194,7 +194,8 @@ class Controls(unittest.TestCase):
         v3 = tx.Ledger(self.root / "v3", run.V3_PROTOCOL, previous=v2)
         unit = "unit_0_0_0"
         v3.call(unit+"_0_write", tx.MODELS[0], [], 16384, unit=unit, until=time.time()+5)
-        current = tx.Ledger(self.root / "v4", "new", previous=v3)
+        v4 = tx.Ledger(self.root / "v4", run.V4_PROTOCOL, previous=v3)
+        current = tx.Ledger(self.root / "v5", "new", previous=v4)
         with patch.object(tx, "post") as send:
             run.probes(current, True, offline=True)
             self.assertEqual([r["reused"] for r in run.probe_table(current)], [True]*5)
@@ -266,13 +267,76 @@ class Controls(unittest.TestCase):
             self.assertEqual(send.call_count, 5)
 
     def test_secret_tripwire(self):
-        for s in (*tx.MARKERS, self.api.fake, "OPENAI" + "_API_KEY"):
-            with self.assertRaises(tx.Halt):
+        for word in ("task-continuity.md", "task-relative", "high-risk-order", "risk-adjusted",
+                     "peak_load", "break_even", "sk-learn"):
+            self.assertEqual(tx.guard(word), word)
+            raw = tx.canonical(response(tx.MODELS[0], word)).encode()
+            self.assertEqual(tx.content(tx.parse_reply(200, raw, tx.MODELS[0], False)), word)
+        samples = [(prefix+"a1"*9, "secret_marker") for prefix in ("sk-", "sk-proj-", "sk-ms-", "sk-ant-", "ak_")]
+        samples.extend((s, "credential_detected") for s in (
+            self.api.fake, self.api.fake[:10], self.api.fake[-10:], "OPENAI" + "_API_KEY"))
+        for i, (s, reason) in enumerate(samples):
+            with self.assertRaisesRegex(tx.Halt, reason):
                 tx.save(self.root / "bad.json", {"nested": [s]})
-        self.api.handler = lambda d: (200, response(d["model"], self.api.fake))
-        with self.assertRaisesRegex(tx.Halt, "unsafe_response"):
-            self.call()
-        self.assertNotIn("response", self.book.rows["sample"])
+            self.api.handler = lambda d: (200, response(d["model"], s))
+            ledger = tx.Ledger(self.root/str(i), "fixed")
+            with self.assertRaisesRegex(tx.Halt, "unsafe_response"):
+                ledger.call("sample", tx.MODELS[0], [], 20)
+            row = tx.read(ledger.root/"calls/sample.json")
+            self.assertNotIn("response", row)
+            self.assertNotIn(s, tx.canonical(row))
+            self.assertEqual((row["guard_reason"], row["billing"], row["tokens"], row["usage"]["total_tokens"],
+                              row["actual_model"], row["finish"]), (reason, "known", 20, 20, tx.MODELS[0], "stop"))
+            with self.assertRaisesRegex(tx.Halt, "unsafe_response"):
+                ledger.call("sample", tx.MODELS[0], [], 20)
+        self.assertEqual(len(self.api.requests), len(samples))
+
+    def test_unsafe_metadata_cannot_enter_ledger(self):
+        for field in ("model", "finish_reason", "usage"):
+            reply = response(tx.MODELS[0], "text")
+            if field == "usage":
+                reply["usage"]["extra"] = self.api.fake
+            elif field == "model":
+                reply["model"] = self.api.fake
+            else:
+                reply["choices"][0]["finish_reason"] = self.api.fake
+            row = tx.parse_reply(200, tx.canonical(reply).encode(), tx.MODELS[0], False)
+            self.assertEqual((row["error"], row["guard_reason"], row["tokens"]),
+                             ("unsafe_response", "credential_detected", 20))
+            tx.guard(tx.canonical(row))
+            self.assertNotIn("response", row)
+
+    def test_reuse_all_frozen_units_and_resume_unfinished(self):
+        old = tx.Ledger(self.root/"v4", run.V4_PROTOCOL)
+        current = tx.Ledger(self.root/"v5", "v5", previous=old)
+        (case, packet), *_ = run.inputs()
+        self.api.handler = lambda data: (200, response(data["model"], "Report on evidence. "*75))
+        with run.archive() as src:
+            prompts = run.methods(src)
+            args = [(src, "unit_ok", tx.MODELS[0], "Native", case, packet, prompts["Native"]),
+                    (src, "unit_bad", tx.MODELS[0], "B0", case, packet, prompts["B0"])]
+            original = [run.author(old, *a) for a in args]
+            self.assertTrue(original[0]["delivered"])
+            self.assertEqual(original[1]["error"], "invalid_exit")
+            old.unit_hashes = {p.stem: tx.read(p)["record_sha256"] for p in (old.root/"units").glob("*.json")}
+            self.api.handler = lambda d: (200, response(d["model"], self.api.fake))
+            with self.assertRaisesRegex(tx.Halt, "unsafe_response"):
+                old.call("open_0_write", tx.MODELS[0], [], 32768, unit="open", until=time.time()+5)
+            before = current.summary()
+            with patch.object(tx, "post") as send:
+                self.assertEqual(original, [run.author(current, *a) for a in args])
+                self.assertEqual(before, current.summary())
+                self.assertEqual(current.rows, {})
+                with self.assertRaisesRegex(tx.Halt, "request_drift"):
+                    run.author(current, *args[0][:-1], "different")
+                old.rows["unit_bad_0_exit"]["output_limit"] -= 1
+                with self.assertRaisesRegex(tx.Halt, "request_drift"):
+                    run.author(current, *args[1])
+                send.assert_not_called()
+            self.api.handler = lambda d: (200, response(d["model"], "Fresh report. "*100))
+            result = run.author(current, src, "open", *args[0][2:])
+            self.assertTrue(result["delivered"])
+            self.assertEqual(current.summary()["author"]["known_tokens"], before["author"]["known_tokens"]+20)
 
     def test_unknown_billing_and_crash(self):
         self.api.handler = lambda d: (503, {"error": {"code": "unavailable"}})

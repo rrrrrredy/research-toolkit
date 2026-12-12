@@ -24,7 +24,8 @@ PROVIDERS = {
 }
 MODELS = tuple(PROVIDERS)
 LIMITS = dict(unit_tokens=120000, unit_seconds=900, unit_steps=40, author=7500000, judge=1500000)
-MARKERS = ("sk" + "-", "ak" + "_")
+SECRET_PATTERN = re.compile(r"(?<![A-Za-z0-9_])(?:sk-|ak_)(?=[A-Za-z0-9_-]*[0-9])[A-Za-z0-9_-]{16,}")
+GUARD_REASONS = {"secret_marker", "credential_detected"}
 MAX_REPLY = 4 * 1024 * 1024
 
 
@@ -49,9 +50,8 @@ def strict(text):
 
 
 def guard(text):
-    for marker in MARKERS:
-        if marker in text:
-            raise Halt("secret_marker")
+    if SECRET_PATTERN.search(text):
+        raise Halt("secret_marker")
     for prefix, _, _ in PROVIDERS.values():
         name = prefix + "_API_KEY"
         value = os.environ.get(name)
@@ -127,7 +127,8 @@ def diagnostic(value, *, message=False):
         return None
     text = str(value)
     # Never retain a header dump, authorization value, URL credential or key fragment.
-    if re.search(r"(?i)\b(?:bearer|basic|authorization|cookie|api[-_ ]?key|request[-_ ]?headers?)\b"
+    if re.search(r"(?i)\b(?:bearer|basic|authorization|cookie|api[-_ ]?key|(?:http|request)[-_ ]?headers?)\b"
+                 r"|\btoken\s+(?:sk-|ak_)"
                  r"|(?im:^[ \t]*[\w-]+:[ \t]+)|://[^/\s]+@|[?&](?:key|token)=", text):
         return "[redacted]"
     try:
@@ -155,12 +156,22 @@ def parse_reply(status, raw, model, probe):
     if len(raw) > MAX_REPLY:
         raise ValueError
     reply = strict(raw.decode())
-    if status == 200:
-        guard(canonical(reply))
     if not isinstance(reply, dict):
         raise ValueError
-    usage = reply.get("usage")
-    usage = usage if isinstance(usage, dict) else {}
+    raw_usage = reply.get("usage")
+    raw_usage = raw_usage if isinstance(raw_usage, dict) else {}
+    usage = {}
+    for key in ("prompt_tokens", "input_tokens", "completion_tokens", "output_tokens", "total_tokens",
+                "prompt_cache_hit_tokens", "prompt_cache_miss_tokens"):
+        n = raw_usage.get(key)
+        if type(n) is int and n >= 0:
+            usage[key] = n
+    for key in ("prompt_tokens_details", "input_tokens_details", "completion_tokens_details", "output_tokens_details"):
+        details = raw_usage.get(key)
+        if isinstance(details, dict):
+            usage[key] = {k: n for k, n in details.items() if k in (
+                "cached_tokens", "reasoning_tokens", "audio_tokens", "accepted_prediction_tokens",
+                "rejected_prediction_tokens") and type(n) is int and n >= 0}
     inp = usage.get("prompt_tokens", usage.get("input_tokens"))
     out = usage.get("completion_tokens", usage.get("output_tokens"))
     total = usage.get("total_tokens")
@@ -169,10 +180,26 @@ def parse_reply(status, raw, model, probe):
     actual = reply.get("model")
     if not isinstance(actual, str) or not re.fullmatch(r"[A-Za-z0-9._:/+-]{1,100}", actual):
         actual = None
-    row = dict(http=status, actual_model=actual, usage=usage,
+    row = dict(http=status, actual_model=None, usage=usage,
                cached_tokens=usage.get("prompt_cache_hit_tokens", details.get("cached_tokens")
                                        if isinstance(details, dict) else None),
                tokens=total if valid else None, billing="known" if valid else "unknown_billing")
+    choices = reply.get("choices")
+    choice = choices[0] if isinstance(choices, list) and choices and isinstance(choices[0], dict) else {}
+    finish = choice.get("finish_reason")
+    if status == 200:
+        row["finish"] = finish if finish in ("stop", "end_turn", "length", "content_filter", "tool_calls",
+                                             "function_call") else None
+    try:
+        if actual is not None:
+            row["actual_model"] = guard(actual)
+        guard(canonical(raw_usage))
+        if status == 200:
+            guard(canonical(reply))
+    except Halt as exc:
+        if str(exc) not in GUARD_REASONS:
+            raise
+        return dict(row, error="unsafe_response", guard_reason=str(exc))
     if status != 200:
         error = reply.get("error")
         error = error if isinstance(error, dict) else reply
@@ -180,11 +207,9 @@ def parse_reply(status, raw, model, probe):
             row["provider_" + key] = diagnostic(error.get(key), message=key == "message")
         guard(canonical(row))
         return row
-    choices = reply.get("choices")
-    choice = choices[0] if isinstance(choices, list) and choices and isinstance(choices[0], dict) else {}
     message = choice.get("message") or {}
     content = message.get("content") if isinstance(message, dict) else None
-    row.update(response=reply, finish=choice.get("finish_reason"))
+    row["response"] = reply
     if not model_matches(model, actual):
         row["error"] = "model_mismatch"
     elif not valid:
@@ -287,8 +312,11 @@ class Ledger:
             row.update(parse_reply(status, raw, model, probe))
             if status in (408, 503) or status >= 500:
                 row["billing"] = "unknown_billing"
-        except Halt:
+        except Halt as exc:
+            row.pop("response", None)
             row["error"] = "unsafe_response"
+            if str(exc) in GUARD_REASONS:
+                row["guard_reason"] = str(exc)
         except TimeoutError:
             row["error"] = "timeout"
         except (OSError, http.client.HTTPException):
@@ -303,7 +331,7 @@ class Ledger:
         if row.get("error") == "disconnected":
             row["billing"] = "unknown_billing"
         row["seconds"] = round(time.monotonic() - start, 6)
-        if row["tokens"] is not None and row["tokens"] > reserved:
+        if row["error"] != "unsafe_response" and row["tokens"] is not None and row["tokens"] > reserved:
             row["error"] = "reservation_exceeded"
         self.persist(dest, row)
         self.check(row)
