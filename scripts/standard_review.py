@@ -145,10 +145,10 @@ def snapshot(root, progress, artifact, evidence_paths):
             "external_search": False}, bindings
 
 
-def coverage_gaps(value, packet):
+def coverage_gaps(value, packet, *, tool_delivery=False):
     pending = []
     for path, target in packet["targets"].items():
-        if target["inline"]:
+        if target["inline"] and not (tool_delivery and path in value.get("coverage", {})):
             continue
         end = 0
         for first, last in sorted(value.get("coverage", {}).get(path, [])):
@@ -328,7 +328,7 @@ def inspect(root, progress, artifact):
     missing_evidence = []
     if "tool_coverage" in capture:
         delivered = capture["tool_coverage"]
-        gaps = sorted(set(gaps) | set(coverage_gaps({"coverage": delivered}, request["assignment"])))
+        gaps = sorted(set(gaps) | set(coverage_gaps({"coverage": delivered}, request["assignment"], tool_delivery=True)))
         used = {item["path"] for item in value["checks"]} | {item["evidence_path"] for item in value["findings"]}
         missing_evidence = [name for name in sorted(used) if name in delivered and not delivered[name]]
     verdict = "inconclusive" if gaps or missing_evidence else value["verdict"]

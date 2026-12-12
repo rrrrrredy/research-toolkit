@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass
 import json
+from math import ceil
 from time import monotonic
 
 from task_storage import nonempty, parse_json_object
@@ -15,26 +16,37 @@ class Provider:
     endpoints: tuple[str, ...]
     output_field: str
     output_limit: int
+    context_limit: int
     efforts: tuple[str, ...]
     thinking_modes: tuple[str, ...]
     tools: bool
 
+    def __post_init__(self):
+        if not 0 < self.output_limit <= self.context_limit:
+            raise ValueError("The output allowance must fit the model window.")
 
-# Profiles identify an exact API surface. Other gateways (including the
-# domestic GLM endpoint and Kimi Code) keep their existing unguarded options.
+
+# Conservative deployment ceilings, tied to exact Chat Completions endpoints.
+DEEPSEEK = ("https://api.deepseek.com/chat/completions", "https://api.deepseek.com/v1/chat/completions")
 PROVIDERS = {
-    "deepseek-flash": Provider(("https://api.deepseek.com/chat/completions",
-                               "https://api.deepseek.com/v1/chat/completions"),
-                              "max_tokens", 393216, ("none", "low", "high", "max"), ("enabled", "disabled"), True),
-    "glm-5.4": Provider(("https://api.z.ai/api/paas/v4/chat/completions",),
-                        "max_tokens", 131072, ("low", "high", "max"), ("enabled",), True),
+    "deepseek-flash": Provider(DEEPSEEK, "max_tokens", 393_216, 1_048_576,
+                               ("none", "low", "high", "max"), ("enabled", "disabled"), True),
+    "deepseek-v4-pro": Provider(DEEPSEEK, "max_tokens", 65_536, 131_072, (), ("enabled", "disabled"), True),
+    "glm-5.4": Provider(("https://api.z.ai/api/paas/v4/chat/completions",
+                         "https://open.bigmodel.cn/api/paas/v4/chat/completions"),
+                        "max_tokens", 131_072, 200_000, ("low", "high", "max"), ("enabled",), True),
     "kimi-k3.1-pro": Provider(("https://api.moonshot.cn/v1/chat/completions",),
-                             "max_completion_tokens", 1048576, ("low", "high", "max"), (), True),
+                             "max_completion_tokens", 131_072, 262_144, ("low", "high", "max"), (), True),
     "LongCat-2.5": Provider(("https://api.longcat.chat/openai/v1/chat/completions",),
-                           "max_tokens", 262144, (), ("enabled", "disabled"), False),
+                            "max_tokens", 262_144, 262_144, (), ("enabled", "disabled"), False),
+    "gpt-6.2-astra": Provider(("https://api.openai.com/v1/chat/completions",),
+                              "max_completion_tokens", 128_000, 272_000, ("low", "medium", "high"), (), True),
 }
-CONTEXT_LIMIT = 1_000_000
 MIN_OUTPUT = 512
+MAX_READ_LINES = 160
+MAX_READ_BYTES = 16_384
+MAX_SINGLE_LINE_BYTES = 8_192
+MAX_CUMULATIVE_TOOL_BYTES = 131_072
 FOCUS = (
     "\nRetry with concise derivations. Keep full manuscript coverage and the user's exact table and verdict format. "
     "Skip exposition of uncontested material. Give the decisive checks, conflict arithmetic, and final verdict directly. "
@@ -49,16 +61,18 @@ def options(config, endpoint):
         raise ValueError("reasoning_guard requires a verified Chat Completions endpoint and exact model.")
     given = config["reasoning_guard"]
     defaults = {"total_tokens": None, "read_max_tokens": 16384, "final_max_tokens": 32768,
-                "max_steps": 12, "tools": False}
+                "max_steps": 12, "tools": False, "context_limit": profile.context_limit}
     if not isinstance(given, dict) or given.keys() - defaults.keys():
-        raise ValueError("reasoning_guard uses total_tokens, read_max_tokens, final_max_tokens, max_steps and tools.")
+        raise ValueError("reasoning_guard accepts only " + ", ".join(defaults) + ".")
     limits = {**defaults, **given}
-    for name in ("read_max_tokens", "final_max_tokens", "max_steps", "total_tokens"):
+    for name in ("read_max_tokens", "final_max_tokens", "max_steps", "total_tokens", "context_limit"):
         value = limits[name]
         if name == "total_tokens" and value is None:
             continue
         if type(value) is not int or value < 1:
             raise ValueError(f"reasoning_guard.{name} must be a positive integer.")
+    if limits["context_limit"] > profile.context_limit:
+        raise ValueError("reasoning_guard.context_limit exceeds the model window.")
     if type(limits["tools"]) is not bool or limits["tools"] and not profile.tools:
         raise ValueError(f"reasoning_guard.tools is unavailable on this endpoint for {model}.")
     settings = config.get("parameters", {})
@@ -82,6 +96,37 @@ def options(config, endpoint):
         if type(cap) is not int or not 1 <= cap <= profile.output_limit:
             raise ValueError(f"{profile.output_field} is outside the verified range for {model}.")
     return profile, limits, dict(settings)
+
+
+def prompt_frame(body):
+    # Output ceilings do not consume prompt tokens. The margin includes request framing.
+    text = json.dumps({k: v for k, v in body.items() if k not in ("max_tokens", "max_completion_tokens")},
+                      ensure_ascii=False, separators=(",", ":"))
+    return text, 128 + 32 * len(body.get("messages", [])) + 128 * len(body.get("tools", []))
+
+
+def estimate_prompt_tokens(body):
+    """Bilingual planning estimate for the context window only."""
+    text, framing = prompt_frame(body)
+    ascii_chars = len(text.encode("ascii", errors="ignore"))
+    return framing + ceil(ascii_chars / 3.5 + (len(text) - ascii_chars) * 1.1)
+
+
+def reserve_prompt_tokens(body):
+    """Keep the hard allowance conservative even for dense or adversarial text."""
+    text, framing = prompt_frame(body)
+    return framing + len(text.encode("utf-8"))
+
+
+def cached_prompt_tokens(usage):
+    prompt = counts(usage)[0]
+    if prompt is None:
+        return None
+    details = usage.get("prompt_tokens_details")
+    for n in (usage.get("prompt_cache_hit_tokens"), details.get("cached_tokens") if isinstance(details, dict) else None):
+        if type(n) is int and 0 <= n <= prompt:
+            return n
+    return None
 
 
 def counts(value):
@@ -147,19 +192,37 @@ def text_materials(packet):
     return {**packet["sources"], **target_texts(packet)}
 
 
+def merge_ranges(ranges):
+    merged = []
+    for first, last in sorted(ranges):
+        if not merged or first > merged[-1][1] + 1:
+            merged.append([first, last])
+        else:
+            merged[-1][1] = max(merged[-1][1], last)
+    return merged
+
+
+def needs_pages(text):
+    if len(text.encode("utf-8")) > MAX_READ_BYTES:
+        return True
+    lines = text.splitlines(keepends=True)
+    return len(lines) > MAX_READ_LINES or any(len(line.encode("utf-8")) > MAX_SINGLE_LINE_BYTES for line in lines)
+
+
 def paginated_request(request):
     packet = request["assignment"]
-    delivered = {name: [] for name in packet["targets"] if not packet["targets"][name]["inline"]}
-    limited = dict(packet)
+    delivered = {}
+    limited = {**packet, "targets": dict(packet["targets"])}
     for key, path in (("report", packet["report_path"]),
                       ("revision_original", packet.get("revision_original_path"))):
-        if path in delivered:
+        if path and (not packet["targets"][path]["inline"] or needs_pages(packet[key])):
+            delivered[path] = []
+            limited["targets"][path] = {**packet["targets"][path], "inline": False}
             limited[key] = "Use read_material on " + path + " for each required line range."
     limited["sources"] = dict(packet["sources"])
     for name, text in packet["sources"].items():
-        lines = len(text.splitlines())
-        if len(text) > 8000 or lines > 160:
-            limited["sources"][name] = {"lines": lines, "read_with": "read_material"}
+        if len(text) > 8000 or needs_pages(text):
+            limited["sources"][name] = {"lines": len(text.splitlines()), "read_with": "read_material"}
             delivered[name] = []
     return {**request, "assignment": limited}, delivered
 
@@ -186,11 +249,26 @@ def call_tool(call, packet, delivered):
             raise ValueError("Use a frozen text material reference: " + ", ".join(sorted(materials)))
         rows = materials[ref].splitlines(keepends=True)
         if (type(first) is not int or type(last) is not int
-                or not 1 <= first <= last <= len(rows) or last - first >= 160):
-            raise ValueError(f"Read a valid inclusive range of at most 160 lines within 1 through {len(rows)}.")
+                or not 1 <= first <= last <= len(rows) or last - first >= MAX_READ_LINES):
+            raise ValueError(f"Read a valid inclusive range of at most {MAX_READ_LINES} lines within 1 through {len(rows)}.")
+        size, end = 0, first - 1
+        notice = {}
+        for number in range(first, last + 1):
+            width = len(rows[number - 1].encode("utf-8"))
+            if width > MAX_SINGLE_LINE_BYTES:
+                notice = {"error": "line_too_long", "line": number, "bytes": width, "limit": MAX_SINGLE_LINE_BYTES}
+                if number == first:
+                    return {"ok": False, **notice}
+                break
+            if size + width > MAX_READ_BYTES:
+                break
+            size += width
+            end = number
         if ref in delivered:
-            delivered[ref].append([first, last])
-        return {"path": ref, "start_line": first, "end_line": last, "text": "".join(rows[first - 1:last])}
+            delivered[ref] = merge_ranges([*delivered[ref], [first, end]])
+        return {"path": ref, "start_line": first, "end_line": end, "text": "".join(rows[first - 1:end]),
+                **({"truncated": True, "actual_end_line": end, "next_start_line": end + 1} if end < last else {}),
+                **({"blocked_line": notice} if notice else {})}
     except (ValueError, TypeError) as exc:
         return {"ok": False, "error": str(exc)}
 
@@ -274,6 +352,7 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None, jour
         # The smoke writer supplies its own author conversation, without a review assignment.
         messages = list(base_body["messages"])
     attempts, retried = [], False
+    tool_bytes = 0
     format_original, format_retries = None, 0
     started = monotonic()
 
@@ -281,23 +360,22 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None, jour
         return {"backend": "generic", "requested_model": config["model"], "status": status,
                 "elapsed_seconds": round(monotonic() - started, 6), "attempts": attempts,
                 "budget": budget.report(), "format_retries": format_retries,
-                **({"tool_coverage": delivered} if use_tools else {})}
+                **({"tool_coverage": delivered, "tool_output_bytes": tool_bytes} if use_tools else {})}
 
     def failure(status, message):
         return ReviewFailure(message, capture(status))
 
     for step in range(limits["max_steps"]):
         body = {**base_body, **parameters, "messages": list(messages), **({"tools": TOOLS} if use_tools else {})}
-        # Estimate serialized UTF-8 bytes conservatively and leave framing room.
-        prompt_estimate = (len(json.dumps(body, ensure_ascii=False).encode("utf-8"))
-                           + 128 + 32 * len(messages) + 128 * len(body.get("tools", [])))
-        read_step = use_tools and (step == 0 or coverage_gaps({"coverage": delivered}, packet))
+        expected = estimate_prompt_tokens(body)
+        reserved = reserve_prompt_tokens(body)
+        read_step = use_tools and (step == 0 or coverage_gaps({"coverage": delivered}, material["assignment"]))
         stage_cap = limits["read_max_tokens"] if read_step else limits["final_max_tokens"]
         bound = parameters.get(profile.output_field, profile.output_limit)
-        cap = min(stage_cap, bound, CONTEXT_LIMIT - prompt_estimate)
+        cap = min(stage_cap, bound, limits["context_limit"] - ceil(expected * 1.15))
         remaining = budget.remaining
         if remaining is not None:
-            cap = min(cap, remaining - prompt_estimate)
+            cap = min(cap, remaining - reserved)
         if cap < MIN_OUTPUT or budget.limit is not None and budget.unknown:
             raise failure("budget", "Insufficient verifiable input and output allowance for this request.")
         body[profile.output_field] = cap
@@ -311,6 +389,9 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None, jour
             raise ReviewFailure(str(exc), {**capture(exc.capture.get("status", "transport_failure")),
                                            **exc.capture}) from exc
         prompt, completion, reasoning = budget.charge(envelope.get("usage"))
+        estimate = {"max_output_tokens": cap, "estimated_prompt_tokens": expected,
+                    "expected_prompt_tokens": expected, "reserved_prompt_tokens": reserved,
+                    "cached_prompt_tokens": cached_prompt_tokens(envelope.get("usage"))}
         try:
             choice = envelope["choices"][0]
             message = choice["message"]
@@ -318,10 +399,10 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None, jour
             if not isinstance(message, dict):
                 raise TypeError("message must be an object")
         except (ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
-            attempts.append({"max_output_tokens": cap, "response": raw, "classification": "invalid_response"})
+            attempts.append({**estimate, "response": raw, "classification": "invalid_response"})
             raise failure("invalid_response", "The endpoint returned an invalid Chat Completions response.") from exc
         status = classify(reason, message, cap, completion, reasoning)
-        attempts.append({"max_output_tokens": cap, "estimated_prompt_tokens": prompt_estimate,
+        attempts.append({**estimate,
                          "finish_reason": reason, "classification": status, "model_returned": envelope.get("model"),
                          "prompt_tokens": prompt, "completion_tokens": completion, "reasoning_tokens": reasoning,
                          "has_text": nonempty(message.get("content")), "has_tool_calls": valid_calls(message.get("tool_calls")),
@@ -356,10 +437,17 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None, jour
         if status == "tools" and use_tools:
             calls = message["tool_calls"]
             messages.append(assistant_message(message))
+            pending = delivered.copy()
+            pending_bytes = tool_bytes
             for call in calls:
-                value = call_tool(call, packet, delivered)
-                messages.append({"role": "tool", "tool_call_id": call["id"],
-                                 "content": json.dumps(value, ensure_ascii=False)})
+                value = call_tool(call, packet, pending)
+                payload = json.dumps(value, ensure_ascii=False)
+                size = len(payload.encode("utf-8"))
+                if pending_bytes + size > MAX_CUMULATIVE_TOOL_BYTES:
+                    raise failure("tool_output_limit", "Cumulative tool output exceeds the UTF-8 byte limit.")
+                pending_bytes += size
+                messages.append({"role": "tool", "tool_call_id": call["id"], "content": payload})
+            delivered, tool_bytes = pending, pending_bytes
             continue
         if status in {"reasoning_truncated", "length_without_output"} and not retried and step + 1 < limits["max_steps"]:
             retried = True

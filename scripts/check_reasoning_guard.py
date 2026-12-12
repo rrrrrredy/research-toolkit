@@ -3,12 +3,17 @@ from __future__ import annotations
 
 from copy import deepcopy
 import hashlib
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
+from math import ceil
+import os
 from pathlib import Path
 import tempfile
+from threading import Thread
 import unittest
 from unittest.mock import patch
 
+import reasoning_guard as guard
 import review_runner
 from reasoning_guard import FOCUS, same_findings
 from task_storage import parse_json_object
@@ -17,6 +22,8 @@ from review_runner import ReviewFailure, run_generic, validate_review_config
 
 MODELS = {
     "deepseek-flash": ("https://api.deepseek.com/v1", "max_tokens"),
+    "deepseek-v4-pro": ("https://api.deepseek.com/v1", "max_tokens"),
+    "gpt-6.2-astra": ("https://api.openai.com/v1", "max_completion_tokens"),
     "glm-5.4": ("https://api.z.ai/api/paas/v4", "max_tokens"),
     "kimi-k3.1-pro": ("https://api.moonshot.cn/v1", "max_completion_tokens"),
     "LongCat-2.5": ("https://api.longcat.chat/openai/v1", "max_tokens"),
@@ -76,6 +83,135 @@ class Replay:
 
 
 class GuardTests(unittest.TestCase):
+    def test_model_windows_and_endpoint_whitelist(self):
+        windows = dict(zip(MODELS, (1_048_576, 131_072, 272_000, 200_000, 262_144, 262_144)))
+        self.assertEqual(set(guard.PROVIDERS), set(MODELS))
+        for model, window in windows.items():
+            profile = guard.PROVIDERS[model]
+            self.assertEqual(profile.context_limit, window)
+            self.assertLessEqual(profile.output_limit, window)
+            for url in profile.endpoints:
+                with self.subTest(model=model, url=url):
+                    cfg = {**config(model, context_limit=2200), "base_url": url}
+                    replay = Replay(answer("small"), answer("wide"))
+                    with patch.object(review_runner, "exchange_chat", replay):
+                        run_generic(cfg, REQUEST)
+                        run_generic({**cfg, "reasoning_guard": {"final_max_tokens": window}}, REQUEST)
+                    for body, limit in zip(replay.bodies, (2200, window)):
+                        expected = guard.estimate_prompt_tokens(body)
+                        self.assertEqual(body[profile.output_field], min(profile.output_limit, limit - ceil(1.15 * expected)))
+                    for bad in (True, 0, 1.1, window + 1):
+                        with self.assertRaises(ValueError):
+                            guard.options(config(model, context_limit=bad), url)
+                    with self.assertRaises(ValueError):
+                        guard.options(cfg, url + "/unlisted")
+        guard.options(config("glm-5.4"), "https://open.bigmodel.cn/api/paas/v4/chat/completions")
+        with self.assertRaises(ValueError):
+            guard.options(config("deepseek-v4-pro", parameters={"reasoning_effort": "low"}), guard.DEEPSEEK[0])
+
+    def test_bilingual_context_and_hard_reservation(self):
+        for text in ("shipments " * 1200, "中文核查" * 3000):
+            request = deepcopy(REQUEST)
+            request["assignment"]["report"] = text
+            trusted = config("deepseek-v4-pro", context_limit=20000)
+            one, two = answer("details"), answer("flat")
+            one["usage"]["prompt_tokens_details"] = {"cached_tokens": 11}
+            two["usage"]["prompt_cache_hit_tokens"] = 13
+            replay = Replay(one, two)
+            with patch.object(review_runner, "exchange_chat", replay):
+                first = run_generic(trusted, request)["capture"]["attempts"][0]
+                expected, reserved = first["expected_prompt_tokens"], first["reserved_prompt_tokens"]
+                self.assertEqual(expected, first["estimated_prompt_tokens"])
+                self.assertLess(expected, len(text.encode()) / 2)
+                self.assertGreaterEqual(reserved, len(text.encode()))
+                self.assertEqual(first["max_output_tokens"], 20000 - ceil(1.15 * expected))
+                self.assertEqual(first["cached_prompt_tokens"], 11)
+                budget = guard.TokenBudget(reserved + 600)
+                second = run_generic(trusted, request, budget=budget)["capture"]["attempts"][0]
+                self.assertEqual(second["max_output_tokens"], 600)
+                self.assertEqual(second["cached_prompt_tokens"], 13)
+                with self.assertRaises(ReviewFailure):
+                    run_generic(trusted, request, budget=guard.TokenBudget(reserved + 511))
+            self.assertEqual(len(replay.bodies), 2)
+
+    def test_byte_limited_pages_merge_only_delivered_lines(self):
+        from standard_review import coverage_gaps
+        request = deepcopy(REQUEST)
+        packet = request["assignment"]
+        rows = ["中" * 2730 + "\r\n", "b" * 8191 + "\n", "c\n", "d\n", "长" * 3000]
+        packet.update(report="".join(rows), targets={"final.md": {"inline": True, "lines": 5}})
+        packet["sources"]["long.txt"] = rows[-1]
+        limited, delivered = guard.paginated_request(request)
+        self.assertNotIn("长长", json.dumps(limited, ensure_ascii=False))
+        self.assertTrue(packet["targets"]["final.md"]["inline"])
+
+        def page(a, b):
+            args = json.dumps(dict(ref="final.md", start_line=a, end_line=b))
+            return guard.call_tool({"function": {"name": "read_material", "arguments": args}}, packet, delivered)
+
+        result = page(1, 5)
+        self.assertEqual(len(result["text"].encode()), 16384)
+        self.assertEqual((result["end_line"], result["next_start_line"], result["truncated"]), (2, 3, True))
+        self.assertEqual(delivered["final.md"], [[1, 2]])
+        page(4, 4)
+        page(3, 4)
+        page(2, 3)
+        error = page(5, 5)
+        self.assertEqual((error["error"], error["line"], error["bytes"]), ("line_too_long", 5, 9000))
+        self.assertEqual(delivered["final.md"], [[1, 4]])
+        self.assertEqual(coverage_gaps({"coverage": delivered}, packet, tool_delivery=True), ["final.md"])
+        self.assertEqual(guard.merge_ranges([[51, 100], [1, 50], [2, 12], [102, 103]]), [[1, 100], [102, 103]])
+
+    def test_cumulative_tool_bytes_block_before_unserved_coverage(self):
+        request = deepcopy(REQUEST)
+        request["assignment"].update(report=("x" * 7999 + "\n") * 18,
+                                      targets={"final.md": {"inline": False, "lines": 18}})
+        responses = []
+        for i in range(9):
+            args = dict(ref="final.md", start_line=2*i+1, end_line=2*i+2)
+            call = dict(id=str(i), type="function", function=dict(name="read_material", arguments=json.dumps(args)))
+            responses.append(answer(str(i), "tool_calls", None, calls=[call]))
+        replay = Replay(*responses)
+        with patch.object(review_runner, "exchange_chat", replay), self.assertRaises(ReviewFailure) as raised:
+            run_generic(config("glm-5.4", tools=True), request)
+        capture = raised.exception.capture
+        self.assertEqual(capture["status"], "tool_output_limit")
+        self.assertEqual(capture["tool_coverage"]["final.md"], [[1, 16]])
+        self.assertLessEqual(capture["tool_output_bytes"], guard.MAX_CUMULATIVE_TOOL_BYTES)
+        self.assertEqual(len(replay.bodies), 9)
+
+    def test_loopback_ignores_proxies_and_ca_fallback_is_conditional(self):
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+        bad = "http://127.0.0.1:1"
+        proxies = {k: bad for k in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")}
+        with HTTPServer(("127.0.0.1", 0), Handler) as server, patch.dict(os.environ, proxies, clear=True):
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                cfg = {"base_url": f"http://127.0.0.1:{server.server_port}", "http_timeout_seconds": 3}
+                self.assertEqual(review_runner.exchange_chat(cfg, {})[2], 200)
+            finally:
+                server.shutdown()
+                thread.join()
+        for url in ("https://[::1]/", "http://LOCALHOST", "http://127.0.0.2:80"):
+            self.assertTrue(review_runner.is_loopback_url(url))
+        with self.assertRaises(ValueError):
+            review_runner.endpoint_url({"base_url": "http://localhost.example.com"})
+        for n, present in ((0, True), (1, True), (0, False)):
+            with patch.object(review_runner.ssl, "create_default_context") as create, patch.object(Path, "is_file", return_value=present):
+                ctx = create.return_value
+                ctx.cert_store_stats.return_value = {"x509_ca": n}
+                self.assertIs(review_runner.tls_context(), ctx)
+                self.assertEqual(ctx.load_verify_locations.call_count, int(not n and present))
+
     def test_tool_retry_preserves_paginated_prefix_and_escaped_data(self):
         request = deepcopy(REQUEST)
         packet = request["assignment"]
@@ -157,8 +293,10 @@ class GuardTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "assignment_version"):
             validate_result(original, request)
 
-    def test_four_provider_payloads_and_local_validation(self):
+    def test_provider_payloads_and_local_validation(self):
         samples = {"deepseek-flash": {"reasoning_effort": "high", "thinking": {"type": "enabled"}},
+                   "deepseek-v4-pro": {"thinking": {"type": "enabled"}},
+                   "gpt-6.2-astra": {"reasoning_effort": "medium"},
                    "glm-5.4": {"reasoning_effort": "high", "thinking": {"type": "enabled"}},
                    "kimi-k3.1-pro": {"reasoning_effort": "high"},
                    "LongCat-2.5": {"thinking": {"type": "enabled"}}}

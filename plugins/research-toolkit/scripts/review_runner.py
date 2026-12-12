@@ -10,6 +10,7 @@ import re
 import math
 from pathlib import Path
 import shutil
+import ssl
 import subprocess
 from urllib import error, parse, request as http
 from http.client import HTTPException
@@ -184,6 +185,27 @@ def review_readiness() -> dict:
             "guidance": BACKEND_HELP}
 
 
+def is_loopback_host(hostname):
+    if not hostname:
+        return False
+    try:
+        return ipaddress.ip_address(hostname).is_loopback
+    except ValueError:
+        return hostname.lower() == "localhost"
+
+
+def is_loopback_url(url):
+    return is_loopback_host(parse.urlsplit(url).hostname)
+
+
+def tls_context():
+    context = ssl.create_default_context()
+    system_ca = Path("/etc/ssl/cert.pem")
+    if context.cert_store_stats()["x509_ca"] == 0 and system_ca.is_file():
+        context.load_verify_locations(cafile=str(system_ca))
+    return context
+
+
 def endpoint_url(config):
     value = config.get("base_url", "")
     if not isinstance(value, str):
@@ -191,13 +213,8 @@ def endpoint_url(config):
     parsed = parse.urlsplit(value)
     if parsed.scheme not in {"https", "http"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("generic needs an HTTP(S) base URL without credentials, query or fragment. " + BACKEND_HELP)
-    if parsed.scheme == "http":
-        try:
-            loopback = ipaddress.ip_address(parsed.hostname).is_loopback
-        except ValueError:
-            loopback = parsed.hostname.lower() == "localhost"
-        if not loopback:
-            raise ValueError("generic requires HTTPS for remote endpoints; HTTP is allowed only for localhost or a loopback IP address.")
+    if parsed.scheme == "http" and not is_loopback_host(parsed.hostname):
+        raise ValueError("generic requires HTTPS for remote endpoints; HTTP is allowed only for localhost or a loopback IP address.")
     return value.rstrip("/") + ("" if parsed.path.rstrip("/").endswith("/chat/completions") else "/chat/completions")
 
 
@@ -214,7 +231,11 @@ def exchange_chat(config, body):
     req = http.Request(endpoint_url(config), data=json.dumps(body, ensure_ascii=False).encode("utf-8"), headers=headers, method="POST")
     status = None
     try:
-        with http.build_opener(NoRedirect).open(req, timeout=config.get("http_timeout_seconds", 1800)) as response:
+        if is_loopback_url(req.full_url):
+            opener = http.build_opener(http.ProxyHandler({}), NoRedirect)
+        else:
+            opener = http.build_opener(http.HTTPSHandler(context=tls_context()), NoRedirect)
+        with opener.open(req, timeout=config.get("http_timeout_seconds", 1800)) as response:
             status = response.status
             limit = config.get("max_response_bytes", 16 * 1024 * 1024)
             raw_bytes = response.read(limit + 1)

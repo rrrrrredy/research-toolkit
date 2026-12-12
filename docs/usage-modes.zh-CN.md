@@ -200,7 +200,7 @@ CLI 可用 `review --summary`，查看进度数量和下一步。`submission_rec
 
 显式选档任务的通用评审后端可在受信任的评审配置中开启 `reasoning_guard`。`total_tokens` 可选，用于核查窗总额。`read_max_tokens`、`final_max_tokens` 分别限制读算请求和意见请求，默认 16,384 和 32,768。`max_steps` 限制请求次数。受支持的常规档端点可用 `tools: true` 开启对冻结材料的分段读取和本地 SQL。文本 API 核查使用 UTF-8 材料，原生宿主可从核查包读取已冻结的二进制原件。
 
-护栏在发送前校验端点和字段。DeepSeek、Z.ai、LongCat 用 `max_tokens`，Kimi 开放平台用 `max_completion_tokens`。LongCat 的固定思考预算沿用服务端设置。纯推理阶段截断时，在有预算的前提下最多聚焦重试一次，保留全文覆盖和规定格式。推理用量计入输出一次。单元冒烟中作者与独立核查共用预算。[DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/) · [Z.ai](https://docs.z.ai/api-reference/llm/chat-completion) · [Kimi](https://platform.kimi.com/docs/api/chat) · [LongCat](https://longcat.chat/platform/docs/api/model-params)
+护栏在发送前校验端点和字段。DeepSeek、GLM（智谱或 Z.ai）、LongCat 用 `max_tokens`，Kimi 和 OpenAI 用 `max_completion_tokens`。可用 `context_limit` 收紧模型窗口。上下文采用双语估算，硬预算单独按 UTF-8 字节预留。一次工具读取最多 160 个完整行、16,384 字节。单行超过 8,192 字节时不计入覆盖。每次执行的工具输出合计不超过 131,072 字节。LongCat 的固定思考预算沿用服务端设置。纯推理阶段截断时，在有预算的前提下最多聚焦重试一次，保留全文覆盖和规定格式。推理用量计入输出一次。单元冒烟中作者与独立核查共用预算。[DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/) · [Z.ai](https://docs.z.ai/api-reference/llm/chat-completion) · [Kimi](https://platform.kimi.com/docs/api/chat) · [LongCat](https://longcat.chat/platform/docs/api/model-params)
 
 只在主动选用独立命令或端点执行评审时配置这一节。Agent 工具的原生子 Agent 不需要这些配置。
 
