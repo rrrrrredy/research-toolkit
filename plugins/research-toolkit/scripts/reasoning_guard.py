@@ -181,9 +181,11 @@ TOOLS = [
     tool("read_material", "Read a line range, at most 160 lines, from a frozen packet path.",
          {"ref": {"type": "string"}, "start_line": {"type": "integer"}, "end_line": {"type": "integer"}},
          ["ref", "start_line", "end_line"]),
-    tool("calculate", "Run the local read-only SQL calculator on a supplied text table, or calculate without a material.",
+    tool("calculate", "Run a read-only SQL SELECT (default) or a decimal expr using named numeric variables. "
+         "Only reference authorized material already read.",
          {"query": {"type": "string"}, "ref": {"type": "string"}, "row_path": {"type": "string"},
-          "table_index": {"type": "integer"}}, ["query"]),
+          "table_index": {"type": "integer"}, "mode": {"type": "string", "enum": ["sql", "expr"]},
+          "variables": {"type": "object", "additionalProperties": {"type": "number"}}}, ["query"]),
 ]
 
 
@@ -227,7 +229,7 @@ def paginated_request(request):
     return {**request, "assignment": limited}, delivered
 
 
-def call_tool(call, packet, delivered):
+def call_tool(call, packet, delivered, *, task_root=None):
     from material_calculation import calculate_in_context
     function = call["function"]
     try:
@@ -236,11 +238,12 @@ def call_tool(call, packet, delivered):
             raise ValueError("Tool arguments must be a JSON object.")
         name = function["name"]
         if name == "calculate":
-            if set(args) - {"query", "ref", "row_path", "table_index"} or not nonempty(args.get("query")):
-                raise ValueError("Use calculate(query, ref, row_path, table_index).")
+            allowed = {"query", "ref", "row_path", "table_index", "mode", "variables"}
+            if set(args) - allowed or not nonempty(args.get("query")):
+                raise ValueError("Use calculate(query, ref, row_path, table_index, mode, variables).")
             if args.get("ref") in delivered and not delivered[args["ref"]]:
                 raise ValueError("Read the authorized material by line range before using it for this calculation.")
-            return calculate_in_context({"files": text_materials(packet)}, **args)
+            return calculate_in_context({"files": text_materials(packet)}, root=task_root, **args)
         if name != "read_material" or set(args) != {"ref", "start_line", "end_line"}:
             raise ValueError("Use read_material(ref, start_line, end_line).")
         ref, first, last = (args[key] for key in ("ref", "start_line", "end_line"))
@@ -333,7 +336,8 @@ def same_findings(original, corrected):
     return True
 
 
-def execute(config, request, base_body, exchange, endpoint, *, budget=None, journal=None, response_check=None):
+def execute(config, request, base_body, exchange, endpoint, *, budget=None, journal=None, response_check=None,
+            task_root=None):
     from review_runner import ReviewFailure, build_review_messages, recorded_exchange
     from standard_review import coverage_gaps
     profile, limits, parameters = options(config, endpoint)
@@ -440,7 +444,7 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None, jour
             pending = delivered.copy()
             pending_bytes = tool_bytes
             for call in calls:
-                value = call_tool(call, packet, pending)
+                value = call_tool(call, packet, pending, task_root=task_root)
                 payload = json.dumps(value, ensure_ascii=False)
                 size = len(payload.encode("utf-8"))
                 if pending_bytes + size > MAX_CUMULATIVE_TOOL_BYTES:

@@ -336,14 +336,14 @@ def build_review_messages(request, *, tools=False, assignment_override=None):
             {"role": "user", "content": encode(tail)}]
 
 
-def run_generic(config, request, *, budget=None, journal=None, response_check=None):
+def run_generic(config, request, *, budget=None, journal=None, response_check=None, task_root=None):
     guard = config.get("reasoning_guard")
     guarded = request.get("route") in {"review_only", "standard", "deep"} and guard is not None and guard is not False
     body = {"model": config["model"], "stream": False}
     if guarded:
         from reasoning_guard import execute
         return execute(config, request, body, exchange_chat, endpoint_url(config), budget=budget,
-                       journal=journal, response_check=response_check)
+                       journal=journal, response_check=response_check, task_root=task_root)
     body.update(config.get("parameters", {}))
     body["messages"] = build_review_messages(request)
     raw, request_id, envelope = recorded_exchange(config, body, exchange_chat, journal, 1)
@@ -377,11 +377,12 @@ def output_capture(stdout, stderr):
     return capture
 
 
-def run_reviewer(config: dict, request: dict, cwd: Path, *, budget=None, response_check=None) -> dict:
+def run_reviewer(config: dict, request: dict, cwd: Path, *, budget=None, response_check=None, task_root=None) -> dict:
     """Commands come from trusted startup configuration, never tool arguments."""
     backend = backend_kind(config)
     if backend == "generic":
-        return run_generic(config, request, budget=budget, journal=cwd/"requests", response_check=response_check)
+        return run_generic(config, request, budget=budget, journal=cwd/"requests", response_check=response_check,
+                           task_root=task_root)
     kind = response_format(config)
     command = config.get("command")
     if command is None:

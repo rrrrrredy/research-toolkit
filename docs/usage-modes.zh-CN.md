@@ -77,7 +77,11 @@ python3 scripts/research_workflow.py save --workspace ../research-work --request
 
 取证和核算完成后，通过 `save` 的 `draft.content` 将首版完整稿写到正式稿路径。主笔在最终交付前可向同一路径覆盖更新，简短笔记另存于草稿路径。`draft_structure` 回执提供非空白 Unicode 字符数和计数口径、标题、表头及数据行数，便于一次核对当前稿件。
 
-需要时可用本地助手做计算，执行 `python scripts/material_calculation.py --request calculation.json`。`context` 填当前窗口的 `work_context` 或评审任务对象，`ref` 填对应的内联文本材料名，`query` 填 SQL SELECT。助手只读取该数据包中的文本。计算失败时返回 `ok: false`，并列出实际可查的表、列与合法引用。
+本地计算可运行 `python scripts/material_calculation.py --request calculation.json`，也可从标准输入传入 JSON。默认 `sql` 模式下，`query` 填 SELECT，`context` 填当前窗口的工作上下文或审阅任务对象，`ref` 指定包内已提供的文本材料。SQL 失败时返回实际可查的表、列与合法引用。
+
+十进制计算可用 `{"mode":"expr","query":"round(cap - cost, 2)","variables":{"cap":0.3,"cost":0.1}}`。比较时使用 `value` 字符串。默认精度为 28 位有效数字，`round` 在恰好一半时向远离零的方向取整。表达式最多 2,048 个字符，可传入 64 个数值变量。调用方提供操作数，可用 `ref` 绑定同一数据包中的文本。
+
+如需记账，在命令行另传 `--task-root DIR`，结果写入 `analysis/calc_ledger.jsonl`。宿主配置的审阅计算工具会自动记入当前任务。相同请求和结果共用一条记录。调用 `calc_ledger.verify_calc_ledger(root)` 可只读核验记录完整性并识别已变化或缺失的原件，核验时不会重新执行查询。
 
 ### 任务记录字段
 

@@ -1,0 +1,122 @@
+"""Task-local calculation receipts. Verification never executes a saved query."""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import re
+
+from task_lock import task_lock
+from task_storage import parse_json_object, raw_sha256, safe_path, save_text
+
+LEDGER = "analysis/calc_ledger.jsonl"
+
+
+def canonical(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def checksum(value):
+    return hashlib.sha256(canonical(value).encode("utf-8")).hexdigest()
+
+
+def confined(root, name):
+    path = safe_path(root, name)
+    if path != root / name:
+        raise ValueError("Calculation paths must not follow links.")
+    return path
+
+
+def receipt(root, entry):
+    """Derive both input identity and a separate checksum covering the returned result."""
+    if not isinstance(entry, dict):
+        raise ValueError("Expected a calculation object.")
+    mode, query, result = (entry.get(k) for k in ("mode", "query", "result"))
+    variables, material = entry.get("variables", {}), entry.get("material")
+    row_path, index = entry.get("row_path"), entry.get("table_index", 0)
+    if (mode not in ("sql", "expr") or not isinstance(query, str) or not isinstance(variables, dict)
+            or not isinstance(result, dict) or type(result.get("ok")) is not bool
+            or (row_path is not None and not isinstance(row_path, str)) or type(index) is not int or index < 0):
+        raise ValueError("Invalid calculation fields.")
+    ref = ref_hash = None
+    if material is not None:
+        if (not isinstance(material, dict) or set(material) != {"ref", "sha256"}
+                or not isinstance(material["sha256"], str) or not re.fullmatch("[0-9a-f]{64}", material["sha256"])):
+            raise ValueError("Invalid calculation material.")
+        ref, ref_hash = material["ref"], material["sha256"]
+        if confined(root, ref) == root / LEDGER:
+            raise ValueError("A calculation cannot bind its own ledger.")
+    inputs = dict(mode=mode, query=query, variables=variables, row_path=row_path, table_index=index)
+    calc_id = checksum(dict(inputs, ref=ref, ref_sha256=ref_hash))
+    row = dict(schema_version=1, calc_id=calc_id, **inputs, material=material,
+               status="ok" if result["ok"] else "error", result=result)
+    row["record_sha256"] = checksum(row)
+    if any(k not in row or canonical(v) != canonical(row[k]) for k, v in entry.items()):
+        raise ValueError("Calculation identity, status or receipt checksum conflict.")
+    return row
+
+
+def read_rows(root):
+    path = confined(root, LEDGER)
+    if not path.exists():
+        return "", [], []
+    text = path.read_bytes().decode("utf-8")
+    lines = text.removesuffix("\n").split("\n") if text else []
+    rows, errors, seen = [], [], set()
+    if text and not text.endswith("\n"):
+        errors.append("Incomplete final ledger line.")
+    for number, line in enumerate(lines, 1):
+        try:
+            if not line.lstrip().startswith("{"):
+                raise ValueError("Expected a JSON object.")
+            row = parse_json_object(line)
+            expected = receipt(root, row)
+            if row.keys() != expected.keys() or row["calc_id"] in seen:
+                raise ValueError("Incomplete or duplicate calculation.")
+            seen.add(row["calc_id"])
+            rows.append(row)
+        except (ValueError, TypeError, RecursionError, OSError) as exc:
+            errors.append(f"Line {number}: {exc}")
+    return text, rows, errors
+
+
+def record_calculation(root, entry):
+    """Return the stable ID. Identical repeats do not replace the file."""
+    root = Path(root).resolve()
+    with task_lock(root):
+        row = receipt(root, entry)
+        text, rows, errors = read_rows(root)
+        if errors:
+            raise ValueError("Refusing to replace an invalid calculation ledger. " + errors[0])
+        for saved in rows:
+            if saved["calc_id"] == row["calc_id"]:
+                if canonical(saved) != canonical(row):
+                    raise ValueError("Conflicting calculation for the same calc_id.")
+                return row["calc_id"]
+        save_text(root, LEDGER, text + canonical(row) + "\n", newline="")
+        return row["calc_id"]
+
+
+def verify_calc_ledger(root):
+    """Check receipts and compare each distinct original once, without creating a lock file."""
+    total = fresh = stale = 0
+    errors, hashes = [], {}
+    try:
+        root = Path(root).resolve()
+        with task_lock(root, read_only=True):
+            text, rows, errors = read_rows(root)
+            total = text.count("\n") + int(bool(text) and not text.endswith("\n"))
+            for row in rows:
+                material = row["material"]
+                if material is not None:
+                    ref = material["ref"]
+                    if ref not in hashes:
+                        path = confined(root, ref)
+                        hashes[ref] = raw_sha256(path) if path.is_file() else None
+                    if hashes[ref] != material["sha256"]:
+                        stale += 1
+                        continue
+                fresh += 1
+    except (ValueError, OSError) as exc:
+        errors.append(str(exc))
+    return dict(ok=not errors and not stale, total=total, fresh=fresh, stale=stale, errors=errors)

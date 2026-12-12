@@ -44,6 +44,7 @@ CHECKS = (
     'scripts/check_plugin_build.py',
     'scripts/check_stdlib_runtime.py',
     'scripts/check_v3_2_contract.py',
+    'scripts/check_material_calculation.py',
     'scripts/check_blinded_evals.py',
     'scripts/check_blinded_protocol_v2.py',
     'scripts/check_judge_calibration.py --self-test',

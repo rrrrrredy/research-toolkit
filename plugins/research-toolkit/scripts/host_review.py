@@ -1553,7 +1553,8 @@ def run_configured(workflow, root, progress, evidence_paths, artifact, purpose, 
             guard = selected.get("reasoning_guard")
             options = {}
             if runner is run_reviewer and backend_kind(selected) == "generic" and request.get("route") and guard is not None and guard is not False:
-                options = {"budget": budget, "response_check": configured_response_check(root, prefix, request, job, scope, access)}
+                options = {"budget": budget, "task_root": root,
+                           "response_check": configured_response_check(root, prefix, request, job, scope, access)}
             try:
                 returned = runner(selected, request, cwd, **options)
             except ReviewFailure as exc:

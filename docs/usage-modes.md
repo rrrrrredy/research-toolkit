@@ -77,7 +77,11 @@ After changing local source text, save its ID (for example `{"sources":[{"source
 
 Use `save` with `draft.content` to put the first complete manuscript on its formal path once calculation and evidence checks are ready. The writer can replace it on the same path before final delivery. Use separate draft paths for brief notes. The `draft_structure` receipt gives the non-whitespace Unicode count and counting rule, headings, table headers and data-row counts. Use it to check the saved draft in one pass.
 
-For optional local arithmetic, run `python scripts/material_calculation.py --request calculation.json`. Supply `context` as the current window's `work_context` or review assignment object, `ref` as an inline text material name, and `query` as a SQL SELECT. The helper uses only the text supplied in that packet. It returns `ok: false` together with the actual tables, columns and allowed references if the calculation fails.
+For local arithmetic, run `python scripts/material_calculation.py --request calculation.json` or supply JSON on stdin. The default `sql` mode accepts a SELECT in `query`. Supply the current window's work context or review assignment in `context` and name an inline material in `ref`. SQL errors list the available tables, columns and references.
+
+For decimal arithmetic, try `{"mode":"expr","query":"round(cap - cost, 2)","variables":{"cap":0.3,"cost":0.1}}`. Use the exact `value` string for comparisons. The helper uses 28 significant digits and rounds halves away from zero for `round`. It accepts up to 2,048 characters and 64 numeric variables. An optional `ref` binds the calculation to text in the same packet. The caller supplies the operands.
+
+Pass `--task-root DIR` separately to record calculations in `analysis/calc_ledger.jsonl`. Configured review tools record them automatically in the host task. Identical requests and results share a receipt. Call `calc_ledger.verify_calc_ledger(root)` to check receipt integrity and detect changed or missing originals without rerunning queries.
 
 ### Task record fields
 

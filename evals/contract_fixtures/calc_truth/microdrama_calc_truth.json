@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "source_pack": "long_research_microdrama_market",
+  "sources": {
+    "microdrama_market--CP19": "2024末6.62亿59.7%",
+    "microdrama_market--CP08": "2025末6.64亿59%",
+    "microdrama_market--CP27": "支付分佣1%—29%"
+  },
+  "scope": "用户数据按公开阅读记录中的舍入数复算，只描述点估计。支付情景只取 CP27 分佣区间的上端作演算。假设充值全部消费，无退款、税费及其他扣款，充值 100 元，分佣后余额归制作发行方，投流 40 元、制作 20 元均由该方承担。金额和成本结构是算例，不代表实际合同或行业利润率。",
+  "materials": {
+    "audience.csv": "year,users_100m,penetration_pct\n2024,6.62,59.7\n2025,6.64,59.0\n",
+    "flows.csv": "flow,amount\ncharge,100\ncommission,29\nshare,71\npromotion,40\nproduction,20\n"
+  },
+  "cases": [
+    {
+      "id": "users_yoy_pct", "source_id": "microdrama_market--CP08", "prior_source_id": "microdrama_market--CP19",
+      "mode": "expr", "ref": "audience.csv", "query": "round((current - prior) * 100 / prior, 4)",
+      "variables": {"current": 6.64, "prior": 6.62}, "expected": "0.3021", "unit": "%"
+    },
+    {
+      "id": "penetration_delta_pp", "source_id": "microdrama_market--CP08", "prior_source_id": "microdrama_market--CP19",
+      "mode": "expr", "ref": "audience.csv", "query": "current - prior",
+      "variables": {"current": 59, "prior": 59.7}, "expected": "-0.7", "unit": "百分点"
+    },
+    {
+      "id": "commission", "source_id": "microdrama_market--CP27",
+      "mode": "expr", "ref": "flows.csv", "query": "charge * rate_pct / 100",
+      "variables": {"charge": 100, "rate_pct": 29}, "expected": "29", "unit": "元"
+    },
+    {
+      "id": "share", "source_id": "microdrama_market--CP27",
+      "mode": "expr", "ref": "flows.csv", "query": "charge - commission",
+      "variables": {"charge": 100, "commission": 29}, "expected": "71", "unit": "元"
+    },
+    {
+      "id": "single_charge", "source_id": "microdrama_market--CP27",
+      "mode": "expr", "ref": "flows.csv", "query": "commission + share",
+      "variables": {"commission": 29, "share": 71}, "expected": "100", "unit": "元"
+    },
+    {
+      "id": "net", "source_id": "microdrama_market--CP27",
+      "mode": "expr", "ref": "flows.csv", "query": "share - promotion - production",
+      "variables": {"share": 71, "promotion": 40, "production": 20}, "expected": "11", "unit": "元"
+    },
+    {
+      "id": "roi_pct", "source_id": "microdrama_market--CP27",
+      "mode": "expr", "ref": "flows.csv", "query": "round(net * 100 / (promotion + production), 2)",
+      "variables": {"net": 11, "promotion": 40, "production": 20}, "expected": "18.33", "unit": "%"
+    },
+    {
+      "id": "recovery_multiple", "source_id": "microdrama_market--CP27",
+      "mode": "expr", "ref": "flows.csv", "query": "round(share / (promotion + production), 4)",
+      "variables": {"share": 71, "promotion": 40, "production": 20}, "expected": "1.1833", "unit": "倍"
+    },
+    {
+      "id": "break_even_charge_multiple", "source_id": "microdrama_market--CP27",
+      "mode": "expr", "ref": "flows.csv", "query": "round(1 / (1 - rate_pct / 100), 4)",
+      "variables": {"rate_pct": 29}, "expected": "1.4085", "unit": "充值额/总成本"
+    },
+    {
+      "id": "inclusive_headroom", "source_id": "microdrama_market--CP27",
+      "mode": "expr", "ref": "flows.csv", "query": "share - production - proposed_promotion",
+      "variables": {"share": 71, "production": 20, "proposed_promotion": 51},
+      "expected": "0", "unit": "元", "rule": "headroom >= 0", "break_even_or_better": true
+    },
+    {
+      "id": "over_limit", "source_id": "microdrama_market--CP27",
+      "mode": "expr", "ref": "flows.csv", "query": "share - production - proposed_promotion",
+      "variables": {"share": 71, "production": 20, "proposed_promotion": 51.01},
+      "expected": "-0.01", "unit": "元", "rule": "headroom >= 0", "break_even_or_better": false
+    },
+    {
+      "id": "sql_reconcile", "source_id": "microdrama_market--CP27",
+      "mode": "sql", "ref": "flows.csv",
+      "query": "SELECT SUM(CASE WHEN flow='charge' THEN amount ELSE -amount END) AS gap FROM data WHERE flow IN ('charge','commission','share')",
+      "expected": [[0]], "unit": "元"
+    },
+    {
+      "id": "sql_net", "source_id": "microdrama_market--CP27",
+      "mode": "sql", "ref": "flows.csv",
+      "query": "SELECT SUM(CASE WHEN flow='share' THEN amount ELSE -amount END) AS net FROM data WHERE flow IN ('share','promotion','production')",
+      "expected": [[11]], "unit": "元"
+    }
+  ],
+  "counterexamples": [
+    {
+      "id": "double_count_charge", "source_id": "microdrama_market--CP27", "correct_case": "single_charge",
+      "query": "charge + commission + share", "variables": {"charge": 100, "commission": 29, "share": 71},
+      "incorrect": "200", "reason": "分佣与分账瓜分同一笔充值，把充值和分配结果相加会重复计入现金流。"
+    },
+    {
+      "id": "add_back_promotion", "source_id": "microdrama_market--CP27", "correct_case": "net",
+      "query": "net + promotion", "variables": {"net": 11, "promotion": 40},
+      "incorrect": "51", "reason": "投流是制作发行方已扣除的成本。把投流加回得到扣除投流前的余额，不能作为净收益。"
+    }
+  ]
+}

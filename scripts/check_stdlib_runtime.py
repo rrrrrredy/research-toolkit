@@ -13,9 +13,9 @@ PLUGIN = ROOT / "plugins/research-toolkit"
 # Pin the 3.10 modules used here, including platform-specific imports. The checking
 # interpreter's own stdlib may contain newer modules that would break 3.10.
 STDLIB_310 = frozenset("""
-__future__ argparse ast base64 codecs collections concurrent contextlib copy csv ctypes
+__future__ argparse ast base64 builtins codecs collections concurrent contextlib copy csv ctypes decimal
 dataclasses datetime difflib fcntl functools hashlib html http io ipaddress itertools json
-math msvcrt os pathlib posixpath queue random re runpy shutil signal socket sqlite3 ssl
+keyword math msvcrt os pathlib posixpath queue random re runpy shutil signal socket sqlite3 ssl
 stat statistics subprocess sys tempfile threading time types typing unicodedata unittest
 urllib uuid zipfile
 """.split())
