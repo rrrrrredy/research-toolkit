@@ -1,5 +1,5 @@
 {
-  "version": "P0.3b-4",
+  "version": "P0.3b-5",
   "models": {
     "deepseek-v4-pro": {
       "host": "api.deepseek.com",
@@ -55,10 +55,16 @@
       "units_sha256": "0318b56f66020725f1c2321187e7d995d58b498584aa781c223e04f12fa50dfe",
       "reused_units": 16
     },
-    "author_reserved_or_used": 399786,
+    "v5": {
+      "protocol_sha256": "cbe77ad22665e827997edad9950eaaa6fb8c390d53f27e6fe44e86f7cd3e561b",
+      "records_sha256": "8a883e8db1bd71c2b29c3e0063c0e05c360748c67dc01a92b1a18257237804a5",
+      "units_sha256": "8e0f80306ee570a4c0ee890524ce5833bcf1ba814f112910253bdf880dea175f",
+      "reused_units": 17
+    },
+    "author_reserved_or_used": 661245,
     "judge_reserved_or_used": 477810,
-    "author_unknown_billing": 1,
-    "author_reserved": 45288,
+    "author_unknown_billing": 2,
+    "author_reserved": 80755,
     "judge_unknown_billing": 3,
     "judge_reserved": 17661,
     "reuse_probes": [
@@ -69,7 +75,7 @@
       "gpt-6.2-astra"
     ],
     "replay_judge_cap": 8192,
-    "rule": "Carry all v1 through v4 charges once. Replay five probes and 72 calibration replies offline. Reuse all 16 completed v4 units including failures with original time and usage. Run all 44 outstanding units in v5 including the interrupted Kimi unit."
+    "rule": "Carry all v1 through v5 charges once. Replay five probes and 72 calibration replies offline. Reuse all 33 completed v4 and v5 units including failures with original time and usage. Run 27 outstanding units in v6 including the interrupted GLM unit."
   },
   "source_scope": "Four frozen synthetic workflow exercises. No public factual inference.",
   "dev_slice": [
@@ -183,7 +189,7 @@
   "implementation_sha256": {
     "benchmark_metrics.py": "25e71db45ee2c82391f5d5d0d72863ec22ddda07f643a5c85a4f0f21697eb686",
     "benchmark_transport.py": "24942d537e238e11ccad47bf025860361197995da99de924d972f85b6a8d39fe",
-    "run_benchmark.py": "619f1f1159692c2b0008b3054c810c425a6cbaf1cd81feb74b83380adaa986b0",
+    "run_benchmark.py": "950fed08de44e677dc366050202f08f3a9515b3cd3fbab40ba5a137365ae23fa",
     "check_judge_calibration_v4.py": "512e79cdb264acf49d8419902d903754517eee5add54d096b09389528efb59ed"
   }
 }

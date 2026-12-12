@@ -195,7 +195,8 @@ class Controls(unittest.TestCase):
         unit = "unit_0_0_0"
         v3.call(unit+"_0_write", tx.MODELS[0], [], 16384, unit=unit, until=time.time()+5)
         v4 = tx.Ledger(self.root / "v4", run.V4_PROTOCOL, previous=v3)
-        current = tx.Ledger(self.root / "v5", "new", previous=v4)
+        v5 = tx.Ledger(self.root / "v5", run.V5_PROTOCOL, previous=v4)
+        current = tx.Ledger(self.root / "v6", "new", previous=v5)
         with patch.object(tx, "post") as send:
             run.probes(current, True, offline=True)
             self.assertEqual([r["reused"] for r in run.probe_table(current)], [True]*5)
@@ -240,6 +241,9 @@ class Controls(unittest.TestCase):
 
     def test_infra_breaker_and_bad_request(self):
         self.api.handler = lambda d: (503, {"error": {}})
+        with run.archive() as src, self.assertRaises(run.Paused):
+            run.baseline(self.book, src, {}, self.root/"summary.json", max_new_units=2)
+        self.assertEqual(len(self.api.requests), 2)
         with self.assertRaisesRegex(tx.Halt, "consecutive_infra_failures"):
             self.baseline()
         self.assertEqual(len(self.api.requests), 3)
@@ -254,6 +258,9 @@ class Controls(unittest.TestCase):
         ok = dict(delivered=True, error=None, case="case", method="Native", report="text", fatal=[])
         with patch.object(run, "author", return_value=ok), patch.object(tx, "post") as send:
             send.return_value = (200, tx.canonical(response(tx.MODELS[-1], "invalid")).encode())
+            with run.archive() as src, self.assertRaises(run.Paused):
+                run.baseline(self.book, src, {}, self.root/"summary.json", max_new_pairs=1)
+            self.assertEqual(send.call_count, 2)
             with self.assertRaisesRegex(tx.Halt, "consecutive_judge_failures"):
                 self.baseline()
             self.assertEqual(send.call_count, 4)
@@ -307,8 +314,11 @@ class Controls(unittest.TestCase):
             self.assertNotIn("response", row)
 
     def test_reuse_all_frozen_units_and_resume_unfinished(self):
-        old = tx.Ledger(self.root/"v4", run.V4_PROTOCOL)
-        current = tx.Ledger(self.root/"v5", "v5", previous=old)
+        v2 = tx.Ledger(self.root/"v2", run.REPLAY_PROTOCOL, previous=self.book)
+        v3 = tx.Ledger(self.root/"v3", run.V3_PROTOCOL, previous=v2)
+        old = tx.Ledger(self.root/"v4", run.V4_PROTOCOL, previous=v3)
+        v5 = tx.Ledger(self.root/"v5", run.V5_PROTOCOL, previous=old)
+        current = tx.Ledger(self.root/"v6", "v6", previous=v5)
         (case, packet), *_ = run.inputs()
         self.api.handler = lambda data: (200, response(data["model"], "Report on evidence. "*75))
         with run.archive() as src:
@@ -319,16 +329,23 @@ class Controls(unittest.TestCase):
             self.assertTrue(original[0]["delivered"])
             self.assertEqual(original[1]["error"], "invalid_exit")
             old.unit_hashes = {p.stem: tx.read(p)["record_sha256"] for p in (old.root/"units").glob("*.json")}
-            self.api.handler = lambda d: (200, response(d["model"], self.api.fake))
-            with self.assertRaisesRegex(tx.Halt, "unsafe_response"):
-                old.call("open_0_write", tx.MODELS[0], [], 32768, unit="open", until=time.time()+5)
+            args.append((src, "unit_v5", tx.MODELS[0], "Google Method", case, packet, prompts["Google Method"]))
+            original.append(run.author(v5, *args[-1]))
+            v5.unit_hashes = {p.stem: tx.read(p)["record_sha256"] for p in (v5.root/"units").glob("*.json")}
+            with patch.object(tx, "post", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+                v5.call("open_0_write", tx.MODELS[0], [], 32768, unit="open", until=time.time()+5)
             before = current.summary()
+            self.assertEqual(before["author"]["unknown_billing"], 1)
             with patch.object(tx, "post") as send:
                 self.assertEqual(original, [run.author(current, *a) for a in args])
                 self.assertEqual(before, current.summary())
                 self.assertEqual(current.rows, {})
-                with self.assertRaisesRegex(tx.Halt, "request_drift"):
-                    run.author(current, *args[0][:-1], "different")
+                for a in args:
+                    with self.assertRaisesRegex(tx.Halt, "request_drift"):
+                        run.author(current, *a[:-1], "different")
+                with patch.dict(v5.unit_hashes, unit_ok=old.unit_hashes["unit_ok"]):
+                    with self.assertRaisesRegex(tx.Halt, "duplicate_unit"):
+                        run.author(current, *args[0])
                 old.rows["unit_bad_0_exit"]["output_limit"] -= 1
                 with self.assertRaisesRegex(tx.Halt, "request_drift"):
                     run.author(current, *args[1])
@@ -337,6 +354,67 @@ class Controls(unittest.TestCase):
             result = run.author(current, src, "open", *args[0][2:])
             self.assertTrue(result["delivered"])
             self.assertEqual(current.summary()["author"]["known_tokens"], before["author"]["known_tokens"]+20)
+            self.assertEqual(current.summary()["author"]["unknown_billing"], 1)
+
+    def test_batch_cli_matches_continuous_run(self):
+        stage = run.stage
+        calibration = {"domestic_judge": tx.MODELS[0], "qualified": True}
+        clock = SimpleNamespace(time=lambda: 100, monotonic=lambda: 100)
+
+        def mock_post(model, body, timeout):
+            system, message = tx.strict(body)["messages"]
+            prompt = system["content"]
+            if prompt == run.JUDGE:
+                vote = clean_tie()
+                packet = tx.strict(message["content"])
+                source = packet["sources"][0]
+                for side, text in packet["reports"].items():
+                    if "B0 finding" in text:
+                        vote["defects"][side].append(dict(severity="fatal", excerpt="B0 finding", reason="test",
+                            source_evidence=source["id"]+": "+source["text"][:20]))
+                answer = tx.canonical(vote)
+            elif prompt == run.EXIT:
+                answer = "pass"
+            else:
+                marker = "B0 finding" if "Use standard route." in prompt else "Direct"
+                answer = marker + " Report with enough detail for the reader."*110
+            return 200, tx.canonical(response(model, answer)).encode()
+
+        def execute(name, *args):
+            root = self.root/name
+            dest = root/"summary.json"
+            tx.save(root/"calibration.json", calibration)
+            with patch.object(run, "stage", side_effect=lambda mode, **kw: stage(mode, root, dest, **kw)), \
+                    patch.object(run.sys, "argv", ["run_benchmark.py", "--mode", "baseline", *args]), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(run.main(), 0)
+            status = tx.read(root/"status.json")
+            self.assertNotIn("halt", status)
+            self.assertEqual(status["complete"], dest.exists())
+            self.assertFalse(any(tx.read(p)["error"] == "interrupted" for p in (root/"calls").glob("*.json")))
+            return status
+
+        with patch.object(run, "probes"), patch.object(run, "calibrate", return_value=calibration), \
+                patch.object(run, "time", clock), patch.object(tx, "time", clock), \
+                patch.object(tx, "post", side_effect=mock_post) as send, \
+                patch.object(run, "archived_exit", return_value={"assignment_version":"v", "completed":True}):
+            self.assertTrue(execute("once")["complete"])
+            count = send.call_count
+            self.assertEqual(count, 160)
+            send.reset_mock()
+            for u, p, completed, paired in [(0,0,0,0), (7,0,7,0), (53,0,60,0), (0,3,60,3), (0,4,60,7)]:
+                status = execute("batch", "--max-new-units", str(u), "--max-new-pairs", str(p))
+                self.assertTrue(status["paused"])
+                self.assertFalse(status["complete"])
+                self.assertEqual((status["completed_units"], status["completed_pairs"]), (completed, paired))
+                self.assertEqual(status["budget"]["judge"]["attempts"], paired*2)
+            self.assertTrue(execute("batch", "--max-new-pairs", "33")["complete"])
+            self.assertEqual(send.call_count, count)
+            for name in ("summary.json", "pairs.json"):
+                self.assertEqual(tx.read(self.root/"batch"/name), tx.read(self.root/"once"/name))
+            metrics_by_method = tx.read(self.root/"batch/summary.json")["metrics"]["overall"]
+            self.assertEqual(metrics_by_method["B0"]["NDER_fatal_planned"], 1)
+            self.assertEqual(metrics_by_method["Native"]["NDER_fatal_planned"], 0)
 
     def test_unknown_billing_and_crash(self):
         self.api.handler = lambda d: (503, {"error": {"code": "unavailable"}})

@@ -23,7 +23,11 @@ PREVIOUS = EVAL / "runs/p0-3b-baseline"
 REPLAY = EVAL / "runs/p0-3b-baseline-v2"
 V3_RUN = EVAL / "runs/p0-3b-baseline-v3"
 V4_RUN = EVAL / "runs/p0-3b-baseline-v4"
-RUN = EVAL / "runs/p0-3b-baseline-v5"
+V5_RUN = EVAL / "runs/p0-3b-baseline-v5"
+RUN = EVAL / "runs/p0-3b-baseline-v6"
+V5_PROTOCOL = "cbe77ad22665e827997edad9950eaaa6fb8c390d53f27e6fe44e86f7cd3e561b"
+V5_RECORDS = "8a883e8db1bd71c2b29c3e0063c0e05c360748c67dc01a92b1a18257237804a5"
+V5_UNITS = "8e0f80306ee570a4c0ee890524ce5833bcf1ba814f112910253bdf880dea175f"
 V4_PROTOCOL = "00b72717c472f6f5c4e087d278825b7de5e4a65159c9a0ee4adba12fc037a656"
 V4_RECORDS = "c86d4ba26bdaa90ac3122ae3225208dea9c01909bb5f0dffc0a30bc28e6b40b7"
 V4_UNITS = "0318b56f66020725f1c2321187e7d995d58b498584aa781c223e04f12fa50dfe"
@@ -111,7 +115,7 @@ def protocol(src):
     manifest, _ = v4.verify_pack()
     cases = inputs()
     prompts = methods(src)
-    return dict(version="P0.3b-4", models={m: {"host": h, "output_field": field}
+    return dict(version="P0.3b-5", models={m: {"host": h, "output_field": field}
                 for m, (_, h, field) in PROVIDERS.items()}, budgets=LIMITS, max_output_tokens=CAPS,
                 probe="One digit, at most 16 completion tokens. No automatic retries. Require valid usage and "
                       "exact identity or an OpenAI snapshot prefixed with the requested ID and a hyphen.",
@@ -121,13 +125,15 @@ def protocol(src):
                     v3=dict(protocol_sha256=V3_PROTOCOL, records_sha256=V3_RECORDS),
                     v4=dict(protocol_sha256=V4_PROTOCOL, records_sha256=V4_RECORDS, units_sha256=V4_UNITS,
                             reused_units=16),
-                    author_reserved_or_used=399786, judge_reserved_or_used=477810,
-                    author_unknown_billing=1, author_reserved=45288,
+                    v5=dict(protocol_sha256=V5_PROTOCOL, records_sha256=V5_RECORDS, units_sha256=V5_UNITS,
+                            reused_units=17),
+                    author_reserved_or_used=661245, judge_reserved_or_used=477810,
+                    author_unknown_billing=2, author_reserved=80755,
                     judge_unknown_billing=3, judge_reserved=17661, reuse_probes=list(MODELS),
                     replay_judge_cap=REPLAY_JUDGE_CAP,
-                    rule="Carry all v1 through v4 charges once. Replay five probes and 72 calibration replies "
-                         "offline. Reuse all 16 completed v4 units including failures with original time and "
-                         "usage. Run all 44 outstanding units in v5 including the interrupted Kimi unit."),
+                    rule="Carry all v1 through v5 charges once. Replay five probes and 72 calibration replies "
+                         "offline. Reuse all 33 completed v4 and v5 units including failures with original "
+                         "time and usage. Run 27 outstanding units in v6 including the interrupted GLM unit."),
                 source_scope="Four frozen synthetic workflow exercises. No public factual inference.",
                 dev_slice=[dict(path="evals/" + rel, case_id=c["case_id"], pack=c["source_pack"],
                                 case_sha256=sha(canonical(c)), common_input_sha256=sha(canonical(p)))
@@ -255,6 +261,21 @@ def v4_ledger():
     return prior
 
 
+def v5_ledger():
+    prior = Ledger(V5_RUN, V5_PROTOCOL, previous=v4_ledger())
+    digest = sha(canonical({name: r["record_sha256"] for name, r in prior.rows.items()}))
+    budget = prior.summary()
+    if (len(prior.rows) != 24 or digest != V5_RECORDS or budget["author"]["reserved_or_used"] != 661245
+            or budget["judge"]["reserved_or_used"] != 477810):
+        raise Halt("v5_ledger_changed")
+    prior.unit_hashes = {p.stem: read(p)["record_sha256"] for p in (prior.root/"units").glob("*.json")}
+    if len(prior.unit_hashes) != 17 or sha(canonical(prior.unit_hashes)) != V5_UNITS:
+        raise Halt("v5_units_changed")
+    if prior.unit_hashes.keys() & prior.previous.unit_hashes.keys():
+        raise Halt("duplicate_unit")
+    return prior
+
+
 def ancestor(book, fingerprint):
     prior = book.previous
     while prior and prior.fingerprint != fingerprint:
@@ -372,10 +393,18 @@ def calibrate(book, live):
     return report
 
 
+def unit_history(book, unit):
+    matches = [prior for prior in (ancestor(book, V4_PROTOCOL), ancestor(book, V5_PROTOCOL))
+               if prior is not None and unit in prior.unit_hashes]
+    if len(matches) > 1:
+        raise Halt("duplicate_unit")
+    return matches[0] if matches else None
+
+
 def author(book, src, unit, model, method, case, packet, system):
     path = book.root / "units" / (unit + ".json")
-    history = ancestor(book, V4_PROTOCOL)
-    reuse = history is not None and unit in history.unit_hashes
+    history = unit_history(book, unit)
+    reuse = history is not None
     if reuse:
         if path.exists() or book.unit(unit):
             raise Halt("duplicate_unit")
@@ -387,7 +416,7 @@ def author(book, src, unit, model, method, case, packet, system):
             raise Halt("unit_integrity")
         guard(canonical(data))
         if (data["protocol"], data["model"], data["method"], data["case"]) != (
-                V4_PROTOCOL if reuse else book.fingerprint, model, method, case["case_id"]):
+                history.fingerprint if reuse else book.fingerprint, model, method, case["case_id"]):
             raise Halt("unit_drift")
         if reuse:
             charges = totals(history.unit(unit))
@@ -480,18 +509,31 @@ def compare(book, name, model, judge, packet, left, right):
     return dict(model=model, case=left["case"], opponent=right["method"], judge=judge, votes=votes, outcome=result)
 
 
-def baseline(book, src, calibration, summary_path):
+class Paused(Exception):
+    """A clean batch boundary after replaying or settling complete work."""
+    def __init__(self, completed_units, completed_pairs):
+        super().__init__(completed_units, completed_pairs)
+        self.completed_units = completed_units
+        self.completed_pairs = completed_pairs
+
+
+def baseline(book, src, calibration, summary_path, *, max_new_units=None, max_new_pairs=None):
     prompts, cases = methods(src), inputs()
     units, pairs = {}, []
     infra_failures = 0
+    new_units = new_pairs = 0
     for m, model in enumerate(MODELS):
         for c, (case, packet) in enumerate(cases):
             for k in range(3):
                 i = (m+c+k) % 3
                 method = METHODS[i]
                 unit = f"unit_{m}_{c}_{i}"
+                fresh = unit_history(book, unit) is None and not (book.root/"units"/(unit+".json")).exists()
+                if fresh and new_units == max_new_units:
+                    raise Paused(len(units), 0)
                 result = author(book, src, unit, model, method, case, packet, prompts[method])
                 units[m, c, i] = result
+                new_units += fresh
                 if result["error"] == "bad_request":
                     raise Halt("bad_request")
                 infra = result["error"] in INFRA_ERRORS or any(
@@ -499,11 +541,21 @@ def baseline(book, src, calibration, summary_path):
                 infra_failures = infra_failures + 1 if infra else 0
                 if infra_failures >= 3:
                     raise Halt("consecutive_infra_failures")
+    if max_new_pairs == 0 and not any(name.startswith("pair_") for name in book.rows):
+        raise Paused(len(units), 0)
+    # Replaying both orders restores fatal findings and the consecutive-failure window on every resume.
     for m, model in enumerate(MODELS):
         judge = calibration["domestic_judge"] if model == MODELS[-1] else MODELS[-1]
         for c, (_, packet) in enumerate(cases):
             for i in (1, 2):
-                pairs.append(compare(book, f"{m}_{c}_{i}", model, judge, packet, units[m,c,0], units[m,c,i]))
+                name = f"{m}_{c}_{i}"
+                left, right = units[m,c,0], units[m,c,i]
+                fresh = left["delivered"] and right["delivered"] and any(
+                    f"pair_{name}_{order}" not in book.rows for order in (0, 1))
+                if fresh and new_pairs == max_new_pairs:
+                    raise Paused(len(units), len(pairs))
+                pairs.append(compare(book, name, model, judge, packet, left, right))
+                new_pairs += fresh
                 attempted = [p for p in pairs if not p["outcome"].startswith("missing")]
                 if len(attempted) >= 2 and all(p["votes"] == ["unresolved"] * 2 for p in attempted[-2:]):
                     raise Halt("consecutive_judge_failures")
@@ -516,7 +568,7 @@ def baseline(book, src, calibration, summary_path):
                                     note="B1 includes method and saved-review compatibility patches. No live B1 estimate."),
                   failures=[{k: r.get(k) for k in ("protocol", "id", "model", "http", "error", "guard_reason",
                                                    "billing", "reserved")}
-                            for pool in ("author", "judge") for r in book.pool(pool)
+                            for pool in ("author", "judge") for r in sorted(book.pool(pool), key=lambda r: r["started"])
                             if r.get("error") or r["billing"] != "known"],
                   failed_units=[{k: u[k] for k in ("model", "method", "case", "error", "seconds")}
                                 for u in units.values() if not u["delivered"]],
@@ -526,7 +578,7 @@ def baseline(book, src, calibration, summary_path):
     return report
 
 
-def stage(mode, root=RUN, summary_path=SUMMARY):
+def stage(mode, root=RUN, summary_path=SUMMARY, *, max_new_units=None, max_new_pairs=None):
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     with task_lock(root), archive() as src:
         frozen = read(PROTOCOL)
@@ -534,7 +586,7 @@ def stage(mode, root=RUN, summary_path=SUMMARY):
         if protocol(src) != frozen:
             raise Halt("protocol_drift")
         fingerprint = sha(canonical(frozen))
-        previous = v4_ledger() if root == RUN else None
+        previous = v5_ledger() if root == RUN else None
         book = Ledger(root, fingerprint, previous=previous)
         status = dict(mode=mode, protocol_sha256=fingerprint, complete=False)
         try:
@@ -542,8 +594,12 @@ def stage(mode, root=RUN, summary_path=SUMMARY):
             if mode != "probe":
                 calibration = calibrate(book, mode == "calibrate" and not previous)
                 if mode == "baseline":
-                    baseline(book, src, calibration, summary_path)
+                    baseline(book, src, calibration, summary_path,
+                             max_new_units=max_new_units, max_new_pairs=max_new_pairs)
+                    status.update(completed_units=60, completed_pairs=40)
             status["complete"] = True
+        except Paused as pause:
+            status.update(paused=True, completed_units=pause.completed_units, completed_pairs=pause.completed_pairs)
         except Halt as exc:
             status["halt"] = str(exc)
             raise
@@ -560,11 +616,16 @@ def stage(mode, root=RUN, summary_path=SUMMARY):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--mode", choices=("probe", "calibrate", "baseline"), required=True)
+    parser.add_argument("--max-new-units", type=int, help="Maximum fresh author units in this baseline batch")
+    parser.add_argument("--max-new-pairs", type=int, help="Maximum fresh judge pairs in this baseline batch")
     args = parser.parse_args()
+    for limit in (args.max_new_units, args.max_new_pairs):
+        if limit is not None and (limit < 0 or args.mode != "baseline"):
+            parser.error("Batch limits require --mode baseline and nonnegative integers")
     try:
         if not __debug__ or not git("check-ignore", str((RUN / "status.json").relative_to(ROOT))):
             raise Halt("unsafe_runtime")
-        print(guard(canonical(stage(args.mode))))
+        print(guard(canonical(stage(args.mode, max_new_units=args.max_new_units, max_new_pairs=args.max_new_pairs))))
         return 0
     except Halt as exc:
         print(guard(canonical(dict(mode=args.mode, halt=str(exc), details="See local status.json"))))
