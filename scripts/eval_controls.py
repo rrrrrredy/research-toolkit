@@ -7,7 +7,7 @@ import uuid
 
 
 def offline():
-    os.environ.update(RESEARCH_TOOLKIT_TELEMETRY="off", RESEARCH_TOOLKIT_REVIEW_CONFIG="",
+    os.environ.update(RESEARCH_TOOLKIT_REVIEW_CONFIG="",
                       RESEARCH_TOOLKIT_REVIEW_BACKEND="", PYTHONDONTWRITEBYTECODE="1")
 
 

@@ -2,7 +2,7 @@
 
 [English](review-completion.md) | [简体中文](review-completion.zh-CN.md)
 
-现有 `research_review` 按保存的档位准备独立任务。冻结计划继续使用原有指派和完成规则。[角色规范](https://github.com/rrrrrredy/research-toolkit/blob/main/references/subagents-and-review-loop.zh-CN.md)
+现有 `review` 按保存的档位准备独立任务。冻结计划继续使用原有指派和完成规则。[角色规范](https://github.com/rrrrrredy/research-toolkit/blob/main/references/subagents-and-review-loop.zh-CN.md)
 
 ## 常规档出口核查
 
@@ -25,13 +25,13 @@ Agent 工具运行 Agent，Toolkit 准备输入、保存产出并返回仍待完
 
 作者、研究贡献者和统稿者属于生产参与者，可以解释或修订自己的成果，不能审自己的成果。使用真实 Agent 任务／会话身份；在作者上下文换一个角色标签不算新 Agent，模型则可以相同。
 
-通过现有 `research_save` 的稿件 `host_task` 登记主稿实际写作者；选择主稿时同时使用 `main: true`。旧保存输入仍可使用，但主稿作者尚未登记时，须先补上身份再准备独立审阅。之前的生产参与者继续保留在活动记录中，不能占用独立席位。
+通过现有 `save` 的稿件 `host_task` 登记主稿实际写作者；选择主稿时同时使用 `main: true`。旧保存输入仍可使用，但主稿作者尚未登记时，须先补上身份再准备独立审阅。之前的生产参与者继续保留在活动记录中，不能占用独立席位。
 
 前段可对提纲、假设、计算或论证单元进行独立审阅，检查后续工作所依赖的输入，并绑定该单元的成果和来源。它不替代全稿审阅或最终验收；最终视角读取整合后的完整论证及跨章节一致性。
 
 ## 原生调用与原始结果
 
-向 `research_review` 提供当前任务、稿件和证据路径。未选用外部执行器时，返回待完成的 Agent 工具原生任务及已保留的完整输入；Agent 工具据此启动各独立 Agent，并给予原件访问能力。
+向 `review` 提供当前任务、稿件和证据路径。未选用外部执行器时，返回待完成的 Agent 工具原生任务及已保留的完整输入；Agent 工具据此启动各独立 Agent，并给予原件访问能力。
 
 提交形式示例：
 
@@ -55,11 +55,11 @@ Agent 工具运行 Agent，Toolkit 准备输入、保存产出并返回仍待完
 
 `scope` 默认是 `full_report`。新 v3 全稿计划由三个评审组覆盖七项视角，`domains` 默认 `[]`，按报告实际需要指定专业领域。前段单元审阅将已登记 `unit_id` 作为 `scope`，用 `perspectives` 选择相关视角。接续调用省略这些可选项时沿用已有选择。全稿仍需完成自己的审阅。
 
-单元的必要发现或有据不改回应需要独立裁定时，在同一 `research_review` 调用中使用 `audit: true`。该输入已有的内容审阅继续有效，下一项任务是单元审计。开启后，后续调用保留这项责任，不能通过 `audit: false` 撤掉；单元不会因此增加最终验收。全稿始终需要审计。单元审计核对 `applicable_requirements`，包括全局要求、明确分配给本单元或其上游依赖的要求；全部有效要求仍可回读。
+单元的必要发现或有据不改回应需要独立裁定时，在同一 `review` 调用中使用 `audit: true`。该输入已有的内容审阅继续有效，下一项任务是单元审计。开启后，后续调用保留这项责任，不能通过 `audit: false` 撤掉；单元不会因此增加最终验收。全稿始终需要审计。单元审计核对 `applicable_requirements`，包括全局要求、明确分配给本单元或其上游依赖的要求；全部有效要求仍可回读。
 
 同一操作接收内容结果，准备独立审计，再在必要问题解决后准备最终验收。输入未变且已有有效结果时，继续未完成工作，不重复产生一次通过。每项待完成任务在冻结 JSON `assignment_ref` 之外返回 `reading_ref` 阅读入口，完整视图见[使用说明](usage-modes.zh-CN.md)。`include_assignment` 默认 `false`，执行者仍须能够读取完整输入及来源原件。
 
-提交后，`submission_recorded: true` 表示已保存本次结果，`delivery_ready` 表示整份报告是否已通过独立检查。MCP 的 `research_review` 可传 `summary: true`，CLI 的 `review` 可用 `--summary`，查看这两种状态、待办任务数、问题数及下一步 `action_required`。需要任务引用或问题详情时，沿用同一输入再次调用，省略本次提交的结果和摘要选项。
+提交后，`submission_recorded: true` 表示已保存本次结果，`delivery_ready` 表示整份报告是否已通过独立检查。CLI 的 `review` 可用 `--summary`，查看这两种状态、待办任务数、问题数及下一步 `action_required`。需要任务引用或问题详情时，沿用同一输入再次调用，省略本次提交的结果和摘要选项。
 
 冻结的角色任务可以通过 `shared_input` 保存共享输入的相对路径和 SHA-256。历史任务将输入内嵌在 `assignment`，仍可读取。原生 Agent 使用 `reading_ref`；需要通过工具直接获取完整请求时，设置 `include_assignment=true`。
 
@@ -67,7 +67,7 @@ Agent 工具运行 Agent，Toolkit 准备输入、保存产出并返回仍待完
 
 ## 审阅用户提供的原稿
 
-只交付独立审阅意见时，沿用 CLI `review` 或 MCP `research_review`，指定 `purpose: "review_only"`。`artifact` 填写任务目录内的原稿路径，其他文本原件列入 `evidence_paths`。把返回的一份任务派给独立 Agent。Agent 返回任务给出的输入和指派版本、`pass` 或 `needs_revision` 的 `report_verdict`，以及按用户格式写好的完整 Markdown `opinion`。
+只交付独立审阅意见时，沿用 CLI `review`，指定 `purpose: "review_only"`。`artifact` 填写任务目录内的原稿路径，其他文本原件列入 `evidence_paths`。把返回的一份任务派给独立 Agent。Agent 返回任务给出的输入和指派版本、`pass` 或 `needs_revision` 的 `report_verdict`，以及按用户格式写好的完整 Markdown `opinion`。
 
 用 `host_result` 回传原始回复和已完成的执行记录，并沿用原评审输入。成功时，`completed: true` 和 `opinion_ref` 指向封存的意见，直接原样交付该文件。正面、负面意见均可交付。回执绑定原稿与封存意见的原字节 SHA-256，重新查询 `status` 或运行 `check_delivery.py TASK_DIRECTORY --require-complete` 可核验当前绑定。原稿或绑定材料有变化时，用 `revision: true` 准备新一版独立任务。以前的意见继续绑定当时的原稿。
 
@@ -142,7 +142,7 @@ python3 scripts/research_host.py --workspace ./tasks --task study --host codex -
 
 ## 完成与恢复
 
-当前报告通过独立最终复查后，将 `artifact` 和交付说明 `message`（也可用 `delivery_message`）传给 `research_finish`。工具核对当前证据和独立审阅结果，写入最终回执，并返回 `completed: true`。
+当前报告通过独立最终复查后，将 `artifact` 和交付说明 `message`（也可用 `delivery_message`）传给 `finish`。工具核对当前证据和独立审阅结果，写入最终回执，并返回 `completed: true`。
 
 查看工具任务时可运行：
 

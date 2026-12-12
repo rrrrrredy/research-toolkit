@@ -60,11 +60,11 @@ Agent 使用 Research Toolkit 开展中英文、多领域长研究与研究写�
 
 审计者从实际全文与原始输入选择样本。关键要求、决定性主张、数字、引用、反证及重要处置全部核查；其他抽查有原因和位置。发现问题，沿同源、同指标、同支线或同种改写继续查清。抽查属于审计和验收，不另设一层角色。
 
-作者可以自改或回应争议，但不能代替独立审阅、关闭自己的必改项。保留负评并落实到实际报告。完整内容方法在[角色规范](https://github.com/rrrrrredy/research-toolkit/blob/main/references/subagents-and-review-loop.zh-CN.md)，CLI／MCP 记录见[审阅完成](review-completion.zh-CN.md)。
+作者可以自改或回应争议，但不能代替独立审阅、关闭自己的必改项。保留负评并落实到实际报告。完整内容方法在[角色规范](https://github.com/rrrrrredy/research-toolkit/blob/main/references/subagents-and-review-loop.zh-CN.md)，CLI 记录见[审阅完成](review-completion.zh-CN.md)。
 
 ## 任务记录与接续
 
-纯 Skill 利用 Agent 工具已有文件或上下文保留原始要求、来源、分析、稿件和审阅结果，无需复刻固定 CLI／MCP 台账；实质独立职责仍然相同。
+纯 Skill 利用 Agent 工具已有文件或上下文保留原始要求、来源、分析、稿件和审阅结果，无需复刻固定 CLI 台账；实质独立职责仍然相同。
 
 工具管理任务复用来源／主张记录、任务规格、要求台账、成果与审阅日志。`status` 提供共同输入，`save` 保存成果与依赖，`review` 连接 Agent 工具独立任务，`finish` 在当前验收完成后生成回执。具体字段和调用以[使用指南](usage-modes.zh-CN.md)为准。
 

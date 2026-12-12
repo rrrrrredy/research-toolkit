@@ -48,7 +48,7 @@ Repair:
 
 1. Reopen the canonical stage that owns the blocking issue.
 2. Reconcile every material follow-up requirement. Missing promised work stays open until completed or specifically changed by the user; a disclosed limitation does not supply that decision.
-3. Inspect the intended delivery message alongside current state, then use the existing delivery check for CLI/MCP-managed tasks.
+3. Inspect the intended delivery message alongside current state, then use the existing delivery check for CLI-managed tasks.
 4. Complete the independent content reviews, audit and final acceptance of the current report; use a delivery receipt for managed tasks. Preserve local-review scope and material limitations rather than replacing actual reading with a completion label.
 
 Eval signal: completion language appears before the last material requirement turn; progress is non-final or noncanonical; blockers remain; review scope is local; limitations are hidden; or receipt hashes are stale.

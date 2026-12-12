@@ -40,6 +40,8 @@ git clone --depth 1 https://github.com/rrrrrredy/research-toolkit.git
 
 <!-- current-review -->深度研究与已有完整流程由三个独立的非作者评审组覆盖七个内容视角。<!-- /current-review -->
 
-[研究与写作](docs/research-guide.zh-CN.md) · [按 Agent 安装](agents/README.zh-CN.md) · [CLI 与 MCP](docs/usage-modes.zh-CN.md) · [使用记录与分享选择](docs/usage-data.zh-CN.md) · [全部文档](docs/README.zh-CN.md)
+[研究与写作](docs/research-guide.zh-CN.md) · [按 Agent 安装](agents/README.zh-CN.md) · [Skill / Plugin / CLI](docs/usage-modes.zh-CN.md) · [全部文档](docs/README.zh-CN.md)
+
+本地 CLI 仅需 Python 3.10+ 标准库。
 
 [贡献指南](CONTRIBUTING.zh-CN.md) · [更新记录](CHANGELOG.zh-CN.md) · [提交失败案例](https://github.com/rrrrrredy/research-toolkit/issues/new?template=failure-case.yml)

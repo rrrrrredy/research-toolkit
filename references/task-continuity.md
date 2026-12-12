@@ -14,9 +14,9 @@ When a requirement explicitly applies only to named research units, retain that 
 
 ## Resume and save
 
-For managed tasks, `research_status.current_work` includes effective requirements, open work, scope decisions, the explicitly selected main artifact, registered contributions and prior delivery references. `status.work` prepares relevant originals and input versions for the assignment; open its `reading_ref` to read the files and records, rather than expanding all text in JSON or guessing from the latest filename.
+For managed tasks, `status.current_work` includes effective requirements, open work, scope decisions, the explicitly selected main artifact, registered contributions and prior delivery references. `status.work` prepares relevant originals and input versions for the assignment; open its `reading_ref` to read the files and records, rather than expanding all text in JSON or guessing from the latest filename.
 
-Use `research_save` to change affected fields and records. Partial `brief` updates retain manually added specification sections and update the saved brief consistently. Stable requirement IDs connect changed instructions to existing work. If direct edits conflict with the saved brief, reconcile that conflict before saving; do not overwrite unrelated content.
+Use `save` to change affected fields and records. Partial `brief` updates retain manually added specification sections and update the saved brief consistently. Stable requirement IDs connect changed instructions to existing work. If direct edits conflict with the saved brief, reconcile that conflict before saving; do not overwrite unrelated content.
 
 The designated main writer registers the report with `draft.main=true`; other workers save separate contributions. `complete=true` marks a complete draft, not whole-task delivery. Keep contribution inputs, dependencies, real agent identity and a concise handoff with the artifact. Preserve previous content when revising; a changed source or requirement calls for inspection of its actual dependent reasoning, not an automatic rewrite of every branch.
 

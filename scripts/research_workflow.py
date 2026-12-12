@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared local research workflow for the plugin, CLI, and MCP server."""
+"""Shared local research workflow for the plugin and CLI."""
 from __future__ import annotations
 
 import argparse
@@ -62,8 +62,6 @@ def append_row(root, row):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(row, ensure_ascii=False)+"\n")
-    from usage_events import observe_record
-    observe_record(root, row)
 
 
 def rows_for(root):
@@ -600,11 +598,7 @@ def finish(workspace: Path, task: str, message: str | None = None, artifact="fin
     if progress.get("review_plan", {}).get("contract_version") not in {2, 3}:
         return {"completed": False, "action_required": "host_agents",
                 "error": "Continue with independent agent review, audit and acceptance. Historical receipts remain readable and unchanged."}
-    result = finish_recorded(workspace, task, intended_message, artifact)
-    if result.get("completed"):
-        from usage_events import delivery_sharing
-        result["content_sharing"] = delivery_sharing(task_root(workspace, task), artifact, progress.get("language", "en"))
-    return result
+    return finish_recorded(workspace, task, intended_message, artifact)
 
 
 def finish_recorded(workspace, task, message, artifact):
@@ -727,8 +721,7 @@ def _dispatch(action: str, request: dict, workspace: Path):
 
 
 def dispatch(action: str, request: dict, workspace: Path):
-    from usage_events import observed_call
-    return observed_call(_dispatch, (action, request, workspace), entry="cli")
+    return _dispatch(action, request, workspace)
 
 
 def review_summary(result: dict) -> dict:
@@ -753,14 +746,8 @@ def main():
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
-    if sys.argv[1:2] == ["setup"]:
-        # Preview by default. Apply uses the existing opt-in and the same installer as the host guides.
-        from install_usage import main as preview_installation
-        preview_installation(sys.argv[2:], setup=True)
-        return 0
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
-                                     epilog="setup --host HOST [--project PATH] previews optional usage hooks.")
-    parser.add_argument("action", choices=["setup", *cli_spec.ACTIONS])
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("action", choices=cli_spec.ACTIONS)
     parser.add_argument("--workspace", type=Path, default=workspace_default())
     parser.add_argument("--request", help="Path to a JSON request file. Use - or omit for stdin.")
     parser.add_argument("--summary", action="store_true", help="For review, print progress and the next action without repeating assignments.")
@@ -798,8 +785,6 @@ def main():
     if short and args.request is not None:
         parser.error("--request cannot be combined with action options")
     if short:
-        if args.action not in cli_spec.ACTIONS:
-            parser.error("put setup first to use the installer")
         unexpected = sorted(set(short).difference(cli_spec.ACTIONS[args.action].short))
         if unexpected:
             flags = ["--method" if key == "methods" else "--" + key.replace("_", "-") for key in unexpected]

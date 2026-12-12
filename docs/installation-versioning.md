@@ -31,7 +31,7 @@ if (-not $record -or (Get-FileHash -LiteralPath $archive).Hash -ne ($record -spl
 Expand-Archive -LiteralPath $archive -DestinationPath toolkit-release
 ```
 
-Create a `research-toolkit` directory in the Skill root listed for [your agent tool](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.md). From `toolkit-release/research-toolkit`, copy `SKILL.md`, `SKILL.zh-CN.md`, `VERSION`, `LICENSE`, `requirements-mcp.txt`, and the `docs/`, `references/` and `scripts/` directories into it. The expected layout is `<skill-root>/research-toolkit/SKILL.md`. For an existing installation, compare and back it up using the [update steps](#update-without-losing-local-work) first. A tagged package contains the files published for that version. For a fix available only on `main`, use its public commit instead.
+Create a `research-toolkit` directory in the Skill root listed for [your agent tool](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.md). From `toolkit-release/research-toolkit`, copy `SKILL.md`, `SKILL.zh-CN.md`, `VERSION`, `LICENSE` and the `docs/`, `references/` and `scripts/` directories into it. The expected layout is `<skill-root>/research-toolkit/SKILL.md`. For an existing installation, compare and back it up using the [update steps](#update-without-losing-local-work) first. A tagged package contains the files published for that version. For a fix available only on `main`, use its public commit instead.
 
 To obtain the same packaged files at a specific public commit before a new Release, use a sparse shallow checkout in a staging directory. Replace `FULL_COMMIT_SHA` with the intended commit.
 

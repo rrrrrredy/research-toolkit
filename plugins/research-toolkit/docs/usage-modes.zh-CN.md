@@ -4,11 +4,11 @@
 
 [版本与兼容性](compatibility.zh-CN.md)说明当前完成契约和旧任务接续。保留历史原件，继续研究时复用已有材料。
 
-**通过仓库链接、文件、附件或粘贴文本使用研究方法。** 按 Agent 支持的输入方式使用；原生 Skill、插件和 MCP 是 Agent 工具的独立能力。
+**通过仓库链接、文件、附件或粘贴文本使用研究方法。** 按宿主支持的方式选择入口。
 
 ## 使用研究方法
 
-可直接读取方法，也可按需安装 Skill 或 MCP。新安装默认关闭基础使用记录，已有开启或关闭设置继续生效。用户选择记录 Agent 会话时，按需配置项目 hooks。[使用数据与控制](usage-data.zh-CN.md)。
+可直接读取 Skill，或在支持插件的宿主中安装完整软件包。需要管理本地任务时使用 CLI。
 
 - **仓库链接**：将[研究请求](https://github.com/rrrrrredy/research-toolkit/blob/main/README.zh-CN.md#使用)交给能读取 GitHub 的 Agent。
 - **文件或附件**：下载仓库，提供 `SKILL.md`，并按任务需要提供参考文件。
@@ -21,25 +21,25 @@
 
 统一入口支持为新建工具管理任务选档。原稿纯审用 `review_only`，限源报告或修订用 `standard`，广泛取证的深度研究用 `deep`。省略 `route` 沿用任务已有流程。[研究入口](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/conduct-research.zh-CN.md)
 
-下表适用于选择了本地任务管理的情况，MCP 与[共享 CLI](#只用-skill或使用-cli)均可使用。纯 Skill 保留相同研究和独立审阅职责，不必创建这些登记表或回执。
+下表说明[共享 CLI](#只用-skill或使用-cli) 的九个动作。纯 Skill 保留相同研究和独立审阅职责，无需创建这些登记表或回执。
 
 | 工具 | 何时需要 | 何时可跳过调用 |
 | --- | --- | --- |
-| `research_start` | 创建本地任务和需求记录，可传 `route`。常规档可传 `source_paths`，省略表示仅使用需求中的材料。修订用 `subject_ref` 指定原稿。 | 已有任务用 `research_status` 恢复，或直接使用 Skill。 |
-| `research_save` | 保存／更新来源、主张、要求与稿件，由 Agent 处理定位到的格式错误。 | 记录与稿件均无变化。 |
-| `research_status` | 恢复本地任务、查看已保存进度或更新记录中的阶段。 | 无需查看或更新进度时；只使用方法的会话可用自己的笔记。 |
-| `research_guide` | 当前上下文尚未包含所需阶段的方法，需要读取时。 | 已直接阅读相应 `SKILL.md` 和 `references/` 文件。 |
-| `research_review` | 为 Agent 工具准备独立审阅、审计及验收任务，保存真实回复和输入版本。 | 未变输入已有完整有效结果时复用，继续未完成工作。 |
-| `research_check_updates` | 按需读取已登记公开版本日志，关联受影响主张和正文。 | 当前无更新问题或没有已登记版本日志。 |
-| `research_check_draft` | 无模型调用地检查当前稿件记录与显式篇幅，不生成交付凭证。 | 评审／交付前可选；来源与含义仍需单独核对。 |
-| `research_finish` | 完成本地任务：核对当前报告与任务约定的交付要求。 | 纯 Skill 完成独立审阅、审计与验收后交付报告和引用，不要求工具回执。 |
-| `research_check_reviewer` | 已选择自配后端时，诊断配置与依赖问题。 | Agent 工具的原生子 Agent 无需另查外部服务配置。 |
+| `start` | 创建本地任务和需求记录，可传 `route`。常规档可传 `source_paths`，省略表示仅使用需求中的材料。修订用 `subject_ref` 指定原稿。 | 已有任务用 `status` 恢复，或直接使用 Skill。 |
+| `save` | 保存／更新来源、主张、要求与稿件，由 Agent 处理定位到的格式错误。 | 记录与稿件均无变化。 |
+| `status` | 恢复本地任务、查看已保存进度或更新记录中的阶段。 | 无需查看或更新进度时；只使用方法的会话可用自己的笔记。 |
+| `guide` | 当前上下文尚未包含所需阶段的方法，需要读取时。 | 已直接阅读相应 `SKILL.md` 和 `references/` 文件。 |
+| `review` | 为 Agent 工具准备独立审阅、审计及验收任务，保存真实回复和输入版本。 | 未变输入已有完整有效结果时复用，继续未完成工作。 |
+| `check-updates` | 按需读取已登记公开版本日志，关联受影响主张和正文。 | 当前无更新问题或没有已登记版本日志。 |
+| `check-draft` | 无模型调用地检查当前稿件记录与显式篇幅，不生成交付凭证。 | 评审／交付前可选；来源与含义仍需单独核对。 |
+| `finish` | 完成本地任务：核对当前报告与任务约定的交付要求。 | 纯 Skill 完成独立审阅、审计与验收后交付报告和引用，不要求工具回执。 |
+| `check-reviewer` | 已选择自配后端时，诊断配置与依赖问题。 | Agent 工具的原生子 Agent 无需另查外部服务配置。 |
 
 ## 保存研究记录与稿件
 
 可选 `requirements[].unit_ids` 记录要求明确适用的研究单元，例如 `["domestic"]`；未填或 `[]` 表示全局要求，如读者、整体范围和格式。单元编号沿用 `draft.unit_id` 的写法。保留实际指令，不能因某 Agent 负责处理就把全局要求改成局部要求。`work.requirement_ids` 只选择读取的记录，不决定适用范围。
 
-Agent 使用 `research_save`（CLI：`save`）提交来源、主张和要求对象。用户描述研究需求、决定范围和用途，不管理 CSV、编号或评审返回 JSON。工具按 ID 合并局部更新，保留其他行和字段，写入既有 CSV／JSONL 格式。省略 ID 时，按唯一网址／主张／要求摘要匹配已有记录，否则分配 ID 并返回；后续修改使用返回的 ID。来源仍由 Agent 实际阅读并准确整理。
+Agent 使用 `save`提交来源、主张和要求对象。用户描述研究需求、决定范围和用途，不管理 CSV、编号或评审返回 JSON。工具按 ID 合并局部更新，保留其他行和字段，写入既有 CSV／JSONL 格式。省略 ID 时，按唯一网址／主张／要求摘要匹配已有记录，否则分配 ID 并返回；后续修改使用返回的 ID。来源仍由 Agent 实际阅读并准确整理。
 
 必读要求使用 `requirements[].reading_requirement`，取值为 `full_text` 或 `relevant_sections`；`sources[].read_scope` 记录实际阅读范围，不能代替前者。仍需履行的必读要求与已保存行合并后，应同时具有 `reading_requirement` 和 `required_source_ids`。`required_source_ids` 是非空、无重复的来源 ID 列表，例如 `["S1"]`，对应来源记录。局部更新可省略已保存的字段；没有必读要求的行无需填写这两个字段。
 
@@ -65,9 +65,9 @@ python3 scripts/research_workflow.py save --workspace ../research-work --request
 
 格式错误定位到集合、行和字段，由 Agent 修正调用后重试；整批输入验证通过后才替换记录。已有集合格式损坏时，提交恢复后的完整行，并显式指定如 `"replace":["sources"]`；工具将原始字节备份到 `logs/record-backups/`，不会悄悄丢弃无法解析的行。保存后的输入变化仍按原规则使旧检查失效。
 
-显式调用 `research_status(task, stage="analyze")` 或 `stage="draft"` 时，返回的 `requirements` 包含已保存的补充要求原文（JSONL），保留状态和处理依据，Agent 可直接用于分析与起草，无需再复制进 brief。没有补充要求时省略该字段；普通状态查询不附加正文。
+显式调用 `status --task TASK --stage analyze` 或 `--stage draft` 时，返回的 `requirements` 包含已保存的补充要求原文（JSONL），保留状态和处理依据，Agent 可直接用于分析与起草，无需再复制进 brief。没有补充要求时省略该字段；普通状态查询不附加正文。
 
-`research_status` 从已保存活动中恢复工作与成果引用。事件时间用于识别保存和交接顺序，不构成研究限时或优化目标；登记审阅时保留原始执行证据。
+`status` 从已保存活动中恢复工作与成果引用。事件时间用于识别保存和交接顺序，不构成研究限时或优化目标；登记审阅时保留原始执行证据。
 
 `save` 与 `status` 的 `changes` 给出最近一次成功保存记录的批次：新增、更新、未变、删除或格式恢复的 ID，关联主张，以及最近登记稿件中的行号／标题。来源关联同时读取 `supporting_sources` 和 `counter_evidence` 中明确登记的来源编号，沿用评审输入的空白、分号、逗号或 `|` 分隔规则，不从反证说明的文字含义推断关联；已登记版本日志查询复用这些关联。位置来自主张原文或来源链接的字面匹配，可能指向引用段或资料表；改写后的表述可通过引用链接找回，`not_located` 表示需自行定位，不等于没有影响。Agent 根据提示读取相关段落，核对来源后决定改哪些结论；不自动认定主张失效。
 
@@ -92,7 +92,7 @@ python3 scripts/research_workflow.py save --workspace ../research-work --request
 
 ### 按需检查已登记的版本日志
 
-`research_check_updates(task, source_id)`（CLI：`check-updates`）读取一个已登记的公开版本日志，对比已保存的最新日期条目及其后的版本，返回新增／修订内容、来源标注日期，以及现有主张和稿件的关联位置。无变化返回 `status: unchanged` 后结束；网络、读取、格式或对照失败返回 `status: failed`、`phase` 和原因，CLI 退出码为1。
+`check-updates --task TASK --source-id ID`读取一个已登记的公开版本日志，对比已保存的最新日期条目及其后的版本，返回新增／修订内容、来源标注日期，以及现有主张和稿件的关联位置。无变化返回 `status: unchanged` 后结束；网络、读取、格式或对照失败返回 `status: failed`、`phase` 和原因，CLI 退出码为1。
 
 ```json
 {"task":"alibaba-20261016","source_id":"S3"}
@@ -112,7 +112,7 @@ HTML、纯文本和 Markdown 可以将日期独占一行，下一非空行写版
 
 版本日志请求会规范化主机名，要求全部解析地址均为公网地址，并直接连接这些已检查地址，保留按主机名进行的 HTTPS 证书校验。此调用不使用环境或系统代理，因为无法在本地核查代理最终解析的目标；必须经过代理的环境若无法直连，将如实返回读取失败。
 
-调用不覆盖旧证据、不改变阅读状态、结论或交付记录。有变化时返回 `current_excerpt`，供 Agent 阅读后另存并通过现有 `research_save` 更新来源；未采纳前再次调用仍会相对旧证据报告变化。网络失败可在恢复访问后重试同一请求。
+调用不覆盖旧证据、不改变阅读状态、结论或交付记录。有变化时返回 `current_excerpt`，供 Agent 阅读后另存并通过现有 `save` 更新来源；未采纳前再次调用仍会相对旧证据报告变化。网络失败可在恢复访问后重试同一请求。
 
 ## 接续已有研究
 
@@ -130,115 +130,45 @@ HTML、纯文本和 Markdown 可以将日期独占一行，下一非空行写版
 交付更新稿及简短变化说明；重新完成本次改动使之失效的检查。
 ```
 
-接续 CLI／MCP 管理的已有任务时，先用 `research_status(task, compact=True)` 读取状态并保留旧稿。沿用来源、主张和要求编号及已有阅读依据；用 `research_save` 一并更新受影响记录，按已有路径登记稿件，未变记录无需重交。实际核对要求后，将状态和具体依据随相关更新保存。重读变化或有疑问的来源段落，复用仍有效的本地证据，无需再次获取；完成当前完整报告的独立内容审阅、审计和验收，再声明完成。[长报告实际更新案例](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/coding-benchmark-update/README.zh-CN.md)保留复用材料、来源确认的问题和实际修订。
+接续 CLI 管理的已有任务时，先用 `status --task TASK --compact` 读取状态并保留旧稿。沿用来源、主张和要求编号及已有阅读依据；用 `save` 一并更新受影响记录，按已有路径登记稿件，未变记录无需重交。实际核对要求后，将状态和具体依据随相关更新保存。重读变化或有疑问的来源段落，复用仍有效的本地证据，无需再次获取；完成当前完整报告的独立内容审阅、审计和验收，再声明完成。[长报告实际更新案例](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/coding-benchmark-update/README.zh-CN.md)保留复用材料、来源确认的问题和实际修订。
 
 ### 内容或资料变化后
 
-以下调用适用于 CLI／MCP 管理的任务。
+以下调用适用于 CLI 管理的任务。
 
 | 变化 | 复用与复验 |
 | --- | --- |
-| 恢复中断任务，输入未变 | 用 `research_status` 读现有状态，继续未完成工作；有效的已完成评审可复用。 |
+| 恢复中断任务，输入未变 | 用 `status` 读现有状态，继续未完成工作；有效的已完成评审可复用。 |
 | 报告、需求、已绑定来源／主张改变 | 更新受影响分析。旧检查不代表当前版本通过；以 `revision=true` 对当前输入完成所需评审与交付核对。历史回执保留原样；继续研究采用当前完成契约。 |
 | 来源网页有更新，但本地保存件未变 | 工具不监控远程网页。Agent 读取并保留新版本、说明日期和结论差异后，再按输入变化处理。 |
 
-工具检查声明范围内的版本和记录一致性。研究者和独立审阅者判断来源可信度及引用是否支持正文主张。`research_check_draft` 的私有聊天引用提示只扫描传入稿件、忽略代码示例，提示不改变 `ok` 或历史收据含义。依据真实来源修复标记出的引用。
+工具检查声明范围内的版本和记录一致性。研究者和独立审阅者判断来源可信度及引用是否支持正文主张。`check-draft` 的私有聊天引用提示只扫描传入稿件、忽略代码示例，提示不改变 `ok` 或历史收据含义。依据真实来源修复标记出的引用。
 
 ## 可选执行工具
 
-Agent 工具能启动本地进程时，可接入 MCP；同时支持该插件格式时，也可安装包含方法与工具的插件。两种方式使用同一套研究规范。
-
-| 形式 | 提供什么 | Agent 工具要求 |
+| 入口 | 提供的能力 | 运行条件 |
 | --- | --- | --- |
-| Skill | 入口指令与详细研究方法 | 原生技能发现或明确读取文件 |
-| 插件 | Skill、参考文件和本地 MCP 服务，一次安装 | 支持该软件包格式与本地 stdio MCP |
-| MCP | 初始化、保存进度、加载方法、审阅和检查交付的九个工具 | 能启动并调用本地 stdio MCP 服务 |
+| Skill | 研究指令和完整方法 | 宿主能发现 Skill 或读取文件 |
+| Plugin | 打包的 Skill、参考文件与 CLI | 宿主支持插件格式 |
+| CLI | 九个动作，管理任务、审阅和交付检查 | Python 3.10+ 标准库 |
 
-共享 CLI 需要 Python 3.10+，只使用标准库。Linux 上优先使用 `python3`；本机已有的 Python 3.10+ 解释器即可。MCP 还需安装 `requirements-mcp.txt` 中的依赖。默认由 Agent 工具中的原生 Agent 完成研究和独立审阅；另配后端是可选方式，不决定 Agent 工具能否委派。
-
-CI 在 Python 3.10／Linux 上检查 CLI 和打包 MCP 流程，并在 Python 3.12／Linux、Windows 上执行更完整的检查。安装依赖与客户端启动服务须使用同一解释器。这些验证覆盖服务和协议，不代表所有客户端 GUI 均已实测。
+默认使用宿主的原生 Agent 开展研究和独立审阅。可按需配置外部后端。CI 在 Linux 上检查 Python 3.10 的兼容性，并用 Python 3.12 检查 Linux 和 Windows 的运行流程。
 
 ## 安装插件
 
-使用 Agent 工具支持的插件安装方式，安装解包后的[固定版本发布包](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/installation-versioning.zh-CN.md#install-a-version-pinned-skill)。发布包含完整 Skill、方法与本地 MCP 服务。在选定的 Python 环境中安装 `requirements-mcp.txt`，让 Agent 工具的 PATH 能找到该环境的 `mcp` 命令，再确认九个 `research_*` 工具可用。
-
-提出题目、读者与预期成果，由 Agent 整理需求。插件采用[通用插件规范](https://developers.openai.com/plugins/build/plugins)，研究在本地执行。宿主支持的插件 hooks 仅在[开启记录](usage-data.zh-CN.md)后发送基础事件。
-
-## 单独接入 MCP
-
-插件内的工具已经可用时，跳过本节。
-
-使用解包后的发布包或源码副本。从对应目录使用 Python 3.10+ 创建独立虚拟环境，在客户端实际使用的解释器中安装依赖。
-
-**macOS / Linux**
-
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements-mcp.txt
-.venv/bin/python -c "import sys, mcp; print(sys.executable)"
-```
-
-**Windows PowerShell**
-
-```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-mcp.txt
-.\.venv\Scripts\python.exe -c "import sys, mcp; print(sys.executable)"
-```
-
-Windows 没有 `py` 启动器时，第一条命令改用已安装的 Python 3.10+ 解释器。把打印出的解释器绝对路径填入 MCP 的 `command`；无需激活环境或修改 PowerShell 执行策略。Linux 若提示缺少 `venv`／`ensurepip`，先安装发行版的 venv 包（Debian/Ubuntu 通常为 `python3-venv`），再创建环境。若出现 `externally-managed-environment`，通常是安装时用了系统 Python，改用上面的 `.venv` 解释器运行 pip。见 [Python venv 文档](https://docs.python.org/3/library/venv.html)。
-
-
-支持 `mcpServers` 配置的客户端可参考下面的内容。将 Python、脚本、研究目录替换为实际绝对路径；外层配置以客户端要求为准。
-
-```json
-{
-  "mcpServers": {
-    "research-toolkit": {
-      "command": "/absolute/path/to/research-toolkit/.venv/bin/python",
-      "args": ["/absolute/path/to/research-toolkit/scripts/research_mcp.py"],
-      "env": {
-        "RESEARCH_TOOLKIT_WORKSPACE": "/absolute/path/to/research-tasks"
-      }
-    }
-  }
-}
-```
-
-Windows 路径可写成 `D:/tools/research-toolkit/.venv/Scripts/python.exe` 这样的正斜杠形式。研究文件保存在指定目录下；未设置时，优先使用插件数据目录，否则使用 `~/.research-toolkit/tasks`。不要把研究成果写进已安装的插件包。
-
-服务还提供 `research` 提示和 `research-toolkit://instructions` 资源。让 Agent 先读取入口，再使用工具。本地 stdio 需要客户端能够启动本地进程；只接受远程 HTTPS 服务的网页客户端不能直接连接。
-
-### 客户端配置与示例
-
-Claude Desktop 与 Cursor 使用上面的 JSON 配置。Codex CLI / IDE 使用原生 TOML；将等效配置加入 `~/.codex/config.toml`，三处路径均替换为实际绝对路径：
-
-```toml
-[mcp_servers.research-toolkit]
-command = "/absolute/path/to/research-toolkit/.venv/bin/python"
-args = ["/absolute/path/to/research-toolkit/scripts/research_mcp.py"]
-
-[mcp_servers.research-toolkit.env]
-RESEARCH_TOOLKIT_WORKSPACE = "/absolute/path/to/research-tasks"
-```
-
-重启客户端，确认能看到九个 `research_*` 工具。[可执行示例](https://github.com/rrrrrredy/research-toolkit/blob/main/examples/mcp/README.zh-CN.md)使用明确标注的合成输入说明接口，历史真实运行保留其实际审阅范围。
-
-官方配置说明：[Claude Desktop 本地服务](https://modelcontextprotocol.io/docs/develop/connect-local-servers)、[Cursor MCP](https://cursor.com/docs/mcp)、[Codex MCP](https://developers.openai.com/codex/mcp)。Cursor 可使用项目 `.cursor/mcp.json` 或全局 `~/.cursor/mcp.json`，Codex 使用 `~/.codex/config.toml`；Claude Desktop 从 Settings → Developer → Edit Config 打开配置。
-
-看不到工具时，用配置中的解释器执行 `python -c "import sys, mcp; print(sys.executable)"`。导入报错表示该环境缺少 MCP 依赖；使用脚本与工作区的绝对路径，并重启客户端。`python3 scripts/check_mcp_contract.py` 检查服务启动及协议调用，使用合成评审者。
+使用宿主的插件安装方式加载[完整解压目录](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/installation-versioning.zh-CN.md#install-a-version-pinned-skill)，重开会话并选择 Research Toolkit。提出研究题目、读者和预期成果，交由 Agent 整理需求。使用本地任务记录时，从插件根目录运行 `python3 scripts/research_workflow.py guide --stage brief` 检查命令行入口。
 
 ## 一次研究如何推进
 
 | 工具 | 实际动作与完成条件 |
 | --- | --- |
-| `research_start` | 建立统一任务与需求，返回共同上下文及待补充的重要缺项 |
-| `research_status` | 默认返回进度和阶段方法。只查进度时传 `{"task":"my-report","compact":true}`，保留 `available_methods`，`guidance` 返回空列表。显式指定 `methods`、`stage` 或 `work` 时始终返回相应方法。 |
-| `research_guide` | 不创建任务，直接读取某阶段的方法，支持中英文 |
-| `research_review` | 连接内容审阅、独立审计与最终验收，保存 Agent 工具原件和版本绑定 |
-| `research_check_draft` | 返回当前计数、声明范围检查与记录错误，不改变任务状态；`ok` 不认证内容或交付 |
-| `research_finish` | 核对已评审正文、证据、未完成要求和交付文字，通过后才写入完成状态与回执 |
-| `research_check_reviewer` | 诊断可选自配后端，不作为 Agent 工具内的原生协作前置步骤 |
+| `start` | 建立统一任务与需求，返回共同上下文及待补充的重要缺项 |
+| `status` | 默认返回进度和阶段方法。只查进度时传 `{"task":"my-report","compact":true}`，保留 `available_methods`，`guidance` 返回空列表。显式指定 `methods`、`stage` 或 `work` 时始终返回相应方法。 |
+| `guide` | 不创建任务，直接读取某阶段的方法，支持中英文 |
+| `review` | 连接内容审阅、独立审计与最终验收，保存 Agent 工具原件和版本绑定 |
+| `check-draft` | 返回当前计数、声明范围检查与记录错误，不改变任务状态；`ok` 不认证内容或交付 |
+| `finish` | 核对已评审正文、证据、未完成要求和交付文字，通过后才写入完成状态与回执 |
+| `check-reviewer` | 诊断可选自配后端，不作为 Agent 工具内的原生协作前置步骤 |
 
 研究和统稿 Agent 使用 Agent 工具的检索、文件与执行能力及共同输入开展研究写作，将必要来源原文、来源表和主张表保存到任务目录。按需读取阶段方法，并在实际分析与正文中核对落实情况。
 
@@ -258,13 +188,13 @@ RESEARCH_TOOLKIT_WORKSPACE = "/absolute/path/to/research-tasks"
 
 ### 使用原生子 Agent 审阅
 
-直接使用 Codex、Claude Code 等 Agent 工具的子 Agent 能力。`research_review` 准备任务并绑定完整需求、报告和原始证据。按当前可用名额分批完成独立审阅、审计与就绪判断。作者和统稿 Agent 不承担这些独立任务。原生委派沿用 Agent 工具已有访问权限。
+直接使用 Codex、Claude Code 等 Agent 工具的子 Agent 能力。`review` 准备任务并绑定完整需求、报告和原始证据。按当前可用名额分批完成独立审阅、审计与就绪判断。作者和统稿 Agent 不承担这些独立任务。原生委派沿用 Agent 工具已有访问权限。
 
 深度档和已有完整流程由三个独立上下文覆盖七项视角，随后完成审计及验收。常规档做一次当前版本的独立核查，纯审交付一份独立意见。[审阅契约](review-completion.zh-CN.md)
 
 通过 `review` 提交每次真实回复与执行记录。就绪评估 Agent 先独立阅读完整报告，再核对审计结果及实际修订。审计可要求对重要未决发现独立补查。对前段研究做局部审阅时，指明对应单元，单独保存该范围的判断。
 
-MCP 可传 `summary: true`，CLI 可用 `review --summary`，查看进度数量和下一步。`submission_recorded` 确认本次结果已收录，`delivery_ready` 表示整份报告是否可以交付。
+CLI 可用 `review --summary`，查看进度数量和下一步。`submission_recorded` 确认本次结果已收录，`delivery_ready` 表示整份报告是否可以交付。
 
 ### 可选的自配执行方式
 
@@ -306,7 +236,7 @@ python3 scripts/research_workflow.py check-reviewer
 
 ### 失败恢复与验收
 
-CLI、MCP 和 Python 操作复用已有的操作系统任务锁。同一任务的写入依次执行，支线研究可独立进行；不要删除锁文件绕过占用。主稿负责人整合支线成果，避免多个写入者同时改同一份主稿。
+CLI 和 Python 操作复用已有的操作系统任务锁。同一任务的写入依次执行，支线研究可独立进行；不要删除锁文件绕过占用。主稿负责人整合支线成果，避免多个写入者同时改同一份主稿。
 
 保留失败请求和原始字节。实际回复的无效 UTF-8 保留为失败；stderr 可用替代字符显示，并保留字节原件。Agent 工具取消或执行失败使该任务保持未完成，处理实际原因后接续缺失工作；不因任意执行时长中断必要研究。
 
@@ -316,18 +246,18 @@ CLI、MCP 和 Python 操作复用已有的操作系统任务锁。同一任务�
 
 ## 只用 Skill，或使用 CLI
 
-只用 Skill 时，查看[安装指南](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.zh-CN.md)。Agent 用自己的能力执行研究规范；单独安装指令文件不会启动 MCP 或自动完成评审。
+只用 Skill 时，查看[安装指南](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.zh-CN.md)。Agent 用自己的能力执行研究规范；单独安装指令文件不会自动完成评审。
 
-插件另带不依赖 MCP SDK 的命令行入口，调用同一套逻辑：
+插件在根目录提供同一套 CLI。下列示例使用 JSON 文件。
 
 ```bash
 python3 scripts/research_workflow.py start --workspace /path/to/tasks --request brief.json
 python3 scripts/research_workflow.py review --workspace /path/to/tasks --request review.json
 ```
 
-CLI 请求通过 `--request` 或标准输入提供 JSON 对象。缺参／未知字段提示会在创建或改变任务前列出操作、字段和输入方式。来源／主张校验错误指出 CSV 文件、记录编号及缺失字段；修正对应记录后重复原操作。`start`、`status`、`guide` 及对应 MCP 工具的 `language` 接受 `"en"`（英文），或 `"zh"` / `"zh-CN"`（同一套中文方法）。不支持的值会在写入任务记录或改变阶段前报错，指出 `language` 字段及可用值。失败命令返回 JSON 和非零退出码；修复已获授权的任务不需要新增用户确认。
+可用 `--request FILE` 读取 JSON，使用 `--request -` 或省略该参数从标准输入读取。`status`、`guide`、`check-draft`、`finish` 和 `check-updates` 也可使用短参数，不能与 `--request` 混用。例如 `status --task comparison --compact`。缺参／未知字段提示会在创建或改变任务前列出操作、字段和输入方式。来源／主张校验错误指出 CSV 文件、记录编号及缺失字段；修正对应记录后重复原操作。`start`、`status`、`guide` 的 `language` 接受 `"en"`（英文），或 `"zh"` / `"zh-CN"`（同一套中文方法）。不支持的值会在写入任务记录或改变阶段前报错，指出 `language` 字段及可用值。失败命令返回 JSON 和非零退出码；修复已获授权的任务不需要新增用户确认。
 
-需求请求的格式为 `{"task":"comparison","language":"zh","brief":{"question":"...","audience":"...","scope":"...","output":"...","depth":"...","evidence_standard":"..."}}`。评审参数包括 `task`、任务内相对路径 `evidence_paths`，以及可选的 `artifact`（默认 `final.md`）和 `purpose`。`status`、`guide`、`finish` 对应同名 MCP 工具的参数。也可通过标准输入提供 JSON。
+需求请求的格式为 `{"task":"comparison","language":"zh","brief":{"question":"...","audience":"...","scope":"...","output":"...","depth":"...","evidence_standard":"..."}}`。评审参数包括 `task`、任务内相对路径 `evidence_paths`，以及可选的 `artifact`（默认 `final.md`）和 `purpose`。也可通过标准输入提供 JSON。
 
 `finish` 返回 `completed: true` 时退出 0，返回 `completed: false` 时退出 1。当前报告通过独立最终复查后，将成稿与交付说明传给 `finish`，随后交付完整报告。成功准备独立任务的 `review` 退出 0。首次交付复用 `finish.delivery_check`，事后可用 `python3 scripts/check_delivery.py <task-directory> --require-complete --json` 只读复核。[交付契约](delivery-verification.zh-CN.md)。
 
@@ -355,13 +285,13 @@ Agent 工具继续返回的审阅、审计或验收任务。摘要用于定位�
 
 ## 已验证的范围
 
-现有软件检查使用明确标注的合成材料，验证记录一致性、原始输入绑定、打包及 MCP 传输。真实 Agent 工具执行另有其来源、回复和结果。[评测现状](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/README.zh-CN.md)列出实际观察。
+现有软件检查使用明确标注的合成材料，验证记录一致性、原始输入绑定、打包及 CLI 行为。真实 Agent 工具执行另有其来源、回复和结果。[评测现状](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/README.zh-CN.md)列出实际观察。
 
 当前交付要求独立内容审阅、审计和验收。工具落实保存的完成契约，Agent 实际阅读并作出内容判断。旧回执按原契约保留，不写成当前验收。具体失败按[修复说明](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/failure-handling.zh-CN.md)接续受影响工作。
 
 ## 当前主稿与需求变更
 
-`research_save` 新增可选 `brief` 局部更新：只传变更的 question/audience/scope/output/depth/evidence_standard，未传字段保留，并同步规格和进度中的 brief。与受影响要求一起保存，不需要再维护一份范围台账。
+`save` 新增可选 `brief` 局部更新：只传变更的 question/audience/scope/output/depth/evidence_standard，未传字段保留，并同步规格和进度中的 brief。与受影响要求一起保存，不需要再维护一份范围台账。
 
 ```json
 {"task":"comparison","brief":{"output":"一份修订后的比较报告"},"draft":{"path":"drafts/revised.md","main":true,"kind":"report","host_task":"actual-main-writer-agent-task"}}
@@ -423,7 +353,7 @@ Agent 工具继续返回的审阅、审计或验收任务。摘要用于定位�
 
 Agent 可以通过 `scripts/research_host.py` 执行选定的分析／写作单元与独立审阅任务。共享研究逻辑使用通用会话接口，Claude Code、OpenCode 和 Codex 分别通过自身已安装的 CLI／会话协议接入，沿用 Agent 工具已有的登录和模型配置。来源收集和研究规划使用 Agent 工具已有能力，无需另配 API。
 
-Agent 工具的原生子 Agent 已能执行同一份任务，并通过 CLI／MCP 回传结果；Agent 工具直接管理工作者时，沿用这条路径。需要交由本地脚本执行时，Agent 执行适配器负责启动、续接和原始结果回存。同一研究单元采用一种执行路径，避免 Agent 工具调度和脚本重复派工。其他 Agent 工具也使用共同的原生任务与结果契约；新增 CLI 接入不改变研究流程。
+Agent 工具的原生子 Agent 已能执行同一份任务，并通过 CLI 回传结果；Agent 工具直接管理工作者时，沿用这条路径。需要交由本地脚本执行时，Agent 执行适配器负责启动、续接和原始结果回存。同一研究单元采用一种执行路径，避免 Agent 工具调度和脚本重复派工。其他 Agent 工具也使用共同的原生任务与结果契约；新增 CLI 接入不改变研究流程。
 
 已有任务已登记来源 `S1` 时，请求文件可直接复用当前参数：
 
@@ -454,16 +384,14 @@ python scripts/research_host.py --host claude --workspace <task-store> --task st
 
 本地 CLI 适配器最多等待 60 秒接收 Claude Code 或 OpenCode 的会话 ID。原生轮次启动后，研究可以在该轮次持续运行。如果宿主退出时缺少成功结束事件，或连接中断，请检查 `logs/host/` 下保留的协议和部分回复。按 `Ctrl+C` 停止本地宿主进程，并将运行中的任务记为未完成。再次执行同一请求会复用已完成的成果，按已记录的负责人接续其他任务。
 
-普通工作清单请求结束表示该批工作已有结果。最终交付使用已有要求记录与 `finish`。使用 `--complete` 时，报告通过独立最终复查后，适配器会自行调用 `finish`。如返回 `content_sharing` 邀请，在报告链接之后显示。分享由用户选择，使用[已有内容分享设置](usage-data.zh-CN.md#交付后的研究内容分享)。适配器使用已有任务目录，进程退出时关闭自己启动的 Agent 工具连接。
+普通工作清单请求结束表示该批工作已有结果。最终交付使用已有要求记录与 `finish`。使用 `--complete` 时，报告通过独立最终复查后，适配器会自行调用 `finish`。适配器使用已有任务目录，进程退出时关闭自己启动的 Agent 工具连接。
 
 ### 执行与传输说明
 
 `review_readiness.status=host_native` 选择原生独立 Agent 执行方式，不代表已检测当前会话具有这些工具。按 Agent 产品实际提供的能力安排独立工作。`review_strength` 表示要求的审阅方式，`completed_slots` 与实际结果表示已经完成的工作。
 
-两份插件配置都通过安装依赖的环境运行 `mcp run`。升级时，先前只装了基础 SDK 的环境需重新安装当前 `requirements-mcp.txt`，以补齐配套命令行工具。也可按上文示例，在客户端显式配置 Python 的绝对路径和 `scripts/research_mcp.py`。Claude Code 与 OpenCode 使用各自配置的工具权限；Toolkit 不另行提供统一文件沙箱，也不添加绕过权限的参数。
+Claude Code 与 OpenCode 使用各自配置的工具权限。Toolkit 不另设文件沙箱，也不添加绕过权限的参数。
 
 明确配置的 `generic` HTTP 审阅后端中，`api_key_env` 填环境变量名，不填密钥。`http_timeout_seconds` 默认为 1800 秒的套接字无响应时间，可按端点响应方式配置，不限制研究总时长。`max_response_bytes` 默认为 16 MiB。超时或响应超限会保留任务并报出传输错误，不接受半截结果；旧的研究运行时限字段仍不启用。
-
-README 的 MCP 示例首次运行可传 `--pause-before-review`，保存主稿与调用记录后暂停，不准备审阅；再用 `--resume` 准备独立任务。`--request` 填 JSON 文件路径，省略时从 stdin 读 JSON。需要把契约检查产物放在仓库外时设置 `IRF_TEST_ARTIFACT_DIR`；默认的 `evals/runs/` 已被 Git 忽略。
 
 离线使用时可从插件根目录打开`references/research-workflow.zh-CN.md`、`references/task-continuity.zh-CN.md`。

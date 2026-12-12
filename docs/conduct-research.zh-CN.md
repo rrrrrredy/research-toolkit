@@ -2,7 +2,7 @@
 
 [English](conduct-research.md) · [简体中文](conduct-research.zh-CN.md) · [Research Toolkit](https://github.com/rrrrrredy/research-toolkit/blob/main/README.zh-CN.md)
 
-中英文、多领域长研究及写作、修订和更新共用同一入口。Agent 在 Codex、Claude Code 等 Agent 工具中按当前工作读取方法，Toolkit 连接需求、原始材料、分析、写作与独立审阅。CLI／MCP 任务管理可选。
+中英文、多领域长研究及写作、修订和更新共用同一入口。Agent 在 Codex、Claude Code 等 Agent 工具中按当前工作读取方法，Toolkit 连接需求、原始材料、分析、写作与独立审阅。CLI 任务管理可选。
 
 ## 1. 复制请求，开始研究
 
@@ -31,15 +31,14 @@ RAG、长上下文和混合路线各在什么条件下适用？
 按 Agent 工具能力选择[入口](https://github.com/rrrrrredy/research-toolkit/blob/main/README.zh-CN.md#选哪一种)：
 
 - **Skill：** 提供仓库或安装 Skill，使用 Agent 工具的研究和子 Agent 能力，不要求固定 CSV／JSONL 台账。
-- **插件：** 安装[插件包](usage-modes.zh-CN.md#安装插件)，重开会话并选用 Toolkit，内含 Skill 与 MCP。
-- **MCP：** 连接[本地服务](usage-modes.zh-CN.md#单独接入-mcp)，并让 Agent 读取同一份 Skill。
-- **CLI：** 用 Python 3.10+ 调用 `scripts/research_workflow.py`，不需要 MCP 依赖。
+- **插件：** 安装[插件包](usage-modes.zh-CN.md#安装插件)，重开会话并选用 Toolkit，内含 Skill 和 CLI。
+- **CLI：** 用 Python 3.10+ 调用 `scripts/research_workflow.py`，只需标准库。
 
 Codex、Claude Code 等支持子 Agent 的 Agent 工具，直接运行自己的研究和审阅 Agent，无需另配 API。同一模型可以用于不同的独立上下文。[Agent 工具说明](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.zh-CN.md)介绍安装，[审阅完成说明](review-completion.zh-CN.md)介绍原生任务和原始回复的保留。
 
 ### 从零研究的步骤
 
-| 工作 | Agent 实际做什么 | 已采用 CLI／MCP 时 |
+| 工作 | Agent 实际做什么 | 已采用 CLI 时 |
 | --- | --- | --- |
 | 理解需求与规划提纲 | 保留用户原始问题和约束，建立提纲，按实际依赖划分有意义的研究单元；安排研究者、主稿负责人及独立审阅职责。 | `start` 建任务；已有工作用 `status` 恢复有效要求、提纲和当前成果。 |
 | 调查与分析 | 研究 Agent 阅读原件，完成所分问题的比较、计算和解释；主 Agent 持续综合，处理跨单元问题。 | `status.work` 提供相关记录和原文；`save` 保留来源、主张和实质分析。 |
@@ -49,7 +48,7 @@ Codex、Claude Code 等支持子 Agent 的 Agent 工具，直接运行自己的�
 | 审计与修订 | 独立审计者核对审阅有效性、决定性判断和重要处置，从全文中抽查已通过内容；作者修复必要问题，受影响工作得到复核。 | 用同一个 `review` 提交审计原件，保留原始负面结果和修订版本。 |
 | 最终复查与交付 | 首次最终复查时，另一位独立 Agent 先读当前全文、有效要求和必要原件，独立判断后再核对审计与实际修订。复查通过即交付成稿。 | `finish` 核验当前版本并记录交付。 |
 
-MCP 工具带 `research_` 前缀，CLI 使用对应子命令。同一步使用一种接口即可。纯 Skill 按中间列完成实际工作，利用 Agent 工具文件、对话和来源保留成果；独立审阅职责相同，无需照抄工具记录格式。
+纯 Skill 按中间列完成实际工作，利用 Agent 工具文件、对话和来源保留成果；独立审阅职责相同，无需照抄工具记录格式。
 
 例如知识助手选型可把文档更新与权限、路线质量比较、给定负载的计算分别交给研究 Agent；提纲保留全部指定维度，再由明确的统稿 Agent 将结果写成选择论证。前段审阅核对比较假设和计算方法，再推进依赖它们的判断。最终各视角读取完整组稿，而不是只看支线摘要。
 
@@ -67,7 +66,7 @@ MCP 工具带 `research_` 前缀，CLI 使用对应子命令。同一步使用�
 
 交付用户要求的报告和可用引用，修订时附简短变化说明。研究、审阅和执行原件保留供接续使用，不必挤进读者正文。正文应充分呈现本题需要的分析、比较和结论条件。
 
-工具管理任务在当前版本通过独立验收后调用 `research_finish`，由工具生成交付回执，不再手写一份重复回执。可选的 `research_check_draft` 检查机械稿件问题，不能代替内容审阅。
+工具管理任务在当前版本通过独立验收后调用 `finish`，由工具生成交付回执，不再手写一份重复回执。可选的 `check-draft` 检查机械稿件问题，不能代替内容审阅。
 
 <details>
 <summary>可选：用 CLI 建立本地任务</summary>

@@ -2,13 +2,17 @@
 
 [English](compatibility.md) | [简体中文](compatibility.zh-CN.md)
 
+## Moving to the v4 development build
+
+Choose Skill, Plugin or CLI. Keep the task workspace separate. Remove host registrations for the old local server and recording scripts, then install the complete package in a fresh directory. Call the corresponding CLI action, for example `python scripts/research_workflow.py status --workspace WORKSPACE --task TASK`. Saved review contracts 1, 2 and 3 can continue. Software major version 4 starts new full reports on review contract 3 and retains delivery receipt `schema_version: 1`.
+
 ## Current review contract
 
 The existing full workflow and explicit `deep` use review contract 3 for new reports. Explicit `standard` and `review_only` have their own independent exit. Omit `route` to preserve the current workflow or resume the saved route. Saved plans keep their assignments and completion rules. Choose a different route by starting a separate task when review work is already in progress.
 
 ## The v2 completion contract
 
-v2 kept one research entry and the existing Skill, CLI, MCP and plugin forms. Its completion contract required separate independent content perspectives, independent audit and final acceptance. Author self-review or a merged-perspective result cannot satisfy a saved v2 plan. That change to the earlier completion rules warranted a major version.
+v2 kept one research entry and the existing Skill, CLI and plugin forms. Its completion contract required separate independent content perspectives, independent audit and final acceptance. Author self-review or a merged-perspective result cannot satisfy a saved v2 plan. That change to the earlier completion rules warranted a major version.
 
 The public operation names and saved source, claim, requirement and artifact formats are reused. Native-agent assignments and handoffs extend those operations. Python 3.10+, the `research-toolkit` Skill name and package entry points remain supported.
 
@@ -18,11 +22,11 @@ Preserve the task directory, original reports, review replies, input snapshots a
 
 An unchanged historical completion remains inspectable under its recorded contract. When continuing research toward a new delivery, use the applicable review plan and complete the independent roles and substantive work still missing. Do not create a new research task merely to copy all records, relabel author checks as independent, or fabricate missing executions.
 
-Research uses one shared entry across the supported interfaces. Start tasks and request guidance without the old CLI `--profile` or JSON/MCP `profile` argument. Saved source, claim, requirement and artifact records remain readable. Old author checklists remain original files, not an executable completion route or approval of a new delivery. Use the original release to inspect its historical completion behavior; continue current work through independent review, audit and final checking.
+Research uses one shared entry across the supported interfaces. Start tasks and request guidance without the old CLI `--profile` or JSON `profile` argument. Saved source, claim, requirement and artifact records remain readable. Old author checklists remain original files, not an executable completion route or approval of a new delivery. Use the original release to inspect its historical completion behavior; continue current work through independent review, audit and final checking.
 
 ## Public compatibility
 
-Documented CLI/MCP operation names, arguments, response fields and exit meanings are the public interface. New optional fields may be added; clients should tolerate unfamiliar optional response fields. Removing a supported entry, changing a field's type/meaning or tightening a promised completion contract is a breaking change.
+Documented CLI operation names, arguments, response fields and exit meanings are the public interface. New optional fields may be added; clients should tolerate unfamiliar optional response fields. Removing a supported entry, changing a field's type/meaning or tightening a promised completion contract is a breaking change.
 
 Internal helpers and diagnostic wording may change. Engineering fixes may reject input already forbidden by the documented contract. Input changes retain their source/version consequences; updating the installed version alone does not rewrite completed research or rerun historical studies.
 

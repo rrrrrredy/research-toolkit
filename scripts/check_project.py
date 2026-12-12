@@ -1,4 +1,4 @@
-"""Run isolated repository checks with Python 3.11+ and requirements-mcp.txt."""
+"""Run isolated repository checks with the Python 3.10+ standard library."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
@@ -38,12 +38,11 @@ CHECKS = (
     'scripts/check_release_updates.py',
     'scripts/check_task_lock.py',
     'scripts/check_profiles_reviewers.py',
-    'scripts/check_usage_sharing.py',
     'scripts/check_host_execution.py',
     'scripts/check_reasoning_guard.py',
     'scripts/build_plugin.py --check',
     'scripts/check_plugin_build.py',
-    'scripts/check_mcp_contract.py',
+    'scripts/check_stdlib_runtime.py',
     'scripts/check_v3_2_contract.py',
     'scripts/check_blinded_evals.py',
     'scripts/check_blinded_protocol_v2.py',
@@ -58,15 +57,13 @@ CHECKS = (
 def run_check(command):
     start = perf_counter()
     # Repository inputs are read-only. Build/version mutations use fixture copies,
-    # loopback servers bind port 0, and the MCP artifact sink is private per check.
+    # and loopback servers bind port 0.
     try:
         with tempfile.TemporaryDirectory(prefix="rt-", dir=os.getenv("IRF_TEST_TMPDIR")) as tmp:
             folder = str(Path(tmp).resolve())
             env = dict(os.environ, TMPDIR=folder, TEMP=folder, TMP=folder, IRF_TEST_TMPDIR=folder,
-                       PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1", RESEARCH_TOOLKIT_TELEMETRY="off",
-                       RESEARCH_TOOLKIT_REVIEW_CONFIG="", RESEARCH_TOOLKIT_REVIEW_BACKEND="",
-                       RESEARCH_TOOLKIT_USAGE_HOME=str(Path(folder) / "usage"))
-            env.setdefault("IRF_TEST_ARTIFACT_DIR", str(Path(folder) / "artifacts"))
+                       PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1",
+                       RESEARCH_TOOLKIT_REVIEW_CONFIG="", RESEARCH_TOOLKIT_REVIEW_BACKEND="")
             result = subprocess.run([sys.executable, *command.split()], cwd=ROOT, env=env,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             code, output = result.returncode, result.stdout.decode("utf-8", errors="backslashreplace")

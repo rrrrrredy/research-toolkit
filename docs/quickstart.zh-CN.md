@@ -17,10 +17,9 @@
 
 ## 安装本地工具（可选）
 
-- **插件**。在支持此插件格式的客户端加载整个解压目录，重开会话。工具列表中应能看到 `research_status` 和 `research_guide` 等九个 `research_*` 工具。[插件安装](usage-modes.zh-CN.md#安装插件)
-- **本地 MCP**。按指南用 Python 3.10 或以上版本安装 `requirements-mcp.txt`，在客户端注册本地服务并连接。连接成功时客户端能列出上述九个工具。[MCP 配置](usage-modes.zh-CN.md#单独接入-mcp)
+- **插件**。在支持此插件格式的客户端加载完整解压目录，重开会话并选择 Research Toolkit。[插件安装](usage-modes.zh-CN.md#安装插件)
 - **命令行**。从解压目录运行 `python scripts/research_workflow.py --help`。看到列有 `start`、`status` 和 `finish` 的帮助即表示 CLI 可调用。在 macOS 或 Linux 上可以使用 `python3`。
 
-基础使用记录在新安装中默认关闭。[数据设置](usage-data.zh-CN.md)
+本地命令仅使用 Python 3.10+ 标准库，无需安装依赖。
 
 安装完成后可阅读[长报告使用指南](conduct-research.zh-CN.md)或[完整研究案例](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/README.zh-CN.md)。

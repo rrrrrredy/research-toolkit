@@ -10,9 +10,6 @@ on:
 permissions:
   contents: read
 
-env:
-  RESEARCH_TOOLKIT_TELEMETRY: 'off'
-
 jobs:
   release-metadata:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
@@ -39,7 +36,7 @@ jobs:
           python-version: "3.12"
       - name: Check release tag and packaged metadata
         run: |
-          python scripts/check_version.py
+          python scripts/check_version.py --release
           python scripts/build_plugin.py --check
           python -c "import os; from pathlib import Path; assert os.environ['GITHUB_REF_NAME'] == 'v' + Path('VERSION').read_text().strip(), 'Release tag must match VERSION'"
 
@@ -54,8 +51,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Install pinned local MCP dependencies
-        run: python -m pip install -r requirements-mcp.txt
       - name: Run repository and workflow checks
         run: python scripts/check_project.py
 
@@ -70,16 +65,15 @@ jobs:
       - name: Check standard-library CLI on the minimum Python version
         run: |
           python scripts/research_workflow.py --help
+          python scripts/check_stdlib_runtime.py
+          python scripts/check_agent_matrix.py
+          python scripts/check_claim_consistency.py
           python scripts/check_research_workflow.py
           python scripts/check_cli_workflow_contract.py
           python scripts/check_draft_contract.py
           python scripts/check_record_workflow.py
           python scripts/check_task_continuity.py
           python scripts/check_plugin_build.py
-      - name: Install pinned MCP dependency and check packaged stdio workflow
-        run: |
-          python -m pip install -r requirements-mcp.txt
-          python scripts/check_mcp_contract.py
 
   windows-runtime:
     if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/')
@@ -93,6 +87,12 @@ jobs:
         run: |
           python scripts/check_plugin_build.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/check_stdlib_runtime.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/check_agent_matrix.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/check_claim_consistency.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/check_task_lock.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/check_research_workflow.py
@@ -102,8 +102,6 @@ jobs:
           python scripts/check_draft_contract.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/check_record_workflow.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts/check_usage_sharing.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/check_host_execution.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -122,10 +120,4 @@ jobs:
           python scripts/check_live_execution.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/check_feedback_probes.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Check packaged MCP workflow on Windows
-        run: |
-          python -m pip install -r requirements-mcp.txt
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts/check_mcp_contract.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

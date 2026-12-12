@@ -2,9 +2,9 @@
 
 [English](delivery-verification.md) | [简体中文](delivery-verification.zh-CN.md)
 
-Use this contract when CLI/MCP manages delivery or the task explicitly requires its receipt. Skill-only reports complete their agreed research and checks without creating these state files or receipts.
+Use this contract when CLI manages delivery or the task explicitly requires its receipt. Skill-only reports complete their agreed research and checks without creating these state files or receipts.
 
-The checker is an optional offline record-consistency check, not a runtime permission hook. Use actual execution records to verify an invocation. Research and writing requirements remain in [SKILL.md](https://github.com/rrrrrredy/research-toolkit/blob/main/SKILL.md); this page documents the checker interface.
+The optional checker verifies record consistency offline. Use actual execution records to verify an invocation. Research and writing requirements remain in [SKILL.md](https://github.com/rrrrrredy/research-toolkit/blob/main/SKILL.md); this page documents the checker interface.
 
 The default is **delivery contract 3**; receipt `schema_version: 1` is unchanged. `delivery_contract_version` and `current_contract_checked` identify the checks performed. With `semantic_verification: false`, verify consent against user decisions, reading against source notes and originals, and editorial quality through independent review.
 
@@ -37,9 +37,9 @@ For `standard`, `finish` seals the current manuscript only after one independent
 
 Reconcile the actual answer with effective requirements and evidence. Complete current-version independent content reviews, audit and final acceptance, resolving necessary corrections in the report. A valid negative review completes that review but leaves delivery pending.
 
-Once the current report passes independent checks, call `research_finish` with the artifact and delivery message, then deliver the report. A changed report needs current-version review and independent final checking. The operation binds inputs and review results, writes `state/final_delivery.json`, and enters `stage: final` with `status: complete` only when the required work is complete. Do not hand-write a duplicate receipt or author a global PASS to replace independent acceptance. Use the standalone checker when inspecting retained records; it is not another content-review invocation.
+Once the current report passes independent checks, call `finish` with the artifact and delivery message, then deliver the report. A changed report needs current-version review and independent final checking. The operation binds inputs and review results, writes `state/final_delivery.json`, and enters `stage: final` with `status: complete` only when the required work is complete. Do not hand-write a duplicate receipt or author a global PASS to replace independent acceptance. Use the standalone checker when inspecting retained records; it is not another content-review invocation.
 
-For both CLI `finish` and MCP `research_finish`, `completed: false` means work remains, including when `action_required` is present. Address the returned gaps; CLI `finish` exits 1 in this case and exits 0 only for `completed: true`. MCP keeps the same business result in its JSON: successful transport alone does not mean completion. CLI `review` still exits 0 when it successfully prepares independent assignments requiring execution. On first delivery, reuse the successful `finish.delivery_check`; an immediate duplicate check is unnecessary. Use `--require-complete` when later checking retained completion.
+For CLI `finish`, `completed: false` means work remains, including when `action_required` is present. Address the returned gaps; CLI `finish` exits 1 in this case and exits 0 only for `completed: true`. CLI `review` still exits 0 when it successfully prepares independent assignments requiring execution. On first delivery, reuse the successful `finish.delivery_check`; an immediate duplicate check is unnecessary. Use `--require-complete` when later checking retained completion.
 
 ## Requirement closure and reading records
 
@@ -71,7 +71,7 @@ Tasks can measure a declared range using an optional `length_constraint` in the 
 {"requirement_id":"R-length","summary":"The agreed whole-file limit is 800–1200 nonwhitespace characters.","status":"pending","evidence":"","length_constraint":{"unit":"nonwhitespace_characters","scope":"whole_artifact","min":800,"max":1200}}
 ```
 
-The agent passes this row in `research_save(requirements=[...])` / CLI `save`; the tool maintains `state/requirements.jsonl` and retains other requirements. Users state the length in ordinary language. See [record saving](usage-modes.md#save-research-records-and-drafts). Start as `pending`; after measuring and checking the agreement, change it to `satisfied` and fill `evidence` (for example `final.md, whole file`).
+The agent passes this row as an element of `requirements` in CLI `save`; the tool maintains `state/requirements.jsonl` and retains other requirements. Users state the length in ordinary language. See [record saving](usage-modes.md#save-research-records-and-drafts). Start as `pending`; after measuring and checking the agreement, change it to `satisfied` and fill `evidence` (for example `final.md, whole file`).
 
 | Field | Correct entry |
 | --- | --- |
@@ -88,12 +88,12 @@ Save `{"task":"your-task-id"}` as `check-draft.json`, then run from the reposito
 python3 scripts/research_workflow.py check-draft --workspace ../research-work --request check-draft.json
 ```
 
-On Windows, replace `python3` with `py -3` or an installed interpreter path; with MCP, call `research_check_draft(task="your-task-id")`. Read `counts` and `length_checks` for actual counts and bounds; incorrect fields appear in `errors` with the expected form. `bounds_met: true` means the measured file is within the recorded range; `status: pending` means the requirement record still needs checking. In this case `next_action` identifies the requirement and measured count: verify the agreed bounds/scope, then mark only that row `satisfied` with the artifact, count and scope as evidence. Address other listed errors separately. The check remains read-only.
+On Windows, replace `python3` with `py -3` or an installed interpreter path. Read `counts` and `length_checks` for actual counts and bounds; incorrect fields appear in `errors` with the expected form. `bounds_met: true` means the measured file is within the recorded range; `status: pending` means the requirement record still needs checking. In this case `next_action` identifies the requirement and measured count: verify the agreed bounds/scope, then mark only that row `satisfied` with the artifact, count and scope as evidence. Address other listed errors separately. The check remains read-only.
 
 
 Use `whitespace_words` for Python whitespace-delimited segments, or `nonwhitespace_characters` for Unicode code points except whitespace. Both count the entire UTF-8 artifact, including Markdown syntax, headings, citations and references. They are not model tokens or editor-rendered word counts. Only `whole_artifact` is supported; a body-only or page limit needs its own appropriate measurement, not a relabeled whole-file count. At least one nonnegative integer `min`/`max` is required; bounds are inclusive. Keep a distinct requirement ID and a summary of the actual agreement.
 
-`research_finish` recomputes counts and refuses out-of-range `satisfied` claims before writing a receipt or replacing the delivery message. The receipt stores `length_checks`; the offline checker recomputes them. The historical checklist preview returns the counts and any errors. Existing requirement-closure rules apply to these rows for current and historical tasks: an unresolved status still needs resolution, and an existing user decision can waive/change scope or accept a limitation. A waived range retains its actual count and `bounds_met: false` when outside the range; it is not rewritten as a satisfied measurement. Current reviews already freeze the ledger, so changing the agreed range requires the normal current-version review. Previous receipts without structured length requirements keep their original checks.
+`finish` recomputes counts and refuses out-of-range `satisfied` claims before writing a receipt or replacing the delivery message. The receipt stores `length_checks`; the offline checker recomputes them. The historical checklist preview returns the counts and any errors. Existing requirement-closure rules apply to these rows for current and historical tasks: an unresolved status still needs resolution, and an existing user decision can waive/change scope or accept a limitation. A waived range retains its actual count and `bounds_met: false` when outside the range; it is not rewritten as a satisfied measurement. Current reviews already freeze the ledger, so changing the agreed range requires the normal current-version review. Previous receipts without structured length requirements keep their original checks.
 
 The eval runner also checks declared length requirements at terminal delivery when its optional receipt check is disabled. Compare the ledger's bounds with the actual request, and review whether the report develops the required reasoning; word/character counts assess the declared range only.
 
@@ -135,7 +135,7 @@ The standalone checker and eval runner share review and open-issue semantics. A 
 
 ## Draft checks before delivery
 
-`research_check_draft` (CLI `check-draft`) measures the current artifact and checks draft record prerequisites without changing progress or writing a receipt. It returns explicit length checks even before a delivery message exists; an absent bound is a warning, not a range pass. `ok` covers these mechanical checks only; semantic quality and delivery remain `not_assessed`. The shared task lock may create its normal empty file for a legacy task. `finish` always checks the current version again.
+`check-draft` measures the current artifact and checks draft record prerequisites without changing progress or writing a receipt. It returns explicit length checks even before a delivery message exists; an absent bound is a warning, not a range pass. `ok` covers these mechanical checks only; semantic quality and delivery remain `not_assessed`. The shared task lock may create its normal empty file for a legacy task. `finish` always checks the current version again.
 
 The existing `warnings` list also reports ordinary prose paragraphs repeated verbatim at least twice, with at least 24 nonwhitespace characters (the existing evaluator's long-text cutoff). Each warning preserves the paragraph text and every occurrence's section heading and inclusive line range. Matching is case-sensitive and does not normalize wording, citations or internal whitespace. Code blocks, headings, tables, lists and block quotes are excluded. The warning neither deletes text nor changes `ok` or delivery eligibility; the researcher decides whether the repetition is intentional.
 

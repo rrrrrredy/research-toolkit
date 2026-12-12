@@ -20,7 +20,7 @@ SCRIPTS = Path(__file__).resolve().parent
 PACKAGED = SCRIPTS.parent / "plugins/research-toolkit/scripts"
 REVIEW = {"task": "case", "evidence_paths": [], "domains": ["shipment and financial metric interpretation"],
           "include_assignment": True}
-ENV = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", RESEARCH_TOOLKIT_TELEMETRY="off",
+ENV = dict(os.environ, PYTHONDONTWRITEBYTECODE="1",
            RESEARCH_TOOLKIT_REVIEW_CONFIG="", RESEARCH_TOOLKIT_REVIEW_BACKEND="")
 
 # Keep the real release comparison and CLI. Supply a dated page and clock locally.

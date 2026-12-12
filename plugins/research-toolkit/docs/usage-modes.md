@@ -4,11 +4,11 @@
 
 The [compatibility policy](compatibility.md) explains the current completion contract and continuation of older tasks. Preserve original records and reuse the existing materials.
 
-**Use the research methods through a repository link, files, attachments, or pasted text.** Choose the input method your agent supports. Native Skill, plugin, and MCP support are separate capabilities of the agent tool.
+**Use the research methods through a repository link, files, attachments, or pasted text.** Choose the input method your agent supports.
 
 ## Use the research methods
 
-Read the methods directly or install the Skill and MCP as needed. New installations leave basic usage recording off, preserving existing on/off choices. If the user chooses to record Agent sessions, configure project hooks as needed. [Usage data and controls](usage-data.md).
+Read the Skill directly or install the complete plugin in a compatible host. Use the CLI to manage local tasks.
 
 - **Repository link:** send the [research request](https://github.com/rrrrrredy/research-toolkit/blob/main/README.md#usage) to an agent that can read GitHub.
 - **Files or attachments:** download the repository, provide `SKILL.md`, and make the required reference files available.
@@ -21,25 +21,25 @@ Reading and applying the methods needs no Python or vendor CLI. Use the Agent to
 
 Use the shared research entry and choose a route for new managed work. Use `review_only` for a supplied manuscript when only independent findings are requested, `standard` for a bounded report or revision, and `deep` for extensive research. Omit `route` to continue the task's existing workflow. [Research entry](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/conduct-research.md)
 
-The table applies when you choose the managed local workflow, through MCP **or the [shared CLI](#skill-only-and-cli-fallback)**. Skill-only use keeps the same research and independent assessment responsibilities without creating these registries or receipts.
+The table describes the nine actions of the [shared CLI](#skill-only-and-cli-fallback). Skill-only use keeps the same research and independent assessment responsibilities without creating these registries or receipts.
 
 | Tool | When it is needed | When you can skip the call |
 | --- | --- | --- |
-| `research_start` | Create a managed task and brief with optional `route`. Standard accepts `source_paths` (omit for brief-only material) and `subject_ref` for a revision original. | Resume an existing task with `research_status`, or apply the Skill directly without a managed task. |
-| `research_save` | Save/update sources, claims, requirements and drafts; correct located format errors. | No record or draft changes. |
-| `research_status` | Resume a managed task, inspect saved progress, or change its recorded stage. | You do not need to read or update progress; a methods-only session can use its own notes. |
-| `research_guide` | Retrieve the method for a stage when it is not already available in context. | Read the relevant `SKILL.md` and `references/` files directly. |
-| `research_review` | Prepare the independent assignment for the current route and retain the real response and version-bound inputs. | Reuse valid complete results for unchanged inputs or continue unfinished work. |
-| `research_check_updates` | Read a registered public release log and locate affected claims/report passages. | No new-source question or no registered release log. |
-| `research_check_draft` | Check current draft records and explicit length bounds without model calls or a delivery receipt. | Optional before review/finish; inspect sources and meaning separately. |
-| `research_finish` | Complete a managed task by checking the current report and its delivery requirements. | For Skill-only use, complete independent review, audit and acceptance and deliver the requested report and citations; no tool receipt is required. |
-| `research_check_reviewer` | Diagnose configuration and dependencies for an explicitly selected external backend. | Native subagents need no external service configuration check. |
+| `start` | Create a managed task and brief with optional `route`. Standard accepts `source_paths` (omit for brief-only material) and `subject_ref` for a revision original. | Resume an existing task with `status`, or apply the Skill directly without a managed task. |
+| `save` | Save/update sources, claims, requirements and drafts; correct located format errors. | No record or draft changes. |
+| `status` | Resume a managed task, inspect saved progress, or change its recorded stage. | You do not need to read or update progress; a methods-only session can use its own notes. |
+| `guide` | Retrieve the method for a stage when it is not already available in context. | Read the relevant `SKILL.md` and `references/` files directly. |
+| `review` | Prepare the independent assignment for the current route and retain the real response and version-bound inputs. | Reuse valid complete results for unchanged inputs or continue unfinished work. |
+| `check-updates` | Read a registered public release log and locate affected claims/report passages. | No new-source question or no registered release log. |
+| `check-draft` | Check current draft records and explicit length bounds without model calls or a delivery receipt. | Optional before review/finish; inspect sources and meaning separately. |
+| `finish` | Complete a managed task by checking the current report and its delivery requirements. | For Skill-only use, complete independent review, audit and acceptance and deliver the requested report and citations; no tool receipt is required. |
+| `check-reviewer` | Diagnose configuration and dependencies for an explicitly selected external backend. | Native subagents need no external service configuration check. |
 
 ## Save research records and drafts
 
 Optional `requirements[].unit_ids` records an explicit assignment to research units, for example `["domestic"]`; omit it or use `[]` for global requirements such as audience, overall scope and format. Unit IDs follow the same format as `draft.unit_id`. Preserve the actual instruction; do not turn a global requirement into a local one merely because one agent handles it. `work.requirement_ids` selects records to read, not their applicability.
 
-The agent uses `research_save` (CLI: `save`) to save source, claim and requirement objects. Users describe the research and make scope/use decisions; they do not manage CSV, IDs or review-response JSON. The tool merges partial updates by ID, retains other rows/columns, and writes the existing CSV/JSONL formats. If an ID is omitted, it matches a unique URL/claim/summary or assigns an ID and returns it. Use that ID for later edits. The agent still reads sources and supplies accurate content.
+The agent uses `save` to save source, claim and requirement objects. Users describe the research and make scope/use decisions; they do not manage CSV, IDs or review-response JSON. The tool merges partial updates by ID, retains other rows/columns, and writes the existing CSV/JSONL formats. If an ID is omitted, it matches a unique URL/claim/summary or assigns an ID and returns it. Use that ID for later edits. The agent still reads sources and supplies accurate content.
 
 For required reading, `requirements[].reading_requirement` specifies `full_text` or `relevant_sections`; `sources[].read_scope` records what was actually read and cannot replace it. An active mandatory-reading requirement needs both `reading_requirement` and `required_source_ids` after merging with its saved row. `required_source_ids` is a nonempty list of distinct source IDs, such as `["S1"]`, referring to source records. Partial updates may omit already-saved fields; requirements without mandatory reading need neither field.
 
@@ -65,9 +65,9 @@ python3 scripts/research_workflow.py save --workspace ../research-work --request
 
 Format errors identify the collection, row and field. The agent fixes those inputs and retries; the whole request is validated before records are replaced. To recover a malformed existing collection, send its complete recovered rows with, for example, `"replace":["sources"]`. The tool preserves the original bytes under `logs/record-backups/`. This is explicit replacement, not silent removal of unparsed rows. Saved input changes continue to invalidate earlier checks normally.
 
-Explicit `research_status(task, stage="analyze")` or `stage="draft"` calls return saved supplemental requirements as JSONL text in `requirements`, retaining their statuses and handling evidence. The agent can use them directly in analysis and drafting without copying them into the brief. The field is omitted when no requirements exist; ordinary status queries do not include the text.
+Explicit `status --task TASK --stage analyze` or `--stage draft` calls return saved supplemental requirements as JSONL text in `requirements`, retaining their statuses and handling evidence. The agent can use them directly in analysis and drafting without copying them into the brief. The field is omitted when no requirements exist; ordinary status queries do not include the text.
 
-`research_status` recovers work and artifact references from saved activity. Event times identify the sequence of saves and handoffs; they are not research deadlines or optimization targets. Original execution evidence is retained when review results are recorded.
+`status` recovers work and artifact references from saved activity. Event times identify the sequence of saves and handoffs; they are not research deadlines or optimization targets. Original execution evidence is retained when review results are recorded.
 
 `save` and `status` return `changes` for the latest successful record-save batch: added, updated, unchanged, removed or recovered IDs, related claims, and line/heading locations in the latest registered draft. Source associations include `supporting_sources` and the exact registered IDs in `counter_evidence`, using the same whitespace/semicolon/comma/`|` separators as review inputs; free-text counter-evidence is not interpreted as a link. Registered release-log queries reuse these associations. Locations are literal claim-text or source-link matches and may point to a citation paragraph or bibliography; a paraphrase can be found through its citation, while `not_located` means inspect manually, not no impact. Use them to read relevant passages and verify sources before deciding which conclusions to revise; claims are not automatically invalidated.
 
@@ -92,7 +92,7 @@ Keep `state/findings.jsonl`, `state/directions_tried.json`, `state/iteration_log
 
 ### Check a registered release log on demand
 
-`research_check_updates(task, source_id)` (CLI: `check-updates`) reads one registered public release log. It compares the latest saved date and newer entries, returning added/revised content, source-labelled dates, and existing claim/report locations. No change returns `status: unchanged` and ends the check. Network, reading, format or comparison failures return `status: failed`, `phase` and an explanation; the CLI exits with code 1.
+`check-updates --task TASK --source-id ID` reads one registered public release log. It compares the latest saved date and newer entries, returning added/revised content, source-labelled dates, and existing claim/report locations. No change returns `status: unchanged` and ends the check. Network, reading, format or comparison failures return `status: failed`, `phase` and an explanation; the CLI exits with code 1.
 
 ```json
 {"task":"alibaba-20261016","source_id":"S3"}
@@ -112,7 +112,7 @@ This is a manual call: one registered URL, no redirects, other-page crawling or 
 
 Release-log requests normalize the hostname and require every resolved address to be public. Connections use those checked addresses while preserving hostname-based HTTPS verification. This call connects directly without environment/system proxies, whose target resolution cannot be checked locally; environments requiring a proxy return a reading failure if direct access is unavailable.
 
-The call does not overwrite evidence or change reading status, conclusions or delivery records. Changed results include `current_excerpt` for the agent to read, save separately and register through the existing `research_save` flow. Until adopted, another call still compares against the old evidence. Retry the same request after resolving a network failure.
+The call does not overwrite evidence or change reading status, conclusions or delivery records. Changed results include `current_excerpt` for the agent to read, save separately and register through the existing `save` flow. Until adopted, another call still compares against the old evidence. Retry the same request after resolving a network failure.
 
 ## Continue existing research
 
@@ -133,115 +133,45 @@ Update affected passages, sources and claims; reuse unaffected research.
 Deliver the revised report and change note, refreshing checks invalidated by the changes.
 ```
 
-When continuing a CLI/MCP-managed task, start with `research_status(task, compact=True)` and preserve the previous report. Keep existing source, claim and requirement IDs and their reading evidence. Use `research_save` to update only affected records together, registering the saved draft by its existing path; unchanged records need no resubmission. After actually checking a requirement, save its status and concrete evidence with the relevant update. Recheck changed or questioned source sections; reuse still-valid local evidence without fetching it again. Complete the current report’s independent content reviews, audit and acceptance before claiming completion. See the [executed long-report update](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/coding-benchmark-update/README.md) for preserved materials, source-confirmed changes and revisions.
+When continuing a CLI-managed task, start with `status --task TASK --compact` and preserve the previous report. Keep existing source, claim and requirement IDs and their reading evidence. Use `save` to update only affected records together, registering the saved draft by its existing path; unchanged records need no resubmission. After actually checking a requirement, save its status and concrete evidence with the relevant update. Recheck changed or questioned source sections; reuse still-valid local evidence without fetching it again. Complete the current report’s independent content reviews, audit and acceptance before claiming completion. See the [executed long-report update](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/coding-benchmark-update/README.md) for preserved materials, source-confirmed changes and revisions.
 
 ### When content or sources change
 
-The following calls apply to CLI/MCP-managed tasks.
+The following calls apply to CLI-managed tasks.
 
 | Change | Reuse and recheck |
 | --- | --- |
-| Resume interrupted work with unchanged inputs | Read `research_status` and continue unfinished work; completed valid reviews can be reused. |
+| Resume interrupted work with unchanged inputs | Read `status` and continue unfinished work; completed valid reviews can be reused. |
 | Report, requirements, bound sources or claims change | Update affected analysis. Earlier checks do not approve the current version; use `revision=true` for required reviews and delivery checks of current inputs. Historical receipts remain unchanged; continued work uses the current completion contract. |
 | A source webpage changes but the saved text does not | Tools do not monitor remote pages. The agent reads and retains the new version, explains its date and effect, then handles it as changed input. |
 
-The tools check version and record consistency within the declared scope. Researchers and independent reviewers assess source credibility and whether citations support the report's claims. The private-chat-citation advisory in `research_check_draft` scans only the supplied report and ignores code examples; it changes neither `ok` nor historical receipt meanings. Repair flagged citations using the actual sources.
+The tools check version and record consistency within the declared scope. Researchers and independent reviewers assess source credibility and whether citations support the report's claims. The private-chat-citation advisory in `check-draft` scans only the supplied report and ignores code examples; it changes neither `ok` nor historical receipt meanings. Repair flagged citations using the actual sources.
 
 ## Optional workflow tools
 
-Use local MCP when the agent tool can start a local process, or the bundled plugin when it supports the plugin format. The tools use the same research methods.
-
-| Form | What it supplies | Agent tool requirement |
+| Entry | Capabilities | Requirements |
 | --- | --- | --- |
-| Skill | Entry instructions and detailed research methods | Native Skill discovery or explicit file reading |
-| Plugin | Skill, references, and the local MCP server in one package | Support for the package format and local stdio MCP |
-| MCP | Nine callable tools for task setup, progress, guidance, reviews, and delivery checks | A client that can start and call a local stdio MCP server |
+| Skill | Research instructions and detailed methods | Native Skill discovery or file access |
+| Plugin | Packaged Skill, references and CLI | Host support for the plugin format |
+| CLI | Nine actions for task management, review and delivery checks | Python 3.10+ standard library |
 
-The shared CLI needs Python 3.10+ and only its standard library. Prefer `python3` on Linux; any installed Python 3.10+ interpreter is enough. MCP also needs the dependency in `requirements-mcp.txt`. Research and independent review use native agents by default. Separate backend configuration is optional and does not determine whether the agent tool can delegate.
-
-CI exercises the CLI and packaged MCP workflow on Python 3.10/Linux, plus the broader checks on Python 3.12/Linux and Windows. Use the same interpreter for dependency installation and your client's server command. These are server/protocol checks, not tests of every client GUI.
+Research and independent review use native agents by default. External backends are optional. CI checks Python 3.10 on Linux and exercises the workflow with Python 3.12 on Linux and Windows.
 
 ## Install the plugin
 
-Use the complete unpacked [version-pinned release package](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/installation-versioning.md#install-a-version-pinned-skill) with your agent tool's plugin installation mechanism. It bundles the Skill, methods and local MCP server. Install `requirements-mcp.txt` in the intended Python environment. Make its `mcp` executable available on the agent tool’s PATH, then confirm the nine `research_*` tools are available.
-
-Describe the topic, reader and expected result so the agent can assemble the brief. The package follows the [portable plugin specification](https://developers.openai.com/plugins/build/plugins). Research runs locally. Supported plugin hooks send basic events only when [recording is enabled](usage-data.md).
-
-## Connect MCP separately
-
-Skip this section if you installed the plugin and its tools are available.
-
-Use the same unpacked release package or a source checkout. From that directory, use Python 3.10+ in a dedicated virtual environment and install the dependency in the interpreter your client will use.
-
-**macOS / Linux**
-
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements-mcp.txt
-.venv/bin/python -c "import sys, mcp; print(sys.executable)"
-```
-
-**Windows PowerShell**
-
-```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-mcp.txt
-.\.venv\Scripts\python.exe -c "import sys, mcp; print(sys.executable)"
-```
-
-If Windows has no `py` launcher, use your installed Python 3.10+ executable in the first command. Use the printed absolute interpreter path as the MCP `command`; no environment activation or PowerShell execution-policy change is needed. If Linux reports that `venv`/`ensurepip` is missing, install your distribution's venv package (commonly `python3-venv` on Debian/Ubuntu), then recreate the environment. An `externally-managed-environment` error usually means the install used system Python: rerun pip through `.venv` as above. See the [Python venv documentation](https://docs.python.org/3/library/venv.html).
-
-
-A client using an `mcpServers` configuration can use the following example. Replace both executable/script paths and the research workspace with your actual paths; adapt the enclosing configuration to your client.
-
-```json
-{
-  "mcpServers": {
-    "research-toolkit": {
-      "command": "/absolute/path/to/research-toolkit/.venv/bin/python",
-      "args": ["/absolute/path/to/research-toolkit/scripts/research_mcp.py"],
-      "env": {
-        "RESEARCH_TOOLKIT_WORKSPACE": "/absolute/path/to/research-tasks"
-      }
-    }
-  }
-}
-```
-
-On Windows, forward-slash paths such as `D:/tools/research-toolkit/.venv/Scripts/python.exe` are valid JSON path strings. Research files are saved under the configured workspace. Without this setting, the server uses the plugin's data directory if available, otherwise `~/.research-toolkit/tasks`. Do not save research inside the installed package.
-
-The server also exposes the `research` prompt and `research-toolkit://instructions` resource. Ask the agent to read the instructions before using the tools. Local stdio requires a client that can start a local process; a web-only client expecting a remote HTTPS server cannot connect directly.
-
-### Client configuration and example
-
-Claude Desktop and Cursor use the JSON configuration above. Codex CLI / IDE uses native TOML; add the equivalent to `~/.codex/config.toml`, replacing all three paths with your actual absolute paths:
-
-```toml
-[mcp_servers.research-toolkit]
-command = "/absolute/path/to/research-toolkit/.venv/bin/python"
-args = ["/absolute/path/to/research-toolkit/scripts/research_mcp.py"]
-
-[mcp_servers.research-toolkit.env]
-RESEARCH_TOOLKIT_WORKSPACE = "/absolute/path/to/research-tasks"
-```
-
-Restart the client and confirm the nine `research_*` tools appear. The [executable example](https://github.com/rrrrrredy/research-toolkit/blob/main/examples/mcp/README.md) explains the local request contract using clearly labelled synthetic inputs; historical real runs retain their original scope.
-
-Official configuration references: [Claude Desktop local servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers), [Cursor MCP](https://cursor.com/docs/mcp), [Codex MCP](https://developers.openai.com/codex/mcp). Cursor supports project `.cursor/mcp.json` or global `~/.cursor/mcp.json`; Codex uses `~/.codex/config.toml`. In Claude Desktop, open Settings → Developer → Edit Config.
-
-If no tools appear, run `python -c "import sys, mcp; print(sys.executable)"` with the configured interpreter. An import error means the MCP dependency is missing from that environment. Use absolute script/workspace paths and restart the client. Server startup and protocol calls are exercised by `python3 scripts/check_mcp_contract.py`; that offline check uses synthetic reviewers.
+Use your host's plugin mechanism to load the [complete unpacked directory](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/installation-versioning.md#install-a-version-pinned-skill). Reopen the session, select Research Toolkit and describe the topic, audience and desired result. To verify the local CLI, run `python3 scripts/research_workflow.py guide --stage brief` from the plugin root.
 
 ## What happens during a task
 
 | Tool | Action and completion boundary |
 | --- | --- |
-| `research_start` | Create the unified task and brief, returning shared context and consequential missing fields |
-| `research_status` | Returns progress and stage guidance by default. For progress alone, send `{"task":"my-report","compact":true}`. This keeps `available_methods` and returns an empty `guidance` list. Explicit `methods`, `stage` or `work` always include guidance. |
-| `research_guide` | Loads the applicable methods without starting a task; supports English and Chinese |
-| `research_review` | Connect content review, independent audit and final acceptance, retaining native-agent originals and version bindings |
-| `research_check_draft` | Return current counts, declared range checks and record errors without changing task state; `ok` does not certify content or delivery |
-| `research_finish` | Checks the reviewed artifact, evidence, unresolved requirements and delivery text before writing completion state and a receipt |
-| `research_check_reviewer` | Diagnose an optional external backend, without gating native-agent collaboration |
+| `start` | Create the unified task and brief, returning shared context and consequential missing fields |
+| `status` | Returns progress and stage guidance by default. For progress alone, send `{"task":"my-report","compact":true}`. This keeps `available_methods` and returns an empty `guidance` list. Explicit `methods`, `stage` or `work` always include guidance. |
+| `guide` | Loads the applicable methods without starting a task; supports English and Chinese |
+| `review` | Connect content review, independent audit and final acceptance, retaining native-agent originals and version bindings |
+| `check-draft` | Return current counts, declared range checks and record errors without changing task state; `ok` does not certify content or delivery |
+| `finish` | Checks the reviewed artifact, evidence, unresolved requirements and delivery text before writing completion state and a receipt |
+| `check-reviewer` | Diagnose an optional external backend, without gating native-agent collaboration |
 
 Research and assembling agents use the Agent tool's search, file and execution capabilities to investigate and write. Save required source text and source/claim records in the task directory. Load stage guidance as needed and check its application in the actual analysis and report.
 
@@ -259,13 +189,13 @@ Reviews retain the full task, report and relevant source files, not just URLs. N
 
 ### Review with native agents
 
-Use the subagent capability already present in Codex, Claude Code or the chosen agent tool. `research_review` prepares assignments and binds the complete task, report and original evidence. Run independent review, audit and readiness assessment in stages that fit the available slots. The author and assembling agents stay outside these independent contexts. Native delegation uses the agent tool's existing access.
+Use the subagent capability already present in Codex, Claude Code or the chosen agent tool. `review` prepares assignments and binds the complete task, report and original evidence. Run independent review, audit and readiness assessment in stages that fit the available slots. The author and assembling agents stay outside these independent contexts. Native delegation uses the agent tool's existing access.
 
 Deep and existing full-workflow reports use three independent contexts covering seven perspectives, followed by audit and acceptance. Standard has one independent current-version check. Pure review uses one independent opinion. [Review contract](review-completion.md)
 
 Submit each actual response and execution record through `review`. The readiness agent first examines the complete report independently of the other findings and then reconciles with the audit and actual fixes. The audit may call for fresh verification of consequential unresolved findings. For an early review, identify its research unit and keep that evidence separate from whole-report assessment.
 
-Use `summary: true` in MCP or `review --summary` in the CLI for progress counts and the next action. `submission_recorded` confirms receipt of the current result, while `delivery_ready` describes the entire report.
+Use `review --summary` for progress counts and the next action. `submission_recorded` confirms receipt of the current result, while `delivery_ready` describes the entire report.
 
 ### Optional configured execution
 
@@ -307,7 +237,7 @@ Keep each task in a separate context and retain original output. Command configu
 
 ### Recovery and acceptance
 
-CLI, MCP and Python operations share the existing OS task lock. Serialize writes to the same task; branch work can proceed independently. Do not remove the lock file to bypass ownership. The designated main-draft owner integrates branch artifacts instead of multiple writers editing the same report.
+CLI and Python operations share the existing OS task lock. Serialize writes to the same task; branch work can proceed independently. Do not remove the lock file to bypass ownership. The designated main-draft owner integrates branch artifacts instead of multiple writers editing the same report.
 
 Preserve failed calls and original bytes. Invalid UTF-8 in a response is retained as a failure; stderr can be displayed with replacement characters while its bytes remain available. An agent tool cancellation or execution failure leaves that assignment unfinished. Resume the missing work after resolving its actual cause; do not cancel substantive work because it has run for an arbitrary duration.
 
@@ -317,18 +247,18 @@ Instruction snapshots, original input files and input versions remain available 
 
 ## Skill only and CLI fallback
 
-For Skill-only use, follow the [installation guide](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.md). The agent carries out the methods with its own capabilities; installing instructions alone does not start MCP or automatically run reviews.
+For Skill-only use, follow the [installation guide](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.md). The agent carries out the methods with its own capabilities; installing instructions alone does not automatically run reviews.
 
-The plugin also includes a dependency-free workflow CLI. It uses the same implementation; only starting MCP requires the SDK:
+The plugin includes the same CLI. These examples use JSON files.
 
 ```bash
 python3 scripts/research_workflow.py start --workspace /path/to/tasks --request brief.json
 python3 scripts/research_workflow.py review --workspace /path/to/tasks --request review.json
 ```
 
-CLI requests are JSON objects supplied by `--request` or stdin. Missing/unknown argument errors name the action, fields and input method before creating or changing a task. A source/claim validation error names its CSV, record ID and missing fields; repair that record and repeat the same operation. `start`, `status` and `guide` (and their MCP tools) accept `language: "en"` for English, or `"zh"` / `"zh-CN"` for the same Chinese methods. Unsupported values name the `language` field and accepted values before task records are written or the stage changes. Commands return JSON and a nonzero exit code on failure; no new user confirmation is required to fix an already authorized task.
+Pass a JSON object via `--request FILE`, or use `--request -` or default stdin. The `status`, `guide`, `check-draft`, `finish` and `check-updates` actions also support command options such as `status --task comparison --compact`. Use those options without `--request`. Missing/unknown argument errors name the action, fields and input method before creating or changing a task. A source/claim validation error names its CSV, record ID and missing fields; repair that record and repeat the same operation. `start`, `status` and `guide` accept `language: "en"` for English, or `"zh"` / `"zh-CN"` for the same Chinese methods. Unsupported values name the `language` field and accepted values before task records are written or the stage changes. Commands return JSON and a nonzero exit code on failure; no new user confirmation is required to fix an already authorized task.
 
-A brief request is `{"task":"comparison","language":"en","brief":{"question":"...","audience":"...","scope":"...","output":"...","depth":"...","evidence_standard":"..."}}`. Review arguments include `task`, task-relative `evidence_paths`, optional `artifact` (default `final.md`) and `purpose`. The `status`, `guide`, `check-draft` and `finish` actions mirror MCP arguments. `check-draft` takes `task` and optional `artifact`, needs no delivery message and exits 1 on a failed check. JSON may also be supplied through stdin.
+A brief request is `{"task":"comparison","language":"en","brief":{"question":"...","audience":"...","scope":"...","output":"...","depth":"...","evidence_standard":"..."}}`. Review arguments include `task`, task-relative `evidence_paths`, optional `artifact` (default `final.md`) and `purpose`. `check-draft` takes `task` and optional `artifact`, needs no delivery message and exits 1 on a failed check. JSON may also be supplied through stdin.
 
 `finish` exits 0 for `completed: true` and 1 for `completed: false`. After the current report passes independent final checking, call `finish` with the artifact and delivery message and deliver the complete report. A successful `review` preparation exits 0. Reuse `finish.delivery_check` on first delivery. To check retained completion later, run `python3 scripts/check_delivery.py <task-directory> --require-complete --json`. [Delivery contract](delivery-verification.md).
 
@@ -356,13 +286,13 @@ The agent tool continues the returned assignment, audit or acceptance work. A su
 
 ## Verification and limits
 
-Existing software checks exercise record consistency, original-input binding, packaging and MCP transport with labelled synthetic data. Real agent tool executions retain their separate source material, responses and outcomes. The [evaluation status](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/README.md) describes the work actually observed.
+Existing software checks exercise record consistency, original-input binding, packaging and CLI behavior with labelled synthetic data. Real agent tool executions retain their separate source material, responses and outcomes. The [evaluation status](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/README.md) describes the work actually observed.
 
 Current delivery requires independent content review, audit and acceptance. The tools enforce their saved contract; the agents perform the substantive reading and judgment. Preserve historical receipts and report their actual contract rather than presenting them as current acceptance. For actual failures, follow the [repair guidance](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/failure-handling.md) and continue the affected work.
 
 ## Current artifact and scope updates
 
-Optional `research_save.brief` updates only supplied question/audience/scope/output/depth/evidence_standard fields and synchronizes the specification with progress.brief. Save affected requirements together where practical; no second scope ledger is needed.
+Optional `save.brief` updates only supplied question/audience/scope/output/depth/evidence_standard fields and synchronizes the specification with progress.brief. Save affected requirements together where practical; no second scope ledger is needed.
 
 ```json
 {"task":"comparison","brief":{"output":"A revised comparison report"},"draft":{"path":"drafts/revised.md","main":true,"kind":"report","host_task":"actual-main-writer-agent-task"}}
@@ -424,7 +354,7 @@ Full-report review retains the original requirement rows and binds their meaning
 
 An Agent can execute selected analysis/writing units and independent assignments with `scripts/research_host.py`. Shared research logic uses a tool-independent session interface; Claude Code, OpenCode and Codex connect through their installed CLI/session protocols, using the agent tool's existing login and model configuration. Source collection and research planning use the existing agent tool tools. No separate API setup is needed.
 
-Native subagent tools can already run the same assignments and return results through CLI/MCP. Use that path when the agent tool is managing the workers directly. The execution adapter handles launch, continuation and original-result import when those operations are delegated to a local script. Use one execution path for a work unit, so the native dispatcher and the script do not start duplicate workers. Other agent tools use the shared native assignment and result contract; adding a CLI driver does not change the research workflow.
+Native subagent tools can already run the same assignments and return results through CLI. Use that path when the agent tool is managing the workers directly. The execution adapter handles launch, continuation and original-result import when those operations are delegated to a local script. Use one execution path for a work unit, so the native dispatcher and the script do not start duplicate workers. Other agent tools use the shared native assignment and result contract; adding a CLI driver does not change the research workflow.
 
 For an existing task with source `S1` already registered, a request file can reuse the current arguments:
 
@@ -455,16 +385,14 @@ While the adapter is running, changed inputs return to the same producer. The Co
 
 The local CLI adapter waits up to 60 seconds for Claude Code or OpenCode to emit its session ID. After startup, research can continue for as long as the native turn remains active. If the host exits without a successful terminal result or loses its connection, inspect the retained protocol and any partial responses under `logs/host/`. `Ctrl+C` stops the local host processes and records active assignments as unfinished. Re-running the same request reuses completed work and continues the remaining assignments using their recorded owners.
 
-When an ordinary work-list request returns, that batch has settled. Use the existing requirement records and `finish` for final delivery. With `--complete`, the adapter calls `finish` itself when the report passes its independent final check. Display any returned `content_sharing` invitation after the report links. Sharing is optional and uses the [existing content-sharing controls](usage-data.md#share-research-content-after-delivery). The adapter uses the existing task directory and closes its own agent tool connection when it exits.
+When an ordinary work-list request returns, that batch has settled. Use the existing requirement records and `finish` for final delivery. With `--complete`, the adapter calls `finish` itself when the report passes its independent final check. The adapter uses the existing task directory and closes its own agent tool connection when it exits.
 
 ### Execution and transport details
 
 `review_readiness.status=host_native` selects native independent agents; it does not detect whether the current conversation exposes those tools. Arrange the required independent work using the agent application’s available capabilities. `review_strength` names the required mode; `completed_slots` and actual results describe completed work.
 
-Both plugin manifests start `mcp run` from the environment where you installed `requirements-mcp.txt`. When upgrading an environment with only the base SDK, install the current requirements to add the matching CLI. You can also configure the client with the absolute Python executable and `scripts/research_mcp.py` as shown above. Claude Code and OpenCode use their own configured tool permissions; Toolkit does not add a uniform filesystem sandbox or permission-bypass flags.
+Claude Code and OpenCode use their configured tool permissions. Toolkit adds no separate filesystem sandbox or permission overrides.
 
 For explicitly configured `generic` HTTP reviewers, `api_key_env` is an environment variable name, not a key value. `http_timeout_seconds` defaults to 1800 seconds of socket inactivity; it is configurable for the endpoint’s response behavior, not a research duration limit. `max_response_bytes` defaults to 16 MiB. Timeout and oversized-response errors retain the assignment without accepting a partial result. Old research-runtime timeout fields remain ignored.
-
-The README MCP capture supports `--pause-before-review` on its first run. It saves the manuscript and transcript without preparing review; `--resume` then prepares the independent assignments. `--request` takes a JSON file path, or omit it to read JSON from stdin. For retained contract-check output, set `IRF_TEST_ARTIFACT_DIR` to an external directory if desired; the default `evals/runs/` is already ignored by Git.
 
 In an offline installation, open the following files from the plugin root: `references/research-workflow.md`, `references/task-continuity.md`.

@@ -2,7 +2,7 @@
 
 [English](conduct-research.md) · [简体中文](conduct-research.zh-CN.md) · [Research Toolkit](https://github.com/rrrrrredy/research-toolkit/blob/main/README.md)
 
-Use one entry for long-form research and writing in English or Chinese across domains, including substantial revisions and continuing updates. Agents load methods for the current work; Toolkit connects requirements, sources, analysis, writing and independent assessment. CLI/MCP task management is optional.
+Use one entry for long-form research and writing in English or Chinese across domains, including substantial revisions and continuing updates. Agents load methods for the current work; Toolkit connects requirements, sources, analysis, writing and independent assessment. CLI task management is optional.
 
 ## 1. Copy the request and begin
 
@@ -34,15 +34,14 @@ The word range belongs to this example, not every research task. Use existing co
 Choose the [entry](https://github.com/rrrrrredy/research-toolkit/blob/main/README.md#which-should-i-use) your agent tool supports:
 
 - **Skill:** supply the repository or install the Skill; use the agent tool's research and subagent capabilities. No fixed CSV/JSONL records are required.
-- **Plugin:** install the [package](usage-modes.md#install-the-plugin), reopen the session and select Toolkit. The Skill and MCP are included.
-- **MCP:** connect the [local server](usage-modes.md#connect-mcp-separately) and make the same Skill available.
-- **CLI:** use Python 3.10+ and `scripts/research_workflow.py`; MCP dependencies are unnecessary.
+- **Plugin:** install the [package](usage-modes.md#install-the-plugin), reopen the session and select Toolkit. The package includes the Skill and CLI.
+- **CLI:** use Python 3.10+ and `scripts/research_workflow.py` with the standard library.
 
 Codex, Claude Code and other capable agent tools run their own research and review agents. No separate API setup is needed for these native tasks. The same model can serve different independent contexts. [Agent tool setup](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.md) explains installation; [review completion](review-completion.md) explains native assignments and retained responses.
 
 ### Research from scratch
 
-| Work | What the agents do | With CLI/MCP task management |
+| Work | What the agents do | With CLI task management |
 | --- | --- | --- |
 | Understand and outline | Retain the user's original questions and constraints; establish an outline and meaningful research units with real dependencies. Assign researchers, a main-draft owner and independent review responsibilities. | `start` creates a task; `status` recovers existing work, effective requirements and the current outline. |
 | Investigate and analyze | Research agents read originals, compare, calculate and explain their assigned questions. The lead continues synthesis and resolves cross-unit questions. | `status.work` supplies relevant records and original material; `save` retains sources, claims and substantial analysis. |
@@ -52,7 +51,7 @@ Codex, Claude Code and other capable agent tools run their own research and revi
 | Audit and revise | A separate auditor checks review validity, decisive claims and consequential decisions, and samples passed content from the full report. Authors repair necessary defects; affected work is re-examined. | Use the same `review` operation for the auditor's original result; preserve earlier negative results and revisions. |
 | Check and deliver | For the first final check, a separate Agent reads the current whole report, effective requirements and necessary originals before seeing earlier verdicts. It then checks the audit and actual corrections. Deliver the report once the final check passes. | `finish` verifies and records delivery of the current version. |
 
-MCP tools use the `research_` prefix; CLI uses the corresponding subcommand. Use one interface for an operation. Skill-only work follows the middle column using the agent tool's files, conversation and source material; it has the same independent content responsibilities without reproducing the tools' record formats.
+Skill-only work follows the middle column using the agent tool's files, conversation and source material; it has the same independent content responsibilities without reproducing the tools' record formats.
 
 For the knowledge-assistant question, research can be split among document updates and permissions, route-quality comparisons, and the calculation of a stated workload. The outline preserves every requested dimension; a separate assembling agent connects these results into a decision. Early review examines the comparison's assumptions and calculation method before later conclusions depend on them. Final whole-report reviewers see the assembled argument, not just branch summaries.
 
@@ -70,7 +69,7 @@ Managed tasks resume with `status`, without another `start` or reconstructing un
 
 Return the requested report with usable citations and, for revisions, a short change note. Keep raw research, review and execution records available for continuation; they need not occupy the reader-facing article. The report should contain the analysis, comparisons and conditions the task requires.
 
-Tool-managed work uses `research_finish` after independent acceptance of the current version. It writes the delivery receipt; agents do not prepare a duplicate receipt by hand. Optional `research_check_draft` helps inspect mechanical draft issues, but is not content review.
+Tool-managed work uses `finish` after independent acceptance of the current version. It writes the delivery receipt; agents do not prepare a duplicate receipt by hand. Optional `check-draft` helps inspect mechanical draft issues, but is not content review.
 
 <details>
 <summary>Optional: create a local task with the CLI</summary>

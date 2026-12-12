@@ -2,9 +2,9 @@
 
 [English](delivery-verification.md) | [简体中文](delivery-verification.zh-CN.md)
 
-本契约用于 CLI／MCP 管理交付或任务明确要求其回执的情况。纯 Skill 报告完成约定研究与检查即可，不要求创建这些状态文件或回执。
+本契约用于 CLI 管理交付或任务明确要求其回执的情况。纯 Skill 报告完成约定研究与检查即可，不要求创建这些状态文件或回执。
 
-这是可选的离线记录一致性检查，不是运行时权限钩子；是否调用应核对实际执行记录。研究和写作要求以 [SKILL.md](https://github.com/rrrrrredy/research-toolkit/blob/main/SKILL.md) 为准，本页说明检查器接口。
+此检查器可离线核对记录一致性。是否调用应核对实际执行记录。研究和写作要求以 [SKILL.md](https://github.com/rrrrrredy/research-toolkit/blob/main/SKILL.md) 为准，本页说明检查器接口。
 
 默认采用 **delivery contract 3**，凭证外层仍为 `schema_version: 1`。`delivery_contract_version` 与 `current_contract_checked` 标明检查版本；`semantic_verification: false` 表示授权仍须核对用户决定，阅读须核对笔记及原文，编辑质量由独立内容审阅判断。
 
@@ -37,9 +37,9 @@ python3 <skill-directory>/scripts/check_delivery.py <task-directory> --require-c
 
 对照有效要求和证据核对实际回答，完成当前版本独立内容审阅、审计和最终验收，必要修正落实到正文。有效负评表示该审阅完成，交付仍需等待必要问题解决。
 
-当前报告通过独立复查后，用该稿件和交付说明调用 `research_finish`，随后交付成稿。稿件改动后，按受影响范围复查，并对当前完整稿件完成独立最终复查。此时，由工具绑定输入及审阅结果，写入 `state/final_delivery.json`；必需工作完成后才进入 `stage: final` 与 `status: complete`。不手写重复回执，也不由作者写一条全局 PASS 替代独立验收。独立检查器用于查看已保留记录，不额外调用内容评审。
+当前报告通过独立复查后，用该稿件和交付说明调用 `finish`，随后交付成稿。稿件改动后，按受影响范围复查，并对当前完整稿件完成独立最终复查。此时，由工具绑定输入及审阅结果，写入 `state/final_delivery.json`；必需工作完成后才进入 `stage: final` 与 `status: complete`。不手写重复回执，也不由作者写一条全局 PASS 替代独立验收。独立检查器用于查看已保留记录，不额外调用内容评审。
 
-CLI `finish` 和 MCP `research_finish` 的 `completed: false` 均表示仍有工作，即使同时返回 `action_required` 也一样，应处理返回的具体缺口。此时 CLI `finish` 退出 1，只有 `completed: true` 才退出 0；MCP 在 JSON 中保留相同业务结果，通信成功本身不代表研究完成。CLI `review` 成功准备待执行的独立任务时仍退出 0。首次交付可复用成功 `finish` 已返回的 `delivery_check`，无需立即重复检查；以后复核保存的完成状态时，再使用 `--require-complete`。
+CLI `finish` 的 `completed: false` 表示仍有工作，即使同时返回 `action_required` 也一样，应处理返回的具体缺口。此时 CLI `finish` 退出 1，只有 `completed: true` 才退出 0。CLI `review` 成功准备待执行的独立任务时仍退出 0。首次交付可复用成功 `finish` 已返回的 `delivery_check`，无需立即重复检查；以后复核保存的完成状态时，再使用 `--require-complete`。
 
 ## 需求关闭与阅读记录
 
@@ -71,7 +71,7 @@ CLI `finish` 和 MCP `research_finish` 的 `completed: false` 均表示仍有工
 {"requirement_id":"R-length","summary":"已约定整个文件为 800—1200 个非空白字符。","status":"pending","evidence":"","length_constraint":{"unit":"nonwhitespace_characters","scope":"whole_artifact","min":800,"max":1200}}
 ```
 
-用户用自然语言说明篇幅；Agent 将该行作为 `requirements` 元素传给 `research_save`／CLI `save`，工具维护 `state/requirements.jsonl` 并保留其他要求。见[记录保存指南](usage-modes.zh-CN.md#保存研究记录与稿件)。示例先记为 `pending`；实际计数并核对约定后，才改为 `satisfied`，填写 `evidence`（如 `final.md，整个文件`）。
+用户用自然语言说明篇幅；Agent 将该行作为 `requirements` 元素传给 CLI `save`，工具维护 `state/requirements.jsonl` 并保留其他要求。见[记录保存指南](usage-modes.zh-CN.md#保存研究记录与稿件)。示例先记为 `pending`；实际计数并核对约定后，才改为 `satisfied`，填写 `evidence`（如 `final.md，整个文件`）。
 
 | 要填什么 | 正确写法 |
 | --- | --- |
@@ -88,12 +88,12 @@ CLI `finish` 和 MCP `research_finish` 的 `completed: false` 均表示仍有工
 python3 scripts/research_workflow.py check-draft --workspace ../research-work --request check-draft.json
 ```
 
-Windows 可将 `python3` 替换为 `py -3` 或已有解释器路径；MCP 可直接调用 `research_check_draft(task="你的任务名")`。查看 `counts` 和 `length_checks` 的实际值与范围；字段填错时，`errors` 会指出字段及正确写法。`bounds_met: true` 表示实际文件符合所记录范围；`status: pending` 表示要求记录仍待核对。此时 `next_action` 会指出要求编号与实测值：核对约定范围和计数口径后，仅将对应记录改为 `satisfied`，以文件、计数和范围作为证据。其他错误分别处理，检查保持只读。
+Windows 可将 `python3` 替换为 `py -3` 或已有解释器路径。查看 `counts` 和 `length_checks` 的实际值与范围；字段填错时，`errors` 会指出字段及正确写法。`bounds_met: true` 表示实际文件符合所记录范围；`status: pending` 表示要求记录仍待核对。此时 `next_action` 会指出要求编号与实测值：核对约定范围和计数口径后，仅将对应记录改为 `satisfied`，以文件、计数和范围作为证据。其他错误分别处理，检查保持只读。
 
 
 `whitespace_words` 按 Python 空白分词；`nonwhitespace_characters` 统计除空白外的 Unicode 码点。两者均计算整个 UTF-8 文件，包含 Markdown 标记、标题、引用及参考文献；不是模型 token 或编辑器渲染后的字数。目前仅支持 `whole_artifact`。若约定只统计正文或按页限制，应使用相应测量，不能改称全文计数。`min`／`max` 至少提供一个非负整数，范围包含端点；使用独立要求编号，并在 summary 中说明实际约定。
 
-`research_finish` 重算实际篇幅，超出范围的 `satisfied` 自述会在写入凭证或替换交付消息之前被拒绝。凭证保存 `length_checks`，离线检查会重新测量；历史 checklist 预览返回计数及错误。新旧任务的这些记录均沿用需求关闭规则：未决状态仍需处理，已有用户决定可用于豁免、改变范围或接受限制。豁免的范围仍保留实际计数，超界时保留 `bounds_met: false`，不改记为篇幅达标。当前审阅已冻结台账，改变约定范围须完成正常的当前版本审阅。未含结构化篇幅要求的旧凭证保留原检查。
+`finish` 重算实际篇幅，超出范围的 `satisfied` 自述会在写入凭证或替换交付消息之前被拒绝。凭证保存 `length_checks`，离线检查会重新测量；历史 checklist 预览返回计数及错误。新旧任务的这些记录均沿用需求关闭规则：未决状态仍需处理，已有用户决定可用于豁免、改变范围或接受限制。豁免的范围仍保留实际计数，超界时保留 `bounds_met: false`，不改记为篇幅达标。当前审阅已冻结台账，改变约定范围须完成正常的当前版本审阅。未含结构化篇幅要求的旧凭证保留原检查。
 
 评测 runner 在终态交付时也检查显式篇幅要求，即使关闭了可选凭证检查。应对照真实请求核查台账范围，并在内容审阅中检查必要论证是否充分展开；字词计数仅核对已声明的篇幅。
 
@@ -107,7 +107,7 @@ python3 <skill-directory>/scripts/check_delivery.py <task-directory> --actual-me
 
 `delivery_observation` 为 `not_provided`、`matched`、`mismatch` 或 `unreadable`。指定的记录缺失或不一致会失败。`not_provided` 仅表示检查了拟发送文本，不证明用户收到它。
 
-历史 checklist 任务的 `checklist_valid` 表示保留的 checklist 是否仍匹配输入及已记录要求；`terminal_state` 表示任务当前是否为 `final/complete`。通过 `research_status(stage="revise")` 接续后，checklist 保留，但交付检查返回 `ok: false` 和 `incomplete_lite_task`，直到 `research_finish` 完成当前工作。检查不改写任务记录，也不要求未提供的实际回复记录。
+历史 checklist 任务的 `checklist_valid` 表示保留的 checklist 是否仍匹配输入及已记录要求；`terminal_state` 表示任务当前是否为 `final/complete`。通过 `status --task TASK --stage revise` 接续后，checklist 保留，但交付检查返回 `ok: false` 和 `incomplete_lite_task`，直到 `finish` 完成当前工作。检查不改写任务记录，也不要求未提供的实际回复记录。
 
 使用运行环境保留的实际输出作为回复记录，而不是由 Agent 另写一份拟交付说明。检查器将该记录与已绑定的拟交付说明比较，不认证记录来源，也不控制实际最终回复。
 
@@ -135,7 +135,7 @@ python3 <skill-directory>/scripts/check_delivery.py <task-directory> --actual-me
 
 ## 交付前的稿件检查
 
-`research_check_draft`（CLI `check-draft`）测量当前文件并检查草稿记录前提，不修改进度或生成凭证。无需先写交付说明即可取得显式篇幅检查；缺少范围会警告，不算篇幅合格。`ok` 仅代表这些机械检查，语义质量与交付仍为 `not_assessed`。共用任务锁可能为旧任务创建常规空文件；`finish` 始终重新检查当前版本。
+`check-draft`测量当前文件并检查草稿记录前提，不修改进度或生成凭证。无需先写交付说明即可取得显式篇幅检查；缺少范围会警告，不算篇幅合格。`ok` 仅代表这些机械检查，语义质量与交付仍为 `not_assessed`。共用任务锁可能为旧任务创建常规空文件；`finish` 始终重新检查当前版本。
 
 现有 `warnings` 也会提示至少出现两次、完全相同的普通正文段落，长段落沿用现有评测的至少 24 个非空白字符口径。每条提示保留段落原文，以及每处出现的章节和起止行号（含首尾行）。匹配区分大小写，不归一化措辞、引用或段内空白；代码块、标题、表格、列表和引用块不参与。提示不会删文，也不改变 `ok` 或交付资格，是否有意重复由研究者判断。
 

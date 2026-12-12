@@ -1,6 +1,9 @@
 {
   "schema_version": 1,
-  "target_major": 3,
+  "target_major": 4,
+  "implemented_review_contracts": [1, 2, 3],
+  "delivery_contract_version": 1,
+  "removed_interfaces": ["mcp", "telemetry_usage_sharing"],
   "receipt_schemas": [1],
   "receipt_without_progress": "inspect_recorded_schema_only",
   "saved_contracts": {

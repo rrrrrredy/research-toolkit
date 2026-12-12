@@ -41,6 +41,8 @@ Use `review_only` for an opinion on a supplied draft. Use `standard` to write or
 
 <!-- current-review -->For deep research and the existing full workflow, three independent non-author review groups cover seven content perspectives.<!-- /current-review -->
 
-[Research and writing](docs/research-guide.md) · [Host setup](agents/README.md) · [CLI and MCP](docs/usage-modes.md) · [Usage and sharing options](docs/usage-data.md) · [Documentation](docs/README.md)
+[Research and writing](docs/research-guide.md) · [Host setup](agents/README.md) · [Skill / Plugin / CLI](docs/usage-modes.md) · [Documentation](docs/README.md)
+
+The local CLI runs on the Python 3.10+ standard library alone.
 
 [Contributing](CONTRIBUTING.md) · [Changes](CHANGELOG.md) · [Report a failure](https://github.com/rrrrrredy/research-toolkit/issues/new?template=failure-case.yml)

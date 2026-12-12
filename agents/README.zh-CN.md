@@ -20,7 +20,7 @@
 
 1. 将解压出的 `research-toolkit` 放到指南指定的位置。源码用户可以直接克隆到该位置。已有副本请先[核对版本并保留本地修改](../docs/installation-versioning.zh-CN.md)。
 2. 重新打开项目，选中技能。确认它能读取实际安装路径下的 `SKILL.md` 和一个 `references/` 文件。未发现时检查目录是否多嵌套了一层，并核对工具的技能设置与文件权限。
-3. 复制[首次请求](../README.zh-CN.md#使用)。研究文件另存到任务目录。[基础使用记录](../docs/usage-data.zh-CN.md)默认关闭。
+3. 复制[首次请求](../README.zh-CN.md#使用)。研究文件另存到任务目录。
 
 ## 选择工具
 
@@ -51,25 +51,25 @@
 
 这张表列出本项目有依据的接入方式。横线表示此项未在 Toolkit 登记。宿主可以自行派原生子 Agent。内置执行器还可以按空位排队，处理审计、改稿和最终复查。
 
-| 客户端 | 指南状态 | 插件 | 本地 MCP | 宿主子 Agent | Toolkit 自动派工 | 使用记录 hooks | 依据 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Cursor | 已发布 | — | [有接入说明](https://cursor.com/docs/mcp) | — | — | — | [记录](../agents/cursor.md) |
-| Codex CLI / IDE | 已发布 | 有插件包 | [有接入说明](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) | 有运行记录 | codex | 可选开启 | [记录](../agents/codex.md) |
-| Claude Code | 已发布 | — | [有接入说明](https://code.claude.com/docs/en/mcp) | 有接入说明 | claude | 可选开启 | [记录](../scripts/cli_agent_session.py) |
-| OpenCode | 已发布 | — | [有接入说明](https://opencode.ai/docs/mcp-servers/) | 有接入说明 | opencode | 可选开启 | [记录](../scripts/cli_agent_session.py) |
-| Kimi Code CLI | 已发布 | — | — | — | — | — | [记录](../agents/kimi-code.md) |
-| Antigravity | 已发布 | — | — | — | — | — | [记录](../agents/antigravity.md) |
-| VS Code 中的 GitHub Copilot | 已发布 | — | [有接入说明](https://code.visualstudio.com/docs/agent-customization/mcp-servers) | — | — | — | [记录](../agents/copilot.md) |
-| Gemini CLI | 已发布 | — | [有接入说明](https://geminicli.com/docs/tools/mcp-server/) | 有接入说明 | — | — | [记录](../agents/gemini-cli.md) |
-| ZCode | 已发布 | — | — | — | — | — | [记录](../agents/zcode.md) |
-| 千问办公（QwenWork） | 已发布 | — | — | — | — | — | [记录](../agents/qwenwork.md) |
-| WorkBuddy | 已发布 | — | — | — | — | — | [记录](../agents/workbuddy.md) |
-| Grok Bot | 已发布 | — | — | — | — | — | [记录](../agents/grok-bot.md) |
-| 豆包工作 | 已发布 | — | — | — | — | — | [记录](../agents/doubao-work.md) |
-| OpenClaw | 已发布 | — | — | — | — | — | [记录](../agents/openclaw.md) |
-| Hermes Agent | 已发布 | — | — | — | — | — | [记录](../agents/hermes.md) |
-| ChatGPT / 其他聊天 Agent | 已发布 | — | — | — | — | — | [记录](../agents/chatgpt.md) |
-| DeepSeek Harness（可选） | 已发布 | — | [有接入说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/mcp.md) | 有接入说明 | — | — | [记录](../docs/dsh-adapter-validation.md) |
+| 客户端 | 指南状态 | 插件 | 宿主子 Agent | Toolkit 自动派工 | 依据 |
+| --- | --- | --- | --- | --- | --- |
+| Cursor | 已发布 | — | — | — | [记录](../agents/cursor.md) |
+| Codex CLI / IDE | 已发布 | 有插件包 | 有运行记录 | codex | [记录](../agents/codex.md) |
+| Claude Code | 已发布 | — | 有接入说明 | claude | [记录](../scripts/cli_agent_session.py) |
+| OpenCode | 已发布 | — | 有接入说明 | opencode | [记录](../scripts/cli_agent_session.py) |
+| Kimi Code CLI | 已发布 | — | — | — | [记录](../agents/kimi-code.md) |
+| Antigravity | 已发布 | — | — | — | [记录](../agents/antigravity.md) |
+| VS Code 中的 GitHub Copilot | 已发布 | — | — | — | [记录](../agents/copilot.md) |
+| Gemini CLI | 已发布 | — | 有接入说明 | — | [记录](../agents/gemini-cli.md) |
+| ZCode | 已发布 | — | — | — | [记录](../agents/zcode.md) |
+| 千问办公（QwenWork） | 已发布 | — | — | — | [记录](../agents/qwenwork.md) |
+| WorkBuddy | 已发布 | — | — | — | [记录](../agents/workbuddy.md) |
+| Grok Bot | 已发布 | — | — | — | [记录](../agents/grok-bot.md) |
+| 豆包工作 | 已发布 | — | — | — | [记录](../agents/doubao-work.md) |
+| OpenClaw | 已发布 | — | — | — | [记录](../agents/openclaw.md) |
+| Hermes Agent | 已发布 | — | — | — | [记录](../agents/hermes.md) |
+| ChatGPT / 其他聊天 Agent | 已发布 | — | — | — | [记录](../agents/chatgpt.md) |
+| DeepSeek Harness（可选） | 已发布 | — | 有接入说明 | — | [记录](../docs/dsh-adapter-validation.md) |
 <!-- hosts:end -->
 
 未列出的工具可按其官方 Skill 说明接入，或直接提供材料。[安装与更新](../docs/installation-versioning.zh-CN.md) · [本地工具与派工](../docs/usage-modes.zh-CN.md#agent-host-execution) · [评测依据](../evals/README.zh-CN.md)

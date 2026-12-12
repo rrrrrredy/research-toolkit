@@ -2,9 +2,11 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
-Released changes are grouped by tag. `Unreleased` describes work not yet included in a published version.
+Releases are grouped by tag. A -dev heading describes unpublished work.
 
-## Unreleased
+## v4.0.0-dev
+
+The development build removes the local MCP server, usage telemetry, report uploads and hooks. Use the Skill, plugin or CLI. The host and claims inventories now use JSON. Python 3.10+ runs the toolkit and checks with the standard library alone. Saved tasks using review contracts 1, 2 and 3 remain supported. New full reports use contract 3.
 
 ## v3.4.0 — 2026-12-08
 

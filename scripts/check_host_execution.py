@@ -405,5 +405,4 @@ if __name__ == "__main__":
         main()
     else:
         # Bound the offline scenario itself, not a production research turn.
-        subprocess.run([sys.executable, __file__, "--check"], timeout=60, check=True,
-                       env={**os.environ, "RESEARCH_TOOLKIT_TELEMETRY": "off"})
+        subprocess.run([sys.executable, __file__, "--check"], timeout=60, check=True)

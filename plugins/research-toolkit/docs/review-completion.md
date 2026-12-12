@@ -2,7 +2,7 @@
 
 [English](review-completion.md) | [简体中文](review-completion.zh-CN.md)
 
-The existing `research_review` operation selects assignments according to the saved route. The role reference describes substantive review methods. Frozen plans still use their recorded assignments and completion rules. [Role reference](https://github.com/rrrrrredy/research-toolkit/blob/main/references/subagents-and-review-loop.md)
+The existing `review` operation selects assignments according to the saved route. The role reference describes substantive review methods. Frozen plans still use their recorded assignments and completion rules. [Role reference](https://github.com/rrrrrredy/research-toolkit/blob/main/references/subagents-and-review-loop.md)
 
 ## Standard exit review
 
@@ -25,13 +25,13 @@ The agent tool runs the agents. Toolkit prepares their inputs, preserves outputs
 
 Authors, research contributors and the assembling agent are production participants. They may explain or correct their work but cannot fill independent assignments about it. Use actual agent task/session identities; changing a label within the author's context is not another agent. Models may be the same.
 
-Register the main manuscript's actual producing context through the existing `research_save` draft `host_task` (with `main: true` when selecting the main manuscript). Compatible older save inputs still work, but an unregistered main author must be identified before independent assignments are prepared. Earlier producer identities stay in the activity history and remain excluded from independent roles.
+Register the main manuscript's actual producing context through the existing `save` draft `host_task` (with `main: true` when selecting the main manuscript). Compatible older save inputs still work, but an unregistered main author must be identified before independent assignments are prepared. Earlier producer identities stay in the activity history and remain excluded from independent roles.
 
 Early review of an outline, assumption, calculation or argument unit checks the input on which further work depends. It is saved against that unit's artifact and sources. It does not count as whole-report review or final acceptance. The final perspectives consider the complete assembled argument, including cross-section consistency.
 
 ## Native requests and original results
 
-Call `research_review` with the current task, artifact and evidence paths. With no configured external executor, it returns pending native-agent assignments and retained complete inputs. The agent tool launches each required independent agent with the assignment and access to original files.
+Call `review` with the current task, artifact and evidence paths. With no configured external executor, it returns pending native-agent assignments and retained complete inputs. The agent tool launches each required independent agent with the assignment and access to original files.
 
 An illustrative submission shape is:
 
@@ -55,11 +55,11 @@ Each returned `assignments` entry provides `slot_id`, `role`, `assignment_ref` a
 
 `scope` defaults to `full_report`. A new v3 plan covers all seven perspectives across three groups and starts with `domains: []`. Supply the specific domains needed for this report. For an early unit review, use its registered `unit_id` as `scope` and select relevant `perspectives`. Omitted selections persist on continuation. Full-report duties stay in place when a unit has already been reviewed.
 
-When a unit needs independent adjudication of a necessary finding or a supported no-change response, use the same `research_review` call with `audit: true`. Existing content reviews of that input stay valid; the next assignment is the unit auditor. The enabled audit remains required on continuation and cannot be removed with `audit: false`. A unit does not acquire final acceptance. Full-report audit is always required. Unit audit covers `applicable_requirements` (global requirements and those assigned to the unit or its upstream dependencies); all effective requirements remain available as context.
+When a unit needs independent adjudication of a necessary finding or a supported no-change response, use the same `review` call with `audit: true`. Existing content reviews of that input stay valid; the next assignment is the unit auditor. The enabled audit remains required on continuation and cannot be removed with `audit: false`. A unit does not acquire final acceptance. Full-report audit is always required. Unit audit covers `applicable_requirements` (global requirements and those assigned to the unit or its upstream dependencies); all effective requirements remain available as context.
 
 The same operation accepts content results, prepares the independent audit, and then prepares final acceptance when the necessary work is resolved. Repeated calls with unchanged valid results resume pending work rather than generating another pass. Each pending assignment returns a `reading_ref` entry alongside the frozen JSON `assignment_ref`; [usage](usage-modes.md) describes the complete reading view. `include_assignment` defaults to `false`; every worker must still be able to read the full input and referenced source originals.
 
-After a submission, `submission_recorded: true` confirms that the result was saved. `delivery_ready` reports whether the whole report has passed its independent checks. Use `summary: true` with MCP `research_review` or `--summary` with CLI `review` to see both states, pending assignment and issue counts, and `action_required`. To retrieve assignment references and issue details, call review again with the same inputs, omitting the submission and summary option.
+After a submission, `submission_recorded: true` confirms that the result was saved. `delivery_ready` reports whether the whole report has passed its independent checks. Use `review --summary` to see both states, pending assignment and issue counts, and `action_required`. To retrieve assignment references and issue details, call review again with the same inputs, omitting the submission and summary option.
 
 Frozen role requests may contain `shared_input` with the relative path and SHA-256 of the complete shared input. Earlier requests can contain the input inline under `assignment` and remain readable. Use `reading_ref` for native agents or set `include_assignment=true` to receive the complete request inline through the tool.
 
@@ -67,7 +67,7 @@ Configured command/endpoint execution is optional; see [usage](usage-modes.md#re
 
 ## Review a supplied manuscript
 
-When the requested deliverable is an independent opinion, call `review` or MCP `research_review` with `purpose: "review_only"`. Set `artifact` to the task-relative original manuscript and list any additional text originals in `evidence_paths`. Dispatch the one returned assignment to a separate agent. The agent returns the supplied input and assignment versions, a `report_verdict` of `pass` or `needs_revision`, and the complete Markdown `opinion` in the user's requested format.
+When the requested deliverable is an independent opinion, call `review` with `purpose: "review_only"`. Set `artifact` to the task-relative original manuscript and list any additional text originals in `evidence_paths`. Dispatch the one returned assignment to a separate agent. The agent returns the supplied input and assignment versions, a `report_verdict` of `pass` or `needs_revision`, and the complete Markdown `opinion` in the user's requested format.
 
 Submit the original response and completed execution through `host_result`; repeat the same review inputs. On success, `completed: true` and `opinion_ref` identify the sealed opinion. Deliver that file verbatim. Both positive and negative opinions may be delivered. The receipt binds the raw SHA-256 of the subject and the sealed opinion. Reopening `status` or running `check_delivery.py TASK_DIRECTORY --require-complete` checks the current binding. Prepare an updated assignment with `revision: true` if the subject or any bound evidence changes. Earlier opinions stay attached to their original versions.
 
@@ -142,7 +142,7 @@ The first final check uses a fresh blind reading followed by reconciliation. Whe
 
 ## Completion and recovery
 
-After the current report passes independent final checking, pass the current `artifact` and `message` (or `delivery_message`) to `research_finish`. The operation verifies the current evidence and independent results, writes the terminal receipt and returns `completed: true`.
+After the current report passes independent final checking, pass the current `artifact` and `message` (or `delivery_message`) to `finish`. The operation verifies the current evidence and independent results, writes the terminal receipt and returns `completed: true`.
 
 For inspection of a managed task:
 

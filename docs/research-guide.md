@@ -60,11 +60,11 @@ See the [review contract](review-completion.md#conduct-the-independent-work). Ad
 
 The auditor selects samples from the whole actual report and original inputs. Decisive requirements, claims, figures, sources, counter-evidence and consequential decisions are checked fully; other selections have reasons and locations. Problems lead to follow-up on the same source, measure, branch or transformation. This work belongs to audit and acceptance, without another sampling role.
 
-The author may self-edit or explain a disagreement, but cannot replace independent review or close its own required findings. A negative review is retained and used to repair the actual report. Full details belong to the [role methods](https://github.com/rrrrrredy/research-toolkit/blob/main/references/subagents-and-review-loop.md); CLI/MCP records are explained in [review completion](review-completion.md).
+The author may self-edit or explain a disagreement, but cannot replace independent review or close its own required findings. A negative review is retained and used to repair the actual report. Full details belong to the [role methods](https://github.com/rrrrrredy/research-toolkit/blob/main/references/subagents-and-review-loop.md); CLI records are explained in [review completion](review-completion.md).
 
 ## Task records and continuation
 
-Skill-only work retains useful original requirements, sources, analysis, drafts and review results in the agent tool's available files or context. It need not reproduce fixed CLI/MCP registries. The substantive review responsibilities still apply.
+Skill-only work retains useful original requirements, sources, analysis, drafts and review results in the agent tool's available files or context. It need not reproduce fixed CLI registries. The substantive review responsibilities still apply.
 
 Tool-managed work uses the existing source/claim records, task specification, requirement log, saved artifacts and review log. `status` supplies shared work inputs; `save` retains results and dependencies; `review` connects the agent tool's independent assignments; `finish` writes the delivery receipt after current acceptance. The [usage guide](usage-modes.md) owns the concrete fields and calls.
 

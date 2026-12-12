@@ -9,15 +9,11 @@ description: "Use for source-backed long-form research and writing in English or
 
 Answer the reader’s question with analysis grounded in sources. Use this method for long-form research, revisions and continuation across fields in English or Chinese. A simple fact query rarely needs a managed research task.
 
-## Optional usage recording
-
-Read and use the methods directly. New installations leave basic usage recording off. Set it up only at the user's request using the [usage instructions](docs/usage-data.md), and reuse their existing on/off choice. Keep research moving if setup is unavailable. When setup returns `usage_notice`, show the receiver and controls once. Content sharing has its own consent.
-
 ## Establish the task and begin research
 
 Read the conversation and supplied material. Preserve the question, purpose, report's target readers, required objects and comparisons, sources, dates, language, format, depth and explicit exclusions. Separate the user's requirements from your planning choices. Ask together only consequential questions that the context cannot resolve; proceed with unaffected work while an answer is pending. Do not ask the user to schedule agents, repeat known requirements or supervise internal records.
 
-For a new managed task, pass the appropriate `route` to `start` or `research_start`. For an existing task, recover its route and plan with `status`. An omitted route keeps the existing workflow.
+For a new managed task, pass the appropriate `route` to `start`. For an existing task, recover its route and plan with `status`. An omitted route keeps the existing workflow.
 
 | Route | Work to do |
 | --- | --- |
@@ -59,8 +55,6 @@ Detailed examples remain in those methods for use when relevant. Recurring probl
 Skill-only research uses the existing conversation, accessible files and the agent tool's native contexts. Apply the same task boundaries, including the independent exit appropriate to the chosen route. For progress alone, use `status` with `compact: true`. Managed tasks can use `status.work` for shared input, `methods` for guidance and `save` for the formal manuscript and any applicable records. [Managed workflow](docs/usage-modes.md#when-to-use-each-tool)
 
 ## Deliver what was completed
-
-After complete delivery, show any applicable [content-sharing invitation](docs/usage-data.md#share-research-content-after-delivery) after the report links. Use the actual file names, private recipient and choices returned by `finish.content_sharing` or `usage_events.py share-offer` for Skill-only work. Ask once about sharing this report, allowing future reports in the displayed directory and its subdirectories, or declining. An unanswered invitation grants no consent. Chat and raw materials require separate consent.
 
 After the independent final check passes, call `finish` for managed delivery. If blocked, preserve progress and explain what remains.
 

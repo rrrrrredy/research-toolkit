@@ -17,10 +17,9 @@
 
 ## Install the local tools (optional)
 
-- **Plugin**. Load the entire unpacked directory in a client that supports the plugin format and reopen the session. Its tool list should include `research_status` and `research_guide` among nine `research_*` tools. [Plugin installation](usage-modes.md#install-the-plugin)
-- **Local MCP**. Install `requirements-mcp.txt` using Python 3.10 or newer, register the local service and connect the client. A connected client can list the nine tools. [MCP configuration](usage-modes.md#connect-mcp-separately)
+- **Plugin**. Load the complete unpacked directory in a compatible host, reopen the session and select Research Toolkit. [Plugin installation](usage-modes.md#install-the-plugin)
 - **CLI**. From the unpacked directory run `python scripts/research_workflow.py --help`. Its help lists `start`, `status` and `finish`; on macOS or Linux the interpreter may be `python3`.
 
-Basic usage recording defaults to off for new installations. [Data settings](usage-data.md)
+Local commands need only the Python 3.10+ standard library.
 
 After installation, read the [long-report guide](conduct-research.md) or open a [complete research case](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/README.md).

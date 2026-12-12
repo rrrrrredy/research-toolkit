@@ -24,4 +24,4 @@ depth and supplied sources. List anything you cannot read;
 do not infer missing file contents from filenames.
 ```
 
-If the required material cannot be provided or read, this route is unavailable in that session. No MCP, native Skill registration or local delivery receipt is implied by pasting instructions. Use a [documented local agent route](README.md#choose-your-tool) when you need persistent task files.
+If the required material cannot be provided or read, this route is unavailable in that session. Pasting instructions does not provide native Skill registration or local delivery receipt. Use a [documented local agent route](README.md#choose-your-tool) when you need persistent task files.

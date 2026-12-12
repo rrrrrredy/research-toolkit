@@ -7,7 +7,7 @@
 
 双语同步工作流覆盖 README、SKILL、CHANGELOG、CONTRIBUTING，以及 references、docs、agents 下已有的顶层中英文配对。仅一方变更时留下不阻断合并的 PR 提醒；在 PR 描述中加入 `[i18n-skip]` 可跳过检查并移除已有提醒。不要求为原本仅有英文的历史材料新增译文。
 
-本地运行 `python scripts/check_project.py` 或 `make check`（Python 3.11+ 和 `requirements-mcp.txt`）。[仓库工作说明](AGENTS.md) · [审阅说明](REVIEW.md) · [设计决定](docs/zh/rfcs/README.md)。
+本地运行 `python scripts/check_project.py` 或 `make check`（Python 3.10+ 纯标准库）。[仓库工作说明](AGENTS.md) · [审阅说明](REVIEW.md) · [设计决定](docs/zh/rfcs/README.md)。
 
 ## 从失败案例开始贡献
 
@@ -51,7 +51,7 @@
 
 更改 `run_evals.py` 必须保持 schema 语义：`conformance_*` 只表示机械符合；没有独立设计和校准的评测，不能把 `research_quality_status` 改成质量判决。
 
-CLI 和 MCP 要求 Python 3.10 及以上。CI 在 Linux 上检查最低版本，并用 Python 3.12 执行 Linux／Windows 主运行检查；安装 `requirements-mcp.txt` 和执行 `check_mcp_contract.py` 须使用同一解释器。用 `python scripts/build_plugin.py --check` 核对生成插件与源文件同步。
+运行和检查仅需 Python 3.10+ 标准库。CI 在 Linux 上检查最低版本，并用 Python 3.12 检查 Linux 和 Windows 运行环境。用 `python scripts/build_plugin.py --check` 核对插件与源文件同步。
 
 分别报告测试方法数、夹具案例数、独立任务族、模型—任务对和 API 尝试次数。继承的测试可能在多个套件中重复执行，不能相加后当成独立对照数量。双语文件或标题数量相同不等于译文含义一致；应核对改动的规则、例子和限制。
 

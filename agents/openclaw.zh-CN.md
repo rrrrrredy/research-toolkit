@@ -45,6 +45,6 @@ git clone --depth 1 -c core.longpaths=true https://github.com/rrrrrredy/research
 
 ## 执行要点
 
-普通研究期间技能只读。草稿和成稿写入研究目录，固定状态目录仅用于 CLI／MCP 管理的任务。工具箱不需要 `skills.entries.<key>.env` 或 `apiKey`；它是指令包，不是依赖秘密的工具。
+普通研究期间技能只读。草稿和成稿写入研究目录，固定状态目录仅用于 CLI 管理的任务。工具箱不需要 `skills.entries.<key>.env` 或 `apiKey`；它是指令包，不是依赖秘密的工具。
 
-启用技能允许列表时，允许元数据名称 `research-toolkit`。技能或配置更新后可能需要新会话刷新快照。没有技能加载器时，粘贴或上传主文件，按需手动读取参考文件。需要跨会话时，由 Agent 利用已有材料或笔记保留有效要求、稿件和未完成工作。纯 Skill 不要求 `progress.json`；CLI／MCP 管理的任务沿用既有记录。
+启用技能允许列表时，允许元数据名称 `research-toolkit`。技能或配置更新后可能需要新会话刷新快照。没有技能加载器时，粘贴或上传主文件，按需手动读取参考文件。需要跨会话时，由 Agent 利用已有材料或笔记保留有效要求、稿件和未完成工作。纯 Skill 不要求 `progress.json`；CLI 管理的任务沿用既有记录。

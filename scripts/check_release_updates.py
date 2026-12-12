@@ -3,6 +3,7 @@ import csv
 import io
 import json
 import os
+import re
 from pathlib import Path
 import socket
 import ssl
@@ -23,9 +24,6 @@ NEW = "2026年10月15日\n千问办公 1.3.1\nNew release body.\n" + OLD
 
 class ReleaseUpdateTests(unittest.TestCase):
     def setUp(self):
-        telemetry = patch.dict(os.environ, {"RESEARCH_TOOLKIT_TELEMETRY": "off"})
-        telemetry.start()
-        self.addCleanup(telemetry.stop)
         temporary = tempfile.TemporaryDirectory(dir=os.environ.get("IRF_TEST_TMPDIR"))
         self.addCleanup(temporary.cleanup)
         self.workspace = Path(temporary.name)
@@ -84,10 +82,16 @@ class ReleaseUpdateTests(unittest.TestCase):
     def test_repository_changelogs(self):
         root = Path(__file__).resolve().parents[1]
         current = (root / "VERSION").read_text(encoding="utf-8").strip()
+        # Undated development notes must not be reported as a published release.
         for name in ("CHANGELOG.md", "CHANGELOG.zh-CN.md"):
             with self.subTest(name=name):
-                entries = release_updates.release_entries((root / name).read_text(encoding="utf-8"))
-                self.assertEqual(next(iter(entries.values()))["version"], current)
+                log = (root / name).read_text(encoding="utf-8")
+                entries = release_updates.release_entries(log)
+                latest = current
+                if current.endswith("-dev"):
+                    self.assertIn("## v" + current + "\n", log)
+                    latest = re.search(r"^## v(\d+\.\d+\.\d+) — \d{4}-\d\d-\d\d", log, re.M)[1]
+                self.assertEqual(next(iter(entries.values()))["version"], latest)
                 self.assertTrue(entries["2026-11-23", "3.1.2"]["content"])
                 self.assertTrue(entries["2026-09-08", "0.1.3"]["content"])
 

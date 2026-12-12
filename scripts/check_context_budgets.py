@@ -19,13 +19,16 @@ def footprint():
     def size(path):
         return len(path.read_text(encoding="utf-8").encode())
 
-    tree = ast.parse((ROOT / "scripts/research_mcp.py").read_text(encoding="utf-8"))
-    tools = {node.name: len(ast.get_docstring(node, clean=False).encode()) for node in tree.body
-             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-             and any(isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute)
-                     and d.func.attr == "tool" for d in node.decorator_list)}
-    if len(tools) != 9:
-        raise ValueError("Expected the nine P0 MCP tools")
+    tools = {}
+    server = ROOT / "scripts/research_mcp.py"
+    if server.exists():
+        tree = ast.parse(server.read_text(encoding="utf-8"))
+        tools = {node.name: len(ast.get_docstring(node, clean=False).encode()) for node in tree.body
+                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                 and any(isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute)
+                         and d.func.attr == "tool" for d in node.decorator_list)}
+        if len(tools) != 9:
+            raise ValueError("Expected the nine P0 MCP tools")
     refs = {p.name: size(p) for p in sorted((ROOT / "references").glob("*.md"))}
     return {"skills": {p.name: size(p) for p in sorted(ROOT.glob("SKILL*.md"))},
             "references": refs, "reference_bytes": sum(refs.values()),
@@ -195,14 +198,18 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         metrics, elapsed = benchmark(Path(tmp).resolve())
     caps = baseline["ceilings"]
-    errors = list(differences(caps, limits(baseline["metrics"]))) + list(differences(metrics, caps))
+    errors = list(differences(caps, limits(baseline["metrics"])))
+    if not (ROOT / "scripts/research_mcp.py").exists():
+        # Retire only the per-tool keys. Keep the aggregate and every other ceiling.
+        caps = {**caps, "files": {**caps["files"], "mcp_docstrings": {}}}
+    errors.extend(differences(metrics, caps))
     if args.report:
         print(json.dumps({"metrics": metrics, "finish_ms": elapsed, "violations": errors},
                          ensure_ascii=False, indent=2))
     elif errors:
         print(*errors, sep="\n", file=sys.stderr)
     else:
-        print(f"PASS: offline context and operation ceilings. Uninstrumented finish: {elapsed:.3f} ms.")
+        print(f"PASS: offline context and operation ceilings. mcp_bytes={metrics['files']['mcp_bytes']}. Uninstrumented finish: {elapsed:.3f} ms.")
     return int(bool(errors))
 
 

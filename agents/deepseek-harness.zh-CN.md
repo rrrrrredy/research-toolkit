@@ -6,7 +6,7 @@
 **接入**　原生 Skill 及可选接入。 [宿主能力](README.zh-CN.md#capabilities)
 <!-- hosts:end -->
 
-研究工具箱不依赖 DSH。本页仅用于自行选择该工具的用户，现有 `SKILL.md` 即原生技能，不需要包装提示、插件、MCP 服务或额外清单。
+研究工具箱不依赖 DSH。本页仅用于自行选择该工具的用户，现有 `SKILL.md` 即原生技能，不需要包装提示、插件或额外清单。
 
 安装或升级前核对所选版本的[项目文档](https://github.com/deepseek-ai/deepseek-harness)、[技能文档](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/skills.md)和 [CLI 参考](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/reference/README.md)。
 
@@ -33,7 +33,7 @@ DSH 展示元数据摘要，经原生 `skill` 工具按需加载正文；参考�
 
 使用 DSH 已有的 Agent 和子 Agent 执行能力落实共同研究方法。主 Agent 提供当前问题、有效要求、提纲和相关原件，研究者交回完整分析或局部稿件，由指定统稿者整合主稿。不同独立 Agent 承担[角色方法](../references/subagents-and-review-loop.zh-CN.md)规定的内容视角、领域专审、审计和最终验收。
 
-安装的 Skill 保持只读；研究成果和交接原件保存在工作区，仅 CLI／MCP 管理任务需要固定工具台账。摘要定位原始成果和来源，不取代它们。DSH 提供运行、等待、消息和取消，Toolkit 组织研究输入、方法与成果。
+安装的 Skill 保持只读；研究成果和交接原件保存在工作区，仅 CLI 管理任务需要固定工具台账。摘要定位原始成果和来源，不取代它们。DSH 提供运行、等待、消息和取消，Toolkit 组织研究输入、方法与成果。
 
 ## 接入维护
 

@@ -10,7 +10,7 @@ Long research can lose its purpose despite extensive material and activity: a ca
 
 ## 2. Scope Contract
 
-Toolkit supports long-form research and writing in English or Chinese across fields, including revision and continuation. Research requirements govern the real work and result. Skill-only use relies on accessible agent tool conversations and files; CLI/MCP adds managed records and completion checks. Both paths carry the same research responsibilities.
+Toolkit supports long-form research and writing in English or Chinese across fields, including revision and continuation. Research requirements govern the real work and result. Skill-only use relies on accessible agent tool conversations and files; CLI adds managed records and completion checks. Both paths carry the same research responsibilities.
 
 The task is the requested research deliverable. Additional databases, taxonomies, dashboards or product designs belong only when the user asks for them. Reuse existing materials and methods rather than turning an individual report into a new management system.
 

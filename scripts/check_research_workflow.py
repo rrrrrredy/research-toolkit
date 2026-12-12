@@ -145,7 +145,7 @@ class SyntheticRunner:
 
 
 class WorkflowTests(unittest.TestCase):
-    """Retained version-1 execution and protection controls; MCP covers current delivery."""
+    """Retained version-1 execution and protection controls. The CLI contract covers current delivery."""
     def setUp(self):
         readiness = patch.object(workflow, "review_readiness", return_value={"status": "local_checks_passed", "model_access_verified": False})
         readiness.start()
@@ -1422,7 +1422,6 @@ class ReadinessTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    os.environ["RESEARCH_TOOLKIT_TELEMETRY"] = "off"
     if os.environ.get("IRF_TEST_TMPDIR"):
         tempfile.tempdir = os.environ["IRF_TEST_TMPDIR"]
     unittest.main()

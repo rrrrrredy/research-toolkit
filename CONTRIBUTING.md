@@ -7,7 +7,7 @@ Contribute changes that improve research methods, make the workflow easier to fo
 
 The i18n sync workflow leaves a non-blocking PR reminder when only one of a README, SKILL, CHANGELOG, CONTRIBUTING or existing paired top-level method, usage or agent guide changes; include `[i18n-skip]` in the PR description to skip it (and remove an existing reminder).
 
-Run `python scripts/check_project.py` or `make check` with Python 3.11+ and `requirements-mcp.txt`. [Repository guide](AGENTS.md) · [Review guidance](REVIEW.md) · [Design decisions](docs/en/rfcs/README.md).
+Run `python scripts/check_project.py` or `make check` with the Python 3.10+ standard library. [Repository guide](AGENTS.md) · [Review guidance](REVIEW.md) · [Design decisions](docs/en/rfcs/README.md).
 
 ## Start with a failure case
 
@@ -53,7 +53,7 @@ Keep study findings and necessary regression inputs on main. Publish large publi
 
 Changes to `scripts/run_evals.py` must preserve result schema semantics: `conformance_status`, `conformance_score`, and `conformance_flags` are mechanical; `research_quality_status` cannot become a quality verdict without a separately designed and calibrated evaluation.
 
-The CLI and MCP require Python 3.10 or later. CI checks the minimum version on Linux and the main runtime suite on Linux/Windows with Python 3.12. Use the same interpreter to install `requirements-mcp.txt` and run `check_mcp_contract.py`. To check generated plugin files, run `python scripts/build_plugin.py --check`.
+The toolkit and checks use only the Python 3.10+ standard library. CI checks the minimum version on Linux and exercises Linux and Windows with Python 3.12. Verify the generated plugin with `python scripts/build_plugin.py --check`.
 
 Report test methods, fixture cases, independent task families, model–task pairs and API attempts as different units. Inherited tests can appear in multiple suites; adding suite totals does not produce a count of independent controls. A bilingual file or heading count is not a semantic translation review: inspect the changed rules, examples and limitations in both languages.
 

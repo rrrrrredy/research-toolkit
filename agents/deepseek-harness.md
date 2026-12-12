@@ -6,7 +6,7 @@
 **Entry**　Native Skill and optional adapter.  [Host capabilities](README.md#capabilities)
 <!-- hosts:end -->
 
-Research Toolkit does not depend on DSH. This guide applies only to users who choose that runtime; Use this adapter when DeepSeek Harness can load project or shared filesystem Skills. The repository's existing `SKILL.md` is the native DSH Skill; no wrapper prompt, plugin, MCP server, or manifest is required.
+Research Toolkit does not depend on DSH. This guide applies only to users who choose that runtime; Use this adapter when DeepSeek Harness can load project or shared filesystem Skills. The repository's existing `SKILL.md` is the native DSH Skill; no wrapper prompt, plugin or manifest is required.
 
 This adapter follows the official DSH documentation:
 
@@ -56,7 +56,7 @@ DSH advertises the Skill's frontmatter summary and loads its full body on demand
 
 Use DSH's existing agent and subagent execution to carry the shared research method. The lead provides the current question, effective requirements, outline and relevant original files. Research workers return full analysis or local drafts; one designated agent integrates the main report. Separate independent agents carry the content-review perspectives, domain review, audit and final acceptance described in the [role methods](../references/subagents-and-review-loop.md).
 
-Keep the installed Skill read-only. Research artifacts and retained handoffs belong in the research workspace; fixed tool registries apply only when using CLI/MCP management. Summaries locate original results and sources rather than replacing them. DSH supplies execution, waiting, messaging and cancellation; Toolkit organizes the research inputs, methods and outputs.
+Keep the installed Skill read-only. Research artifacts and retained handoffs belong in the research workspace; fixed tool registries apply only when using CLI management. Summaries locate original results and sources rather than replacing them. DSH supplies execution, waiting, messaging and cancellation; Toolkit organizes the research inputs, methods and outputs.
 
 ## Adapter maintenance
 

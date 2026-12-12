@@ -1,10 +1,10 @@
-"""Compare public statements about new reviews with the implemented contract (Python 3.11+)."""
+"""Compare public statements about new reviews with the implemented contract."""
 import argparse
-import ast
+import json
 from pathlib import Path
 import re
-import tomllib
 
+from cli_spec import ACTIONS
 from host_review import DIMENSIONS, REVIEW_GROUPS
 from research_routes import ROUTES
 from research_workflow import CURRENT_REVIEW_CONTRACT
@@ -16,17 +16,12 @@ STALE = re.compile(r'\bseven (?:distinct )?independent (?:agents?|contexts?|revi
 
 
 def check(write=False):
-    claims = tomllib.loads((ROOT/'docs/claims.toml').read_text(encoding='utf-8'))
-    module = ast.parse((ROOT/'scripts/research_mcp.py').read_text(encoding='utf-8'))
-    tools = {n.name for n in module.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-             and any(isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute)
-                     and isinstance(d.func.value, ast.Name) and d.func.value.id == 'server'
-                     and d.func.attr == 'tool' for d in n.decorator_list)}
+    claims = json.loads((ROOT/'docs/claims.json').read_text(encoding='utf-8'))
     flattened = [name for group in REVIEW_GROUPS.values() for name in group]
-    actual = (CURRENT_REVIEW_CONTRACT, len(REVIEW_GROUPS), len(DIMENSIONS), len(tools))
-    if tuple(claims[k] for k in ('review_contract','review_groups','perspectives','tools')) != actual or sorted(flattened) != sorted(DIMENSIONS):
-        raise ValueError('Published figures differ from the runtime review groups or MCP registry')
-    if claims['entries'] != ['Skill','Plugin','MCP','CLI']:
+    actual = (CURRENT_REVIEW_CONTRACT, len(REVIEW_GROUPS), len(DIMENSIONS), len(ACTIONS))
+    if tuple(claims[k] for k in ('review_contract','review_groups','perspectives','cli_actions')) != actual or sorted(flattened) != sorted(DIMENSIONS):
+        raise ValueError('Published figures differ from the runtime review groups or CLI actions')
+    if claims['entries'] != ['Skill','Plugin','CLI']:
         raise ValueError('Entry inventory differs from the documented interfaces')
     if tuple(claims['task_routes']) != ROUTES:
         raise ValueError('Published routes differ from the managed workflow')
@@ -59,7 +54,7 @@ def check(write=False):
             for match in re.finditer(r'(?:new (?:full.report )?tasks?|current tasks?|当前任务|新建全稿|新全稿任务)[^.;。\n]{0,70}?(?:progress\.)?review_contract\s*:\s*(\d+)', line, re.I):
                 if int(match[1]) != CURRENT_REVIEW_CONTRACT: errors.append(f'{path.relative_to(ROOT)}:{i}: wrong new-task contract')
     if errors: raise ValueError('\n'.join(errors))
-    print(f'Current publication rules match contract {actual[0]}, {actual[1]} groups, {actual[2]} perspectives and {actual[3]} tools.')
+    print(f'Current publication rules match contract {actual[0]}, {actual[1]} groups, {actual[2]} perspectives and {actual[3]} CLI actions.')
 
 
 if __name__ == '__main__':

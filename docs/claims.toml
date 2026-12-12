@@ -1,9 +1,0 @@
-# Public facts for the explicit routes and the continuing full workflow.
-review_contract = 3
-task_routes = ["review_only", "standard", "deep"]
-review_groups = 3
-perspectives = 7
-tools = 9
-entries = ["Skill", "Plugin", "MCP", "CLI"]
-en = "For deep research and the existing full workflow, three independent non-author review groups cover seven content perspectives."
-zh = "深度研究与已有完整流程由三个独立的非作者评审组覆盖七个内容视角。"

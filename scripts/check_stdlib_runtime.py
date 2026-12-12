@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Check both script trees and exercise the installed CLI without site packages."""
+import ast
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+PLUGIN = ROOT / "plugins/research-toolkit"
+# Pin the 3.10 modules used here, including platform-specific imports. The checking
+# interpreter's own stdlib may contain newer modules that would break 3.10.
+STDLIB_310 = frozenset("""
+__future__ argparse ast base64 codecs collections concurrent contextlib copy csv ctypes
+dataclasses datetime difflib fcntl functools hashlib html http io ipaddress itertools json
+math msvcrt os pathlib posixpath queue random re runpy shutil signal socket sqlite3 ssl
+stat statistics subprocess sys tempfile threading time types typing unicodedata unittest
+urllib uuid zipfile
+""".split())
+FORBIDDEN = {"tomllib", "mcp", "usage_events", "usage_host", "install_usage", "research_mcp"}
+REMOVED = (
+    "requirements-mcp.txt", ".mcp.json", "mcp.json", "examples/mcp", "hooks",
+    "scripts/research_mcp.py", "scripts/check_mcp_contract.py", "scripts/check_usage_sharing.py",
+    "scripts/usage_events.py", "scripts/usage_host.py", "scripts/install_usage.py",
+    "scripts/usage_opencode.mjs", "docs/claims.toml", "integrations/capabilities.toml",
+    "docs/en/rfcs/0003-usage-and-report-sharing.md", "docs/zh/rfcs/0003-usage-and-report-sharing.md",
+)
+
+
+def check_tree(root):
+    scripts = root / "scripts"
+    files = sorted(scripts.glob("*.py"))
+    local = {file.stem for file in files}
+    if not {"research_workflow", "run_observation", "check_delivery", "review_runner"} <= local:
+        raise ValueError(f"Missing required local runtime modules in {scripts}")
+    for path in files:
+        tree = ast.parse(path.read_bytes(), filename=str(path), feature_version=(3, 10))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                names = [node.module or ""]
+            elif isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            else:
+                continue
+            for name in names:
+                top = name.split(".")[0]
+                if top in FORBIDDEN or (top not in STDLIB_310 and top not in local):
+                    raise ValueError(f"{path}:{node.lineno}: unsupported Python 3.10 import {name}")
+        if path.stem == "check_delivery":
+            if not any(isinstance(k, ast.Constant) and k.value == "delivery_observation"
+                       for d in ast.walk(tree) if isinstance(d, ast.Dict) for k in d.keys):
+                raise ValueError(f"{path}: missing delivery observation")
+        if path.stem == "review_runner":
+            if not any(isinstance(k, ast.Constant) and k.value == "--strict-mcp-config"
+                       for seq in ast.walk(tree) if isinstance(seq, ast.List) for k in seq.elts):
+                raise ValueError(f"{path}: missing Claude process isolation")
+    for path in [*(root / name for name in REMOVED), *(root / "docs").glob("usage-data*.md")]:
+        if path.exists() or path.is_symlink():
+            raise ValueError(f"Retired path remains: {path}")
+    return len(files)
+
+
+def check_keys(obj):
+    if {"mcpServers", "hooks"}.intersection(obj):
+        raise ValueError("Retired plugin interface in manifest")
+    return obj
+
+
+# -I omits the script directory. Add just that directory, with site initialization
+# also disabled by -S so a machine-wide package cannot satisfy a missing import.
+BOOT = """
+import runpy, sys
+scripts, entry, *args = sys.argv[1:]
+sys.path.insert(0, scripts)
+from run_observation import activity_summary, timed_capture, capture_usage
+from check_delivery import evaluate_delivery
+from review_runner import run_reviewer
+if args:
+    sys.argv = [entry, *args]
+    runpy.run_path(entry, run_name="__main__")
+"""
+
+
+def isolated(root, cwd, *args):
+    scripts = root / "scripts"
+    env = {k: os.environ[k] for k in ("SystemRoot", "PATH", "TMP", "TEMP", "TMPDIR") if k in os.environ}
+    env.update(HOME=cwd, USERPROFILE=cwd, RESEARCH_TOOLKIT_WORKSPACE=cwd)
+    result = subprocess.run([sys.executable, "-I", "-B", "-S", "-X", "utf8", "-c", BOOT,
+                             str(scripts), str(scripts / "research_workflow.py"), *args],
+                            cwd=cwd, env=env, input=b"", capture_output=True, timeout=30)
+    if result.returncode:
+        raise ValueError(f"Isolated runtime failed {args}: {result.stderr.decode(errors='replace')}")
+    if args:
+        return json.loads(result.stdout)
+
+
+def main():
+    counts = [check_tree(root) for root in (ROOT, PLUGIN)]
+    for name in ("plugin.json", ".codex-plugin/plugin.json"):
+        json.loads((PLUGIN / name).read_bytes(), object_hook=check_keys)
+    with tempfile.TemporaryDirectory() as tmp:
+        isolated(ROOT, tmp)
+        guide = isolated(PLUGIN, tmp, "guide", "--stage", "brief")
+        reviewer = isolated(PLUGIN, tmp, "check-reviewer")
+        if guide.get("stage") != "brief" or not guide.get("guidance") or reviewer.get("status") != "host_native":
+            raise ValueError("Unexpected isolated CLI response")
+    print(f"PASS: Python 3.10 syntax and stdlib imports ({counts[0]} repository, {counts[1]} plugin).")
+    print("PASS: retired paths and manifest keys absent. Local evidence and Claude isolation retained.")
+    print("PASS: isolated plugin CLI (-I -B -S): guide --stage brief, check-reviewer.")
+
+
+if __name__ == "__main__":
+    main()

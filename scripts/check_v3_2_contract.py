@@ -17,7 +17,7 @@ SCRIPTS = Path(__file__).resolve().parent
 def cli(script, request, *arguments, expected=0):
     result = subprocess.run([sys.executable, "-B", str(SCRIPTS/script), *map(str, arguments)],
                             input=json.dumps(request), text=True, encoding="utf-8", capture_output=True,
-                            env={**os.environ, "PYTHONUTF8": "1", "RESEARCH_TOOLKIT_TELEMETRY": "off"})
+                            env={**os.environ, "PYTHONUTF8": "1"})
     assert result.returncode == expected, result.stdout + result.stderr
     return json.loads(result.stdout)
 

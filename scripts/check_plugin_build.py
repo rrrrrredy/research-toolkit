@@ -13,22 +13,17 @@ from unittest.mock import patch
 import build_plugin as b
 
 
-class PackagedHookChecks(unittest.TestCase):
-    def test_codex_manifests_select_windows_hooks_and_claude_default_is_clean(self):
-        plugin = b.PLUGIN
-        portable = json.loads((plugin / "plugin.json").read_text(encoding="utf-8"))
-        legacy = json.loads((plugin / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
-        selected = portable["extensions"]["com.openai"]["hooks"]
-        self.assertEqual(legacy["hooks"], selected)
-        shared_path = plugin / "hooks/hooks.json"
-        self.assertNotEqual((plugin / selected).resolve(), shared_path.resolve())
-        codex = json.loads((plugin / selected).read_text(encoding="utf-8"))
-        shared = json.loads(shared_path.read_text(encoding="utf-8"))
-        for groups in codex["hooks"].values():
-            for group in groups:
-                for handler in group["hooks"]:
-                    self.assertTrue(handler.pop("commandWindows").strip())
-        self.assertEqual(codex, shared)
+class PackagedInterfaceChecks(unittest.TestCase):
+    def test_only_current_interfaces_are_packaged(self):
+        for name in (".mcp.json", "mcp.json", "requirements-mcp.txt", "scripts/research_mcp.py",
+                     "hooks", "scripts/usage_opencode.mjs", "scripts/usage_events.py", "scripts/usage_host.py",
+                     "scripts/install_usage.py", "docs/usage-data.md", "docs/usage-data.zh-CN.md"):
+            self.assertFalse((b.PLUGIN / name).exists(), name)
+        for name in ("plugin.json", ".codex-plugin/plugin.json"):
+            def check_keys(data):
+                self.assertTrue({"hooks", "mcpServers"}.isdisjoint(data), name)
+                return data
+            json.loads((b.PLUGIN / name).read_bytes(), object_hook=check_keys)
 
 
 class PluginBuildChecks(unittest.TestCase):
@@ -46,6 +41,58 @@ class PluginBuildChecks(unittest.TestCase):
 
     def snapshot(self):
         return {str(p.relative_to(self.root)): p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+
+    def old_manifest(self):
+        path = self.plugin / b.MANIFEST
+        old = json.loads(path.read_bytes())
+        for name in ("requirements-mcp.txt", "scripts/usage_opencode.mjs", "hooks/hooks.json", "hooks/codex.json"):
+            target = self.plugin / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(name.encode())
+            old["files"][name] = b.digest(target.read_bytes())
+        path.write_text(json.dumps(old), encoding="utf-8")
+
+    def test_retire_registered_files_only(self):
+        self.old_manifest()
+        before = self.snapshot()
+        self.assertEqual(len(b.build(check=True)), 5)
+        self.assertEqual(before, self.snapshot())
+        b.build()
+        self.assertFalse((self.plugin / "hooks").exists())
+        for name in b.RETIRED_MANAGED:
+            self.assertFalse((self.plugin / name).exists())
+        self.assertEqual(b.build(check=True), [])
+        self.old_manifest()
+        note = self.plugin / "hooks/local.json"
+        note.write_bytes(b"unmanaged")
+        b.build()
+        self.assertEqual(note.read_bytes(), b"unmanaged")
+
+    def test_retirement_refuses_modified_files_without_partial_writes(self):
+        self.old_manifest()
+        self.files["VERSION"] = b"4.0.0-dev\n"
+        for name in sorted(b.RETIRED_MANAGED):
+            with self.subTest(name=name):
+                path = self.plugin / name
+                path.write_bytes(b"edited locally")
+                before = self.snapshot()
+                for check in (True, False):
+                    with self.assertRaisesRegex(ValueError, "modified"):
+                        b.build(check=check)
+                    self.assertEqual(self.snapshot(), before)
+                path.write_bytes(name.encode())
+
+    def test_retired_paths_cannot_be_reintroduced_or_claimed(self):
+        for name in b.RETIRED_MANAGED:
+            path = self.plugin / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"user")
+            self.assertEqual(b.build(), [])
+            self.files[name] = b"user"
+            with self.assertRaisesRegex(ValueError, "Invalid generated payload"):
+                b.build()
+            self.assertEqual(path.read_bytes(), b"user")
+            del self.files[name]
 
     def test_add_modify_delete_rename_readonly_and_idempotence(self):
         for action in ("add", "modify", "delete", "rename"):

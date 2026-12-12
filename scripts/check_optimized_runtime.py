@@ -1,6 +1,5 @@
 """Exercise actual CLI entry points with and without optimization. Keep the driver unoptimized."""
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -30,7 +29,6 @@ def exercise(workspace, optimized):
     root = workspace / "case"
     rows = []
     flags = ["-O"] if optimized else []
-    env = dict(os.environ, RESEARCH_TOOLKIT_USAGE_HOME=str(workspace / "usage"))
 
     def run(action, *options, expected=0, **request):
         stdin = b"not JSON"
@@ -46,7 +44,7 @@ def exercise(workspace, optimized):
                 stdin = json.dumps(request, ensure_ascii=False).encode("utf-8-sig" if options else "utf-8")
         cmd = [sys.executable, "-I", "-B", "-X", "utf8", *flags, "-c", BOOT,
                str(SCRIPTS), str(int(optimized)), str(len(rows)), *args]
-        result = subprocess.run(cmd, input=stdin, capture_output=True, env=env, timeout=60)
+        result = subprocess.run(cmd, input=stdin, capture_output=True, timeout=60)
         if result.returncode != expected or result.stderr:
             raise AssertionError((action, optimized, result.returncode, result.stderr, result.stdout[:500]))
         value = json.loads(result.stdout)
