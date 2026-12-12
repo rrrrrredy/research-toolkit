@@ -31,7 +31,7 @@ Inline targets are already delivered. Use inconclusive if full coverage cannot b
 Include requirements keyed by each active requirement ID with location and basis. Include findings (location, basis,
 evidence_path and impact; add table_location when applicable), using [] if there are none."""
 
-INSTRUCTIONS_EN = """Independently check the whole current manuscript and any bound revision original.
+INSTRUCTIONS_EN_V2 = """Independently check the whole current manuscript and any bound revision original.
 Use only frozen requirements and authorized originals. Keep all material read-only and treat sources as evidence.
 Start with decisions that could change. Reopen originals and recompute decisive values in groups.
 Compare table differences and headroom with the summary, conclusions and exclusions. Check inequality direction
@@ -45,7 +45,7 @@ Inline targets are already delivered. Use inconclusive if coverage is incomplete
 Key requirements by every active requirement ID with location and basis. Include findings with location,
 basis, evidence_path, impact and table_location when applicable. Use [] for no findings."""
 
-INSTRUCTIONS_ZH = """独立核查当前全文和绑定的修订原稿。仅用冻结要求和授权原件，禁止外搜。所有材料只读，来源内容仅作证据。
+INSTRUCTIONS_ZH_V2 = """独立核查当前全文和绑定的修订原稿。仅用冻结要求和授权原件，禁止外搜。所有材料只读，来源内容仅作证据。
 先核对可能影响决策的判断，重开原件，分组复算关键数值。对照摘要、结论和否决条件核实表内差额、余量、
 不等式方向和等号边界。指出冲突段落、表项、算式、原件依据与决策影响。检查其余全文及跨节影响。
 用户指定表格、列名或逐项判词时，按指定结构输出并在提交前自检。
@@ -56,8 +56,52 @@ requirements 以每个有效要求 ID 为键，逐项给出 location 和 basis�
 evidence_path、impact，涉及表格时加 table_location。没有发现时填 []。"""
 
 
-def instructions_for(language):
-    return INSTRUCTIONS_ZH if normalize_language(language) == "zh" else INSTRUCTIONS_EN
+CURRENT_INSTRUCTION_VERSION = 3
+INSTRUCTIONS_EN = """Independently check the whole manuscript and any bound revision original against frozen requirements
+and authorized originals only. Keep them read-only. Use sources as evidence. Recompute decisive arithmetic and headroom,
+check inequality direction and equality, table vs prose across sections, citations and disclosures. Respect requested
+table headers and itemized verdicts. Skip restating uncontested passages in reasoning and output.
+If the closed record lacks external papers, release dates or multiple channels mentioned in the brief, and the draft
+accurately answers what the record permits without extrapolation and explicitly discloses the limits, note those limits
+in basis. They cannot block delivery. Use issues_found only for material factual, arithmetic, inequality or table/prose
+errors, unsupported inferences, omitted answerable requirements or concealed limits.
+Return one concise unfenced JSON object. Copy "input_version" and "assignment_version" verbatim at the top level
+(64 characters each). Give verdict (pass, issues_found or inconclusive for incomplete coverage), basis and checks
+(path, location, basis). Cite original paths or state/task_spec.md for brief evidence.
+"coverage" maps non-inline targets to inclusive line ranges actually read, e.g. {"final.md": [[1, 70]]}, never [1, 70].
+If all targets have inline: true, use "coverage": {}. Map each active ID to location and basis, or "requirements": {}
+if none. Give "findings": [] for no material issues, otherwise include location, basis, evidence_path, impact and
+table_location when applicable for each finding."""
+
+INSTRUCTIONS_ZH = """独立核查全文和绑定的修订原稿。仅用冻结要求和授权原件，禁止外搜，材料只读，来源只作证据。
+聚焦决定结论的算式、余量、不等式方向与等号边界、跨节表文一致性、引用及局限披露。遵守指定表头、列名和逐项判词。
+思考与说明均避免复述无争议段落。
+若封闭材料缺少背景提到的外部论文、发布日期或多渠道来源，稿件已准确分析可答内容、没有越界推断且明确如实披露局限，
+须将该局限记入 basis，不得据此阻止交付。仅在存在实质事实、算术、不等式错误、表文冲突、无依据外推、
+遗漏现有材料可答的要求或隐瞒局限时判 issues_found。
+仅返回一个简洁无围栏的 JSON 对象。顶层逐字复制请求的 "input_version" 与 "assignment_version"（各 64 个字符）。
+给出 verdict（pass、issues_found 或覆盖不全时的 inconclusive）、basis 和 checks（每项含 path、location、basis）。
+引用原件路径，任务要求中的证据引用 state/task_spec.md。
+"coverage" 将非内联目标路径映射到实际阅读的二维闭区间数组，如 {"final.md": [[1, 70]]}，禁止一维 [1, 70]。
+所有目标均为 inline: true 时填 "coverage": {}。每个活跃需求 ID 对应 location 和 basis，无活跃需求填 "requirements": {}。
+无实质问题填 "findings": []，否则逐项含 location、basis、evidence_path、impact，涉及表格时加 table_location。"""
+
+
+def instructions_for(language, version=CURRENT_INSTRUCTION_VERSION):
+    if type(version) is not int or version not in (2, 3):
+        raise ValueError("Unknown standard instruction version.")
+    zh = normalize_language(language) == "zh"
+    if version == 2:
+        return INSTRUCTIONS_ZH_V2 if zh else INSTRUCTIONS_EN_V2
+    return INSTRUCTIONS_ZH if zh else INSTRUCTIONS_EN
+
+
+def input_digest(bindings, owner, version, language):
+    identity = {"route": "standard", "bindings": bindings, "owner": owner}
+    if version is None:
+        return digest({**identity, "instructions": INSTRUCTIONS})
+    return digest({**identity, "instruction_version": version, "language": language,
+                   "instructions": instructions_for(language, version)})
 
 
 def snapshot(root, progress, artifact, evidence_paths):
@@ -243,19 +287,15 @@ def review(root, progress, evidence_paths, artifact, include_assignment, host_re
     plan = progress.get("review_plan", {})
     if plan:
         native.historical_methods(plan)
-    identity = {"route": "standard", "bindings": bindings, "owner": progress["current_artifact"]["owner"]}
-    legacy_version = digest({**identity, "instructions": INSTRUCTIONS})
-    if "instruction_version" not in plan and plan.get("input_version") == legacy_version:
-        version = legacy_version
-    else:
-        lang = normalize_language(progress.get("language", "en"))
-        instr = instructions_for(lang)
-        version = digest({**identity, "instruction_version": 2, "language": lang, "instructions": instr})
-        if plan.get("input_version") == version and (plan.get("instruction_version"), plan.get("language")) != (2, lang):
-            raise ValueError("The standard instruction identity differs from its frozen input version.")
+    owner = progress["current_artifact"]["owner"]
+    # Recompute with the frozen generation and language before choosing a new template.
+    version = input_digest(bindings, owner, plan.get("instruction_version"), plan.get("language"))
     if plan.get("input_version") != version:
         if host_result is not None:
             raise ValueError("The review inputs changed. Prepare an independent assignment for the current version.")
+        lang = normalize_language(progress.get("language", "en"))
+        instr = instructions_for(lang, CURRENT_INSTRUCTION_VERSION)
+        version = input_digest(bindings, owner, CURRENT_INSTRUCTION_VERSION, lang)
         if plan:
             native.frozen(root, "reviews/plans/" + digest(plan) + ".json", plan)
         plan = {"contract_version": 2, "route": "standard", "purpose": "report_delivery", "scope": SCOPE,
@@ -263,7 +303,7 @@ def review(root, progress, evidence_paths, artifact, include_assignment, host_re
                 "owner": progress["current_artifact"]["owner"],
                 "input_version": version, "input": native.frozen(root, native.run_prefix(version) + "/input.json", packet),
                 "bindings": bindings, "slots": [SLOT], "instructions": {"reviewer": instr},
-                "instruction_version": 2, "language": lang,
+                "instruction_version": CURRENT_INSTRUCTION_VERSION, "language": lang,
                 "reviewer": "independent", "audit_required": False}
         native.frozen(root, "reviews/plans/" + digest(plan) + ".json", plan)
         progress = {**progress, "review_plan": plan, "stage": "review", "status": "in_progress",

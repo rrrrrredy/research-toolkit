@@ -12,6 +12,10 @@ from check_run_benchmark import exit_response, response
 import run_phase_gate as gate
 
 
+V1_USED = dict(attempts=44, known_tokens=439855, unknown_billing=2, reserved_or_used=527453,
+               missing_usage=2, failures=3, timeouts=1)
+
+
 def sample_history(baseline):
     # A clean checkout has the public B0 summary but no paid private ledgers.
     rows = []
@@ -42,6 +46,7 @@ class GateChecks(unittest.TestCase):
         stack.enter_context(patch.dict(os.environ, env))
         stack.enter_context(patch.object(gate, "source_commit", return_value="a"*40))
         stack.enter_context(patch.object(gate, "history", sample_history))
+        stack.enter_context(patch.object(gate, "v1_history", side_effect=lambda b: (sample_history(b), V1_USED)))
         self.send = stack.enter_context(patch.object(tx, "post", side_effect=self.reply))
         self.requests = []
 
@@ -54,18 +59,23 @@ class GateChecks(unittest.TestCase):
         self.requests.append(payload)
         self.assertEqual(payload["model"], model)
         field = tx.PROVIDERS[model][2]
+        self.assertEqual(set(payload), {"model", "messages", field})
         if len(messages) == 2:
             self.assertEqual(payload[field], 32768)
             self.assertEqual(messages[0]["content"], gate.p0.methods(gate.p0.ROOT)["B0"])
             text = "Report with enough detail to exercise delivery. " * 95
         else:
             self.assertEqual(payload[field], 24576)
-            self.assertEqual(len(messages), 3)
+            self.assertIn(len(messages), (3, 5))
+            if len(messages) == 5:
+                self.assertEqual([m["role"] for m in messages[3:]], ["assistant", "user"])
+                self.assertIn("Keep the verdict", messages[-1]["content"])
             job = decode_review(payload)
             language = "zh" if '"language":"zh"' in job["assignment"]["task"] else "en"
             self.assertEqual(job["route"], "standard")
             self.assertEqual("不等式" in job["instructions"], language == "zh")
             self.assertEqual("inequality" in job["instructions"], language == "en")
+            self.assertIn('{"final.md": [[1, 70]]}', job["instructions"])
             text = "\ufeff```JSON\r\n" + tx.canonical(exit_response(job)) + "\r\n```"
         result = response(model, text)
         result["usage"]["completion_tokens_details"] = {"reasoning_tokens": 2}
@@ -88,10 +98,17 @@ class GateChecks(unittest.TestCase):
         self.assertEqual(result["metrics"]["overall"]["B0"]["known_tokens"], 390663)
         self.assertEqual(result["metrics"]["matched"]["B0"]["TPD"], 296740 / 14)
         self.assertAlmostEqual(result["metrics"]["matched"]["TPD_change"], 40 / (296740 / 14) - 1)
-        self.assertEqual(result["budget"]["author"]["remaining"], 6_481_820 - 800)
+        self.assertEqual(result["budget"]["p1_v1"], V1_USED)
+        self.assertEqual(result["budget"]["author"]["remaining"], 5_954_367 - 800)
+        self.assertEqual(result["budget"]["author"]["known_tokens"], 1_258_618 + 800)
+        self.assertEqual(result["budget"]["author"]["reserved_unknown"], 287_015)
+        self.assertEqual(result["budget"]["p1"]["remaining"], 1_000_000 - 800)
         self.assertEqual(result["budget"]["judge"]["remaining"], 624273)
+        self.assertEqual(result["judge_calls"], 0)
         self.assertTrue(result["passed"])
-        self.assertEqual(len(result["long_horizon_rechecks"]), 3)
+        self.assertEqual(len(result["long_horizon_rechecks"]), 5)
+        self.assertEqual(result["metrics"]["overall"]["P1"]["reasoning_tokens"], 80)
+        self.assertIn("P1_v1", result["metrics"]["matched"])
         for path in self.root.parent.rglob("*.json"):
             self.assertNotIn(self.mock_value, path.read_text())
         self.assertNotIn("Report with enough detail", self.output.read_text())
@@ -103,7 +120,7 @@ class GateChecks(unittest.TestCase):
         book.rows["earlier"] = dict(tokens=940000, reserved=940000, billing="known", usage={"total_tokens": 940000})
         book.rows["unknown"] = dict(tokens=None, reserved=30000, billing="unknown_billing")
         with self.assertRaisesRegex(tx.Halt, "author_budget"):
-            gate.guarded_call(book, tx.read(gate.p0.SUMMARY)["budget"], "sample", "next", tx.MODELS[0],
+            gate.guarded_call(book, {**tx.read(gate.p0.SUMMARY)["budget"], "p1_v1": V1_USED}, "sample", "next", tx.MODELS[0],
                               None, messages=gate.p0.chat("author", {}))
         self.send.assert_not_called()
         with patch.object(gate, "PHASE_LIMIT", 50000):
@@ -120,6 +137,104 @@ class GateChecks(unittest.TestCase):
             with self.assertRaisesRegex(tx.Halt, "previous_halt"):
                 self.run_batch(1)
             self.assertEqual(self.send.call_count, 1)
+
+    def test_format_repair_debits_both_steps_and_resumes_after_receipt(self):
+        def malformed(*args):
+            status, raw = self.reply(*args)
+            if len(self.requests) in (2, 5):
+                obj = tx.strict(raw.decode())
+                value = exit_response(decode_review(self.requests[-1]))
+                if len(self.requests) == 2:
+                    value["input_version"] += "0"
+                else:
+                    value["coverage"] = {"final.md": [1, 70]}
+                obj["choices"][0]["message"]["content"] = tx.canonical(value)
+                raw = tx.canonical(obj).encode()
+            return status, raw
+        self.send.side_effect = malformed
+        # Simulate a crash after both independent receipts, before writing the unit.
+        with patch.object(gate, "assess", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.run_batch(1)
+        self.assertEqual(self.send.call_count, 3)
+        with patch.object(gate.reasoning_guard, "same_findings", wraps=gate.reasoning_guard.same_findings) as same:
+            status = self.run_batch(2)
+            self.assertEqual(same.call_count, 2)
+        self.assertEqual((self.send.call_count, status["budget"]["p1"]["known_tokens"]), (6, 120))
+        for i in range(2):
+            prefix = f"unit_0_{i}_0_exit"
+            unit = tx.read(self.root / f"units/unit_0_{i}.json")
+            self.assertTrue(unit["delivered"])
+            self.assertEqual((unit["exit_rounds"], unit["format_repair_recoveries"], unit["attempts"]), (1, 1, 3))
+            self.assertIn(prefix, status["settled"])
+            self.assertIn(prefix + "_step1", status["settled"])
+            self.assertEqual(self.requests[i*3+1]["messages"], self.requests[i*3+2]["messages"][:3])
+            self.assertEqual(len(self.requests[i*3+2]["messages"]), 5)
+
+    def test_repair_cannot_turn_issue_into_pass(self):
+        def changed_verdict(*args):
+            status, raw = self.reply(*args)
+            if len(self.requests) == 2:
+                obj = tx.strict(raw.decode())
+                value = exit_response(decode_review(self.requests[-1]))
+                value.update(verdict="issues_found", assignment_version=value["assignment_version"][:-1],
+                             findings=[dict(location="line 1", basis="sum", impact="decision", evidence_path="final.md")])
+                obj["choices"][0]["message"]["content"] = tx.canonical(value)
+                raw = tx.canonical(obj).encode()
+            return status, raw
+        self.send.side_effect = changed_verdict
+        self.run_batch(1)
+        self.assertEqual(self.send.call_count, 3)
+        unit = tx.read(self.root / "units/unit_0_0.json")
+        self.assertFalse(unit["delivered"])
+        self.assertEqual((unit["error"], unit["format_repair_recoveries"]), ("format_error", 0))
+
+    def test_empty_length_focus_only_once_and_no_extra_parameters(self):
+        def length(*args):
+            status, raw = self.reply(*args)
+            if len(self.requests) in (2, 5, 6, 8):
+                obj = tx.strict(raw.decode())
+                choice = obj["choices"][0]
+                choice.update(finish_reason="length", message={"content": "partial" if len(self.requests) == 8 else ""})
+                obj["usage"].update(completion_tokens=24576, total_tokens=24589, completion_tokens_details={})
+                if len(self.requests) == 2:
+                    obj["usage"]["completion_tokens_details"]["reasoning_tokens"] = 24576
+                raw = tx.canonical(obj).encode()
+            return status, raw
+        self.send.side_effect = length
+        # This model would normally add reasoning_effort on a FOCUS retry.
+        with patch.object(gate, "MODELS", ("gpt-6.2-astra",)):
+            status = self.run_batch(3)
+        self.assertEqual(self.send.call_count, 8)
+        for index in (1, 4):
+            first, retry = [r["messages"] for r in self.requests[index:index+2]]
+            self.assertEqual(tx.canonical(first[:2]), tx.canonical(retry[:2]))
+            self.assertEqual(first[2]["content"] + gate.reasoning_guard.FOCUS, retry[2]["content"])
+            self.assertEqual(len(retry), 3)
+        self.assertIn("unit_0_0_0_exit_step1", status["settled"])
+        units = [tx.read(self.root / f"units/unit_0_{i}.json") for i in range(3)]
+        self.assertEqual([u["truncation_recoveries"] for u in units], [1, 0, 0])
+        self.assertEqual([u["error"] for u in units], [None, "length_without_output", "output_truncated"])
+
+    def test_exit_transport_failures_never_retry(self):
+        for index, (failure, reason) in enumerate(((TimeoutError, "timeout"), (OSError, "disconnected"),
+                                                  (503, "service_unavailable"), (429, "rate_limit"), (400, "bad_request"))):
+            def broken(*args):
+                if len(tx.strict(args[1].decode())["messages"]) == 2:
+                    return self.reply(*args)
+                if type(failure) is int:
+                    return failure, b"{}"
+                raise failure
+            self.send.side_effect = broken
+            self.send.reset_mock()
+            with self.subTest(reason=reason), patch.object(self, "root", self.root / str(index)):
+                if failure == 400:
+                    with self.assertRaisesRegex(tx.Halt, reason):
+                        self.run_batch(1)
+                else:
+                    self.run_batch(1)
+                    self.assertEqual(tx.read(self.root / "units/unit_0_0.json")["error"], reason)
+                self.assertEqual(self.send.call_count, 2)
+                self.assertEqual(len(tx.read(self.root / "status.json")["settled"]), 2)
 
     def test_one_revision_is_billed_and_rechecked(self):
         def issue_once(*args):

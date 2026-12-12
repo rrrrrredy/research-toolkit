@@ -351,7 +351,7 @@ def selected_results(root, plan):
     for row in history(root):
         if (row.get("contract_version") == plan["contract_version"] and row.get("input_version") == plan["input_version"]
                 and row.get("scope") == plan["scope"] and row.get("status") == "completed"):
-            if plan.get("instruction_version") == 2 and not nonempty(row.get("response_raw_sha256")):
+            if "instruction_version" in plan and not nonempty(row.get("response_raw_sha256")):
                 raise ValueError("Missing original review response digest.")
             selected[result_key(row)] = row
     # Reject dependent work whose review, blind, audit or verification inputs changed.
@@ -480,14 +480,20 @@ def historical_methods(plan):
     instructions = plan.get("instructions")
     versioned = "instruction_version" in plan
     lang = plan.get("language")
+    standard = plan.get("route") == "standard"
     if versioned:
         version = plan["instruction_version"]
-        if type(version) is not int or version != 2 or lang not in ("en", "zh"):
+        if type(version) is not int or version not in ((2, 3) if standard else (2,)) or lang not in ("en", "zh"):
             raise ValueError("Unrecognized frozen instruction version or language.")
-    if plan.get("route") == "standard":
-        from standard_review import INSTRUCTIONS, instructions_for
+    if standard:
+        from standard_review import INSTRUCTIONS, input_digest, instructions_for
+        expected = instructions_for(lang, version) if versioned else INSTRUCTIONS
+        if "input_version" in plan and plan["input_version"] != input_digest(
+                plan["bindings"], plan["owner"], plan.get("instruction_version"), lang):
+            raise ValueError("The standard instruction identity differs from its frozen input version.")
     elif plan.get("purpose") == "review_only":
         from review_opinion import INSTRUCTIONS, instructions_for
+        expected = instructions_for(lang) if versioned else INSTRUCTIONS
     else:
         bundle = digest(instructions)
         if versioned:
@@ -499,7 +505,7 @@ def historical_methods(plan):
         if bundle == V340_METHODS:
             return False
         raise ValueError("Unrecognized frozen review instructions.")
-    if instructions != {"reviewer": instructions_for(lang) if versioned else INSTRUCTIONS}:
+    if instructions != {"reviewer": expected}:
         raise ValueError("Unrecognized single-review instructions.")
     return False
 
@@ -546,7 +552,7 @@ def expand_assignment(review_result, item):
 
 def assignment(root, plan, slot, selected, *, persist=True):
     historical = historical_methods(plan)
-    zh = plan.get("instruction_version") == 2 and plan["language"] == "zh"
+    zh = "instruction_version" in plan and plan["language"] == "zh"
     phase = slot.get("phase")
     input_ref = plan["blind_input"] if phase == "blind" else plan["input"]
     packet = load(root, input_ref["path"])
@@ -1036,7 +1042,7 @@ def accept_result(root, progress, plan, slot, request, request_ref, supplied, se
            "scope": plan["scope"], "input_version": plan["input_version"], "artifact_sha256": plan["artifact_sha256"],
            "input": request_ref, "execution_id": identity, "response": reference(root, prefix + "/response.txt"),
            "execution": reference(root, prefix + "/execution.json"), "recorded_at": now()}
-    if plan.get("instruction_version") == 2:
+    if "instruction_version" in plan:
         # The existing text reference normalizes line endings. Bind the captured bytes as well.
         row["response_raw_sha256"] = hashlib.sha256(raw).hexdigest()
     try:
