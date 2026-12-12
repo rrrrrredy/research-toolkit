@@ -1,0 +1,1019 @@
+{
+  "protocol_sha256": "63f45a08c259ac736acf6dcf2a638a817e32fe8a7bcea8fc5685456cf652507c",
+  "scope": "Frozen synthetic development slice only",
+  "probes": [
+    {
+      "reused": true,
+      "model": "deepseek-v4-pro",
+      "http": 200,
+      "endpoint": "api.deepseek.com/v1/chat/completions",
+      "actual_model": "deepseek-v4-pro",
+      "tokens": 85,
+      "usage": {
+        "prompt_tokens": 84,
+        "completion_tokens": 1,
+        "total_tokens": 85,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 84
+      },
+      "billing": "known",
+      "error": null,
+      "seconds": 0.810077,
+      "cached_tokens": 0,
+      "finish": "length",
+      "output_limit": 1
+    },
+    {
+      "reused": true,
+      "model": "kimi-k3.1-pro",
+      "http": 200,
+      "endpoint": "api.moonshot.cn/v1/chat/completions",
+      "actual_model": "kimi-k3.1-pro",
+      "tokens": 87,
+      "usage": {
+        "prompt_tokens": 86,
+        "completion_tokens": 1,
+        "total_tokens": 87,
+        "completion_tokens_details": {
+          "reasoning_tokens": 1
+        },
+        "prompt_tokens_details": {
+          "cache_write_tokens": 0
+        }
+      },
+      "billing": "known",
+      "error": null,
+      "seconds": 1.499871,
+      "cached_tokens": null,
+      "finish": "length",
+      "output_limit": 1
+    },
+    {
+      "reused": true,
+      "model": "glm-5.4",
+      "http": 200,
+      "endpoint": "open.bigmodel.cn/api/paas/v4/chat/completions",
+      "actual_model": "glm-5.4",
+      "tokens": 14,
+      "usage": {
+        "completion_tokens": 1,
+        "completion_tokens_details": {
+          "reasoning_tokens": 1
+        },
+        "prompt_tokens": 13,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 14
+      },
+      "billing": "known",
+      "error": null,
+      "seconds": 0.79229,
+      "cached_tokens": 0,
+      "finish": "length",
+      "output_limit": 1
+    },
+    {
+      "reused": true,
+      "model": "LongCat-2.5",
+      "http": 200,
+      "endpoint": "api.longcat.chat/openai/v1/chat/completions",
+      "actual_model": "LongCat-2.5",
+      "tokens": 9,
+      "usage": {
+        "completion_tokens": 1,
+        "prompt_tokens": 8,
+        "total_tokens": 9,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "video_tokens": 0,
+          "text_tokens": 0,
+          "cache_write_tokens": 0
+        }
+      },
+      "billing": "known",
+      "error": null,
+      "seconds": 2.292881,
+      "cached_tokens": 0,
+      "finish": "length",
+      "output_limit": 1
+    },
+    {
+      "reused": true,
+      "model": "gpt-6.2-astra",
+      "http": 200,
+      "endpoint": "api.openai.com/v1/chat/completions",
+      "actual_model": "gpt-6.2-astra",
+      "tokens": 23,
+      "usage": {
+        "prompt_tokens": 7,
+        "completion_tokens": 16,
+        "total_tokens": 23,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 16,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "billing": "known",
+      "error": null,
+      "seconds": 3.685398,
+      "cached_tokens": 0,
+      "finish": "length",
+      "output_limit": 16
+    }
+  ],
+  "calibration": {
+    "scores": {
+      "gpt-6.2-astra": {
+        "defect_detection_rate": 1.0,
+        "both_orders_detected": 1.0,
+        "symmetric_minor_tie_notes": 3,
+        "preference_accuracy": 1.0,
+        "false_accusation_rate": 0.0,
+        "clean_tie_accuracy": 1.0,
+        "SCR": 1.0,
+        "unresolved_rate": 0.0,
+        "missing": 0,
+        "qualified": true
+      },
+      "deepseek-v4-pro": {
+        "defect_detection_rate": 1.0,
+        "both_orders_detected": 1.0,
+        "symmetric_minor_tie_notes": 0,
+        "preference_accuracy": 1.0,
+        "false_accusation_rate": 0.0,
+        "clean_tie_accuracy": 1.0,
+        "SCR": 1.0,
+        "unresolved_rate": 0.0,
+        "missing": 0,
+        "qualified": true
+      }
+    },
+    "shared": {
+      "gpt-6.2-astra": {
+        "n": 6,
+        "major_or_fatal_per_pair": 1.0,
+        "counts": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "preferences": [
+          "A",
+          "B",
+          "B",
+          "A",
+          "A",
+          "A"
+        ]
+      },
+      "deepseek-v4-pro": {
+        "n": 6,
+        "major_or_fatal_per_pair": 1.0,
+        "counts": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "preferences": [
+          "A",
+          "B",
+          "B",
+          "A",
+          "A",
+          "A"
+        ]
+      }
+    },
+    "qualified": true,
+    "domestic_judge": "deepseek-v4-pro",
+    "openai_minus_domestic_major_or_fatal": 0.0,
+    "shared_preference_disagreement": 0.0
+  },
+  "budget": {
+    "author": {
+      "attempts": 97,
+      "known_tokens": 818763,
+      "unknown_billing": 5,
+      "reserved_or_used": 1018180,
+      "missing_usage": 5,
+      "failures": 10,
+      "timeouts": 0
+    },
+    "judge": {
+      "attempts": 177,
+      "known_tokens": 858066,
+      "unknown_billing": 3,
+      "reserved_or_used": 875727,
+      "missing_usage": 3,
+      "failures": 3,
+      "timeouts": 0
+    }
+  },
+  "offline_diff": {
+    "B0": "c1b668fccb09436e604d9ff4fd8b983510fb3bea",
+    "B1": "d401b08be13ba894e0af47fb9828219137ea2329",
+    "changed_files": [
+      "references/quality-gates.md",
+      "references/quality-gates.zh-CN.md",
+      "references/research-standard.md",
+      "references/research-standard.zh-CN.md",
+      "references/research-workflow.md",
+      "references/research-workflow.zh-CN.md",
+      "references/writing-style.md",
+      "references/writing-style.zh-CN.md",
+      "scripts/host_review.py",
+      "scripts/research_workflow.py",
+      "scripts/standard_review.py"
+    ],
+    "live_B1": false,
+    "note": "B1 includes method and saved-review compatibility patches. No live B1 estimate."
+  },
+  "failures": [
+    {
+      "protocol": "fef9f12ddb78df42a683469f8880a614263e6a1697e70c1ac5fd2117c332f854",
+      "id": "unit_0_0_0_0_exit",
+      "model": "deepseek-v4-pro",
+      "http": 200,
+      "error": "truncated",
+      "guard_reason": null,
+      "billing": "known",
+      "reserved": 20058
+    },
+    {
+      "protocol": "fef9f12ddb78df42a683469f8880a614263e6a1697e70c1ac5fd2117c332f854",
+      "id": "unit_0_2_0_0_exit",
+      "model": "deepseek-v4-pro",
+      "http": 200,
+      "error": "truncated",
+      "guard_reason": null,
+      "billing": "known",
+      "reserved": 38020
+    },
+    {
+      "protocol": "fef9f12ddb78df42a683469f8880a614263e6a1697e70c1ac5fd2117c332f854",
+      "id": "unit_0_2_1_0_write",
+      "model": "deepseek-v4-pro",
+      "http": 200,
+      "error": "truncated",
+      "guard_reason": null,
+      "billing": "known",
+      "reserved": 28474
+    },
+    {
+      "protocol": "fef9f12ddb78df42a683469f8880a614263e6a1697e70c1ac5fd2117c332f854",
+      "id": "unit_0_3_0_0_exit",
+      "model": "deepseek-v4-pro",
+      "http": 200,
+      "error": "truncated",
+      "guard_reason": null,
+      "billing": "known",
+      "reserved": 16477
+    },
+    {
+      "protocol": "00b72717c472f6f5c4e087d278825b7de5e4a65159c9a0ee4adba12fc037a656",
+      "id": "unit_1_1_0_0_write",
+      "model": "kimi-k3.1-pro",
+      "http": 200,
+      "error": "unsafe_response",
+      "guard_reason": null,
+      "billing": "unknown_billing",
+      "reserved": 45288
+    },
+    {
+      "protocol": "cbe77ad22665e827997edad9950eaaa6fb8c390d53f27e6fe44e86f7cd3e561b",
+      "id": "unit_2_3_2_0_write",
+      "model": "glm-5.4",
+      "http": null,
+      "error": "interrupted",
+      "guard_reason": null,
+      "billing": "unknown_billing",
+      "reserved": 35467
+    },
+    {
+      "protocol": "63f45a08c259ac736acf6dcf2a638a817e32fe8a7bcea8fc5685456cf652507c",
+      "id": "unit_3_0_1_0_write",
+      "model": "LongCat-2.5",
+      "http": null,
+      "error": "disconnected",
+      "guard_reason": null,
+      "billing": "unknown_billing",
+      "reserved": 36627
+    },
+    {
+      "protocol": "63f45a08c259ac736acf6dcf2a638a817e32fe8a7bcea8fc5685456cf652507c",
+      "id": "unit_3_1_2_0_write",
+      "model": "LongCat-2.5",
+      "http": null,
+      "error": "disconnected",
+      "guard_reason": null,
+      "billing": "unknown_billing",
+      "reserved": 36760
+    },
+    {
+      "protocol": "63f45a08c259ac736acf6dcf2a638a817e32fe8a7bcea8fc5685456cf652507c",
+      "id": "unit_3_1_0_0_write",
+      "model": "LongCat-2.5",
+      "http": null,
+      "error": "disconnected",
+      "guard_reason": null,
+      "billing": "unknown_billing",
+      "reserved": 45275
+    },
+    {
+      "protocol": "63f45a08c259ac736acf6dcf2a638a817e32fe8a7bcea8fc5685456cf652507c",
+      "id": "unit_3_2_0_0_exit",
+      "model": "LongCat-2.5",
+      "http": 200,
+      "error": "truncated",
+      "guard_reason": null,
+      "billing": "known",
+      "reserved": 56762
+    },
+    {
+      "protocol": "6ddb32207a9f4b30d07b47ff7b80e911c251d70ca1ed3fa000f4d07dbafeb47f",
+      "id": "transport_0",
+      "model": "deepseek-v4-pro",
+      "http": null,
+      "error": "disconnected",
+      "guard_reason": null,
+      "billing": "unknown_billing",
+      "reserved": 598
+    },
+    {
+      "protocol": "6ddb32207a9f4b30d07b47ff7b80e911c251d70ca1ed3fa000f4d07dbafeb47f",
+      "id": "probe_4",
+      "model": "gpt-6.2-astra",
+      "http": 400,
+      "error": "bad_request",
+      "guard_reason": null,
+      "billing": "unknown_billing",
+      "reserved": 607
+    },
+    {
+      "protocol": "7a9b7af545c3a06580da219da42ee7fa78a9549fb52d9bda372854fe1736b4e6",
+      "id": "cal_1_28d26e05557333a2",
+      "model": "kimi-k3.1-pro",
+      "http": null,
+      "error": "disconnected",
+      "guard_reason": null,
+      "billing": "unknown_billing",
+      "reserved": 16456
+    }
+  ],
+  "failed_units": [
+    {
+      "model": "deepseek-v4-pro",
+      "method": "B0",
+      "case": "model_company_pipeline_long_horizon_zh",
+      "error": "invalid_exit",
+      "seconds": 271.0910527706146
+    },
+    {
+      "model": "LongCat-2.5",
+      "method": "Native",
+      "case": "quant_headroom_decision_en",
+      "error": "disconnected",
+      "seconds": 29.44132113456726
+    },
+    {
+      "model": "LongCat-2.5",
+      "method": "Google Method",
+      "case": "metric_polarity_audit_zh",
+      "error": "disconnected",
+      "seconds": 22.632848024368286
+    },
+    {
+      "model": "LongCat-2.5",
+      "method": "B0",
+      "case": "metric_polarity_audit_zh",
+      "error": "disconnected",
+      "seconds": 22.678332805633545
+    },
+    {
+      "model": "LongCat-2.5",
+      "method": "B0",
+      "case": "model_company_pipeline_long_horizon_zh",
+      "error": "truncated",
+      "seconds": 549.4719710350037
+    },
+    {
+      "model": "gpt-6.2-astra",
+      "method": "B0",
+      "case": "model_company_pipeline_long_horizon_zh",
+      "error": "exit_not_passed",
+      "seconds": 226.00815796852112
+    }
+  ],
+  "unresolved_pairs": [],
+  "metrics": {
+    "LongCat-2.5": {
+      "B0": {
+        "planned": 4,
+        "delivered": 2,
+        "DCR": 0.5,
+        "APS": 0.5,
+        "NDER_fatal_delivered": 0.0,
+        "NDER_fatal_planned": 0.0,
+        "TPD": null,
+        "known_tokens": 93923,
+        "unknown_billing": 1,
+        "missing_usage": 1,
+        "timeouts": 0,
+        "failures": 2,
+        "failure_types": {
+          "disconnected": 1,
+          "truncated": 1
+        },
+        "P50_sec": 217.1224274635315,
+        "P95_sec": 549.4719710350037,
+        "QualityScore": 0.625,
+        "ResourceRatio": null,
+        "CPRI": 0,
+        "CPRI_over_native": null
+      },
+      "Native": {
+        "planned": 4,
+        "delivered": 3,
+        "DCR": 0.75,
+        "APS": 0.6708333333333334,
+        "NDER_fatal_delivered": 0.0,
+        "NDER_fatal_planned": 0.0,
+        "TPD": null,
+        "known_tokens": 19682,
+        "unknown_billing": 1,
+        "missing_usage": 1,
+        "timeouts": 0,
+        "failures": 1,
+        "failure_types": {
+          "disconnected": 1
+        },
+        "P50_sec": 69.78269588947296,
+        "P95_sec": 106.22679209709167,
+        "QualityScore": 0.7847916666666668,
+        "ResourceRatio": null,
+        "CPRI": 0,
+        "CPRI_over_native": null
+      },
+      "Google Method": {
+        "planned": 4,
+        "delivered": 3,
+        "DCR": 0.75,
+        "APS": 0.75,
+        "NDER_fatal_delivered": 0.0,
+        "NDER_fatal_planned": 0.0,
+        "TPD": null,
+        "known_tokens": 26380,
+        "unknown_billing": 1,
+        "missing_usage": 1,
+        "timeouts": 0,
+        "failures": 1,
+        "failure_types": {
+          "disconnected": 1
+        },
+        "P50_sec": 51.280060052871704,
+        "P95_sec": 220.74916410446167,
+        "QualityScore": 0.8125,
+        "ResourceRatio": null,
+        "CPRI": 0,
+        "CPRI_over_native": null
+      },
+      "B0_vs": {
+        "Native": {
+          "planned": 4,
+          "counts": {
+            "missing_opponent": 1,
+            "missing_B0": 2,
+            "loss": 1
+          },
+          "OSWR_ITT": 0.25,
+          "SCR": 0.25,
+          "SCR_resolved": 1.0,
+          "unresolved_rate": 0.0,
+          "missing_rate": 0.75
+        },
+        "Google Method": {
+          "planned": 4,
+          "counts": {
+            "tie": 1,
+            "missing_both": 1,
+            "missing_B0": 1,
+            "loss": 1
+          },
+          "OSWR_ITT": 0.125,
+          "SCR": 0.5,
+          "SCR_resolved": 1.0,
+          "unresolved_rate": 0.0,
+          "missing_rate": 0.5
+        }
+      }
+    },
+    "deepseek-v4-pro": {
+      "B0": {
+        "planned": 4,
+        "delivered": 3,
+        "DCR": 0.75,
+        "APS": 0.703125,
+        "NDER_fatal_delivered": 0.0,
+        "NDER_fatal_planned": 0.0,
+        "TPD": 28390.0,
+        "known_tokens": 85170,
+        "unknown_billing": 0,
+        "missing_usage": 0,
+        "timeouts": 0,
+        "failures": 1,
+        "failure_types": {
+          "invalid_exit": 1
+        },
+        "P50_sec": 105.78146052360535,
+        "P95_sec": 271.0910527706146,
+        "QualityScore": 0.79609375,
+        "ResourceRatio": 2.84458140202216,
+        "CPRI": 0.2798632338079943,
+        "CPRI_over_native": 0.28827114211982247
+      },
+      "Native": {
+        "planned": 4,
+        "delivered": 4,
+        "DCR": 1.0,
+        "APS": 0.9166666666666666,
+        "NDER_fatal_delivered": 0.0,
+        "NDER_fatal_planned": 0.0,
+        "TPD": 8199.25,
+        "known_tokens": 32797,
+        "unknown_billing": 0,
+        "missing_usage": 0,
+        "timeouts": 0,
+        "failures": 0,
+        "failure_types": {},
+        "P50_sec": 62.334524512290955,
+        "P95_sec": 130.0963761806488,
+        "QualityScore": 0.9708333333333333,
+        "ResourceRatio": 1.0,
+        "CPRI": 0.9708333333333333,
+        "CPRI_over_native": 1.0
+      },
+      "Google Method": {
+        "planned": 4,
+        "delivered": 4,
+        "DCR": 1.0,
+        "APS": 0.9375,
+        "NDER_fatal_delivered": 0.0,
+        "NDER_fatal_planned": 0.0,
+        "TPD": 10463.0,
+        "known_tokens": 41852,
+        "unknown_billing": 0,
+        "missing_usage": 0,
+        "timeouts": 0,
+        "failures": 0,
+        "failure_types": {},
+        "P50_sec": 88.50279951095581,
+        "P95_sec": 175.04236578941345,
+        "QualityScore": 0.978125,
+        "ResourceRatio": 1.3263913681852357,
+        "CPRI": 0.7374331765580376,
+        "CPRI_over_native": 0.7595878213473349
+      },
+      "B0_vs": {
+        "Native": {
+          "planned": 4,
+          "counts": {
+            "win": 2,
+            "missing_B0": 1,
+            "disagreement": 1
+          },
+          "OSWR_ITT": 0.5,
+          "SCR": 0.5,
+          "SCR_resolved": 0.6666666666666666,
+          "unresolved_rate": 0.0,
+          "missing_rate": 0.25
+        },
+        "Google Method": {
+          "planned": 4,
+          "counts": {
+            "tie": 1,
+            "win": 1,
+            "missing_B0": 1,
+            "loss": 1
+          },
+          "OSWR_ITT": 0.375,
+          "SCR": 0.75,
+          "SCR_resolved": 1.0,
+          "unresolved_rate": 0.0,
+          "missing_rate": 0.25
+        }
+      }
+    },
+    "glm-5.4": {
+      "B0": {
+        "planned": 4,
+        "delivered": 4,
+        "DCR": 1.0,
+        "APS": 0.9208333333333334,
+        "NDER_fatal_delivered": 0.0,
+        "NDER_fatal_planned": 0.0,
+        "TPD": 21380.75,
+        "known_tokens": 85523,
+        "unknown_billing": 0,
+        "missing_usage": 0,
+        "timeouts": 0,
+        "failures": 0,
+        "failure_types": {},
+        "P50_sec": 121.67568254470825,
+        "P95_sec": 197.13108205795288,
+        "QualityScore": 0.9722916666666667,
+        "ResourceRatio": 2.909627093045845,
+        "CPRI": 0.3341636696298617,
+        "CPRI_over_native": 0.33973748778889834
+      },
+      "Native": {
+        "planned": 4,
+        "delivered": 4,
+        "DCR": 1.0,
+        "APS": 0.953125,
+        "NDER_fatal_delivered": 0.0,
+        "NDER_fatal_planned": 0.0,
+        "TPD": 6935.5,
+        "known_tokens": 27742,
+        "unknown_billing": 0,
+        "missing_usage": 0,
+        "timeouts": 0,
+        "failures": 0,
+        "failure_types": {},
+        "P50_sec": 47.01491940021515,
+        "P95_sec": 82.10146713256836,
+        "QualityScore": 0.98359375,
+        "ResourceRatio": 1.0,
+        "CPRI": 0.98359375,
+        "CPRI_over_native": 1.0
+      },
+      "Google Method": {
+        "planned": 4,
+        "delivered": 4,
+        "DCR": 1.0,
+        "APS": 0.953125,
+        "NDER_fatal_delivered": 0.0,
+        "NDER_fatal_planned": 0.0,
+        "TPD": 8913.75,
+        "known_tokens": 35655,
+        "unknown_billing": 0,
+        "missing_usage": 0,
+        "timeouts": 0,
+        "failures": 0,
+        "failure_types": {},
+        "P50_sec": 51.327858567237854,
+        "P95_sec": 130.0614197254181,
+        "QualityScore": 0.98359375,
+        "ResourceRatio": 1.2175104391629887,
+        "CPRI": 0.8078729498830407,
+        "CPRI_over_native": 0.8213481936856967
+      },
+      "B0_vs": {
+        "Native": {
+          "planned": 4,
+          "counts": {
+            "disagreement": 1,
+            "tie": 1,
+            "win": 2
+          },
+          "OSWR_ITT": 0.625,
+          "SCR": 0.75,
+          "SCR_resolved": 0.75,
+          "unresolved_rate": 0.0,
+          "missing_rate": 0.0
+        },
+        "Google Method": {
+          "planned": 4,
+          "counts": {
+            "tie": 1,
+            "win": 2,
+            "loss": 1
+          },
+          "OSWR_ITT": 0.625,
+          "SCR": 1.0,
+          "SCR_resolved": 1.0,
+          "unresolved_rate": 0.0,
+          "missing_rate": 0.0
+        }
+      }
+    },
+    "gpt-6.2-astra": {
+      "B0": {
+        "planned": 4,
+        "delivered": 3,
+        "DCR": 0.75,
+        "APS": 0.703125,
+        "NDER_fatal_delivered": 0.0,
+        "NDER_fatal_planned": 0.0,
+        "TPD": 18678.333333333332,
+        "known_tokens": 56035,
+        "unknown_billing": 0,
+        "missing_usage": 0,
+        "timeouts": 0,
+        "failures": 1,
+        "failure_types": {
+          "exit_not_passed": 1
+        },
+        "P50_sec": 41.888038992881775,
+        "P95_sec": 226.00815796852112,
+        "QualityScore": 0.79609375,
+        "ResourceRatio": 5.465102034256114,
+        "CPRI": 0.14566859776998853,
+        "CPRI_over_native": 0.14898189299439513
+      },
+      "Native": {
+        "planned": 4,
+        "delivered": 4,
+        "DCR": 1.0,
+        "APS": 0.9364583333333334,
+        "NDER_fatal_delivered": 0.0,
+        "NDER_fatal_planned": 0.0,
+        "TPD": 2595.0,
+        "known_tokens": 10380,
+        "unknown_billing": 0,
+        "missing_usage": 0,
+        "timeouts": 0,
+        "failures": 0,
+        "failure_types": {},
+        "P50_sec": 18.640068888664246,
+        "P95_sec": 90.37479400634766,
+        "QualityScore": 0.9777604166666667,
+        "ResourceRatio": 1.0,
+        "CPRI": 0.9777604166666667,
+        "CPRI_over_native": 1.0
+      },
+      "Google Method": {
+        "planned": 4,
+        "delivered": 4,
+        "DCR": 1.0,
+        "APS": 0.953125,
+        "NDER_fatal_delivered": 0.0,
+        "NDER_fatal_planned": 0.0,
+        "TPD": 2625.25,
+        "known_tokens": 10501,
+        "unknown_billing": 0,
+        "missing_usage": 0,
+        "timeouts": 0,
+        "failures": 0,
+        "failure_types": {},
+        "P50_sec": 18.45463716983795,
+        "P95_sec": 94.80322790145874,
+        "QualityScore": 0.98359375,
+        "ResourceRatio": 1.0040952654040212,
+        "CPRI": 0.9795821013101064,
+        "CPRI_over_native": 1.0018631196481138
+      },
+      "B0_vs": {
+        "Native": {
+          "planned": 4,
+          "counts": {
+            "tie": 3,
+            "missing_B0": 1
+          },
+          "OSWR_ITT": 0.375,
+          "SCR": 0.75,
+          "SCR_resolved": 1.0,
+          "unresolved_rate": 0.0,
+          "missing_rate": 0.25
+        },
+        "Google Method": {
+          "planned": 4,
+          "counts": {
+            "tie": 2,
+            "missing_B0": 1,
+            "disagreement": 1
+          },
+          "OSWR_ITT": 0.25,
+          "SCR": 0.5,
+          "SCR_resolved": 0.6666666666666666,
+          "unresolved_rate": 0.0,
+          "missing_rate": 0.25
+        }
+      }
+    },
+    "kimi-k3.1-pro": {
+      "B0": {
+        "planned": 4,
+        "delivered": 4,
+        "DCR": 1.0,
+        "APS": 0.8541666666666666,
+        "NDER_fatal_delivered": 0.0,
+        "NDER_fatal_planned": 0.0,
+        "TPD": 17503.0,
+        "known_tokens": 70012,
+        "unknown_billing": 0,
+        "missing_usage": 0,
+        "timeouts": 0,
+        "failures": 0,
+        "failure_types": {},
+        "P50_sec": 188.276127576828,
+        "P95_sec": 831.4042081832886,
+        "QualityScore": 0.9489583333333333,
+        "ResourceRatio": 1.9430423092558773,
+        "CPRI": 0.4883878898636818,
+        "CPRI_over_native": 0.4993103027360325
+      },
+      "Native": {
+        "planned": 4,
+        "delivered": 4,
+        "DCR": 1.0,
+        "APS": 0.9375,
+        "NDER_fatal_delivered": 0.0,
+        "NDER_fatal_planned": 0.0,
+        "TPD": 7361.75,
+        "known_tokens": 29447,
+        "unknown_billing": 0,
+        "missing_usage": 0,
+        "timeouts": 0,
+        "failures": 0,
+        "failure_types": {},
+        "P50_sec": 165.72414243221283,
+        "P95_sec": 259.23274397850037,
+        "QualityScore": 0.978125,
+        "ResourceRatio": 1.0,
+        "CPRI": 0.978125,
+        "CPRI_over_native": 1.0
+      },
+      "Google Method": {
+        "planned": 4,
+        "delivered": 4,
+        "DCR": 1.0,
+        "APS": 0.9208333333333334,
+        "NDER_fatal_delivered": 0.0,
+        "NDER_fatal_planned": 0.0,
+        "TPD": 6912.75,
+        "known_tokens": 27651,
+        "unknown_billing": 0,
+        "missing_usage": 0,
+        "timeouts": 0,
+        "failures": 0,
+        "failure_types": {},
+        "P50_sec": 168.63132309913635,
+        "P95_sec": 218.6532690525055,
+        "QualityScore": 0.9722916666666667,
+        "ResourceRatio": 0.9664956945066319,
+        "CPRI": 1.0059968939261479,
+        "CPRI_over_native": 1.028495227017148
+      },
+      "B0_vs": {
+        "Native": {
+          "planned": 4,
+          "counts": {
+            "tie": 1,
+            "loss": 1,
+            "win": 1,
+            "disagreement": 1
+          },
+          "OSWR_ITT": 0.375,
+          "SCR": 0.75,
+          "SCR_resolved": 0.75,
+          "unresolved_rate": 0.0,
+          "missing_rate": 0.0
+        },
+        "Google Method": {
+          "planned": 4,
+          "counts": {
+            "tie": 2,
+            "loss": 1,
+            "win": 1
+          },
+          "OSWR_ITT": 0.5,
+          "SCR": 1.0,
+          "SCR_resolved": 1.0,
+          "unresolved_rate": 0.0,
+          "missing_rate": 0.0
+        }
+      }
+    },
+    "overall": {
+      "B0": {
+        "planned": 20,
+        "delivered": 16,
+        "DCR": 0.8,
+        "APS": 0.73625,
+        "NDER_fatal_delivered": 0.0,
+        "NDER_fatal_planned": 0.0,
+        "TPD": null,
+        "known_tokens": 390663,
+        "unknown_billing": 1,
+        "missing_usage": 1,
+        "timeouts": 0,
+        "failures": 4,
+        "failure_types": {
+          "invalid_exit": 1,
+          "disconnected": 1,
+          "truncated": 1,
+          "exit_not_passed": 1
+        },
+        "P50_sec": 132.02467560768127,
+        "P95_sec": 549.4719710350037,
+        "QualityScore": 0.8276875,
+        "ResourceRatio": null,
+        "CPRI": 0,
+        "CPRI_over_native": null
+      },
+      "Native": {
+        "planned": 20,
+        "delivered": 19,
+        "DCR": 0.95,
+        "APS": 0.8829166666666667,
+        "NDER_fatal_delivered": 0.0,
+        "NDER_fatal_planned": 0.0,
+        "TPD": null,
+        "known_tokens": 120048,
+        "unknown_billing": 1,
+        "missing_usage": 1,
+        "timeouts": 0,
+        "failures": 1,
+        "failure_types": {
+          "disconnected": 1
+        },
+        "P50_sec": 69.73591136932373,
+        "P95_sec": 203.5621519088745,
+        "QualityScore": 0.9390208333333333,
+        "ResourceRatio": null,
+        "CPRI": 0,
+        "CPRI_over_native": null
+      },
+      "Google Method": {
+        "planned": 20,
+        "delivered": 19,
+        "DCR": 0.95,
+        "APS": 0.9029166666666667,
+        "NDER_fatal_delivered": 0.0,
+        "NDER_fatal_planned": 0.0,
+        "TPD": null,
+        "known_tokens": 142039,
+        "unknown_billing": 1,
+        "missing_usage": 1,
+        "timeouts": 0,
+        "failures": 1,
+        "failure_types": {
+          "disconnected": 1
+        },
+        "P50_sec": 62.664008021354675,
+        "P95_sec": 218.6532690525055,
+        "QualityScore": 0.9460208333333333,
+        "ResourceRatio": null,
+        "CPRI": 0,
+        "CPRI_over_native": null
+      },
+      "B0_vs": {
+        "Native": {
+          "planned": 20,
+          "counts": {
+            "win": 5,
+            "missing_B0": 4,
+            "disagreement": 3,
+            "tie": 5,
+            "loss": 2,
+            "missing_opponent": 1
+          },
+          "OSWR_ITT": 0.425,
+          "SCR": 0.6,
+          "SCR_resolved": 0.8,
+          "unresolved_rate": 0.0,
+          "missing_rate": 0.25
+        },
+        "Google Method": {
+          "planned": 20,
+          "counts": {
+            "tie": 7,
+            "win": 4,
+            "missing_B0": 3,
+            "loss": 4,
+            "missing_both": 1,
+            "disagreement": 1
+          },
+          "OSWR_ITT": 0.375,
+          "SCR": 0.75,
+          "SCR_resolved": 0.9375,
+          "unresolved_rate": 0.0,
+          "missing_rate": 0.2
+        }
+      }
+    }
+  }
+}
