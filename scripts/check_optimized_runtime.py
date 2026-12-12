@@ -19,6 +19,9 @@ sys.path.insert(0, scripts)
 from eval_controls import fixed_inputs
 fixed_inputs(int(sequence))
 sys.argv = sys.argv[4:]
+if sys.argv[1] == "check-draft":
+    import verify_draft
+    verify_draft.perf_counter = iter((1.0, 1.001)).__next__
 if sys.argv[1] == "check-updates":
     import release_updates
     release_updates.fetch_log = lambda url: "## v1.0 - 2026-01-01\\nRelease body.\\n"

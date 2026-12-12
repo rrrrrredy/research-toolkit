@@ -23,23 +23,27 @@ REVIEW = {"task": "case", "evidence_paths": [], "domains": ["shipment and financ
 ENV = dict(os.environ, PYTHONDONTWRITEBYTECODE="1",
            RESEARCH_TOOLKIT_REVIEW_CONFIG="", RESEARCH_TOOLKIT_REVIEW_BACKEND="")
 
-# Keep the real release comparison and CLI. Supply a dated page and clock locally.
-OFFLINE_RELEASE = """
+# Keep the real CLI and exact output comparisons. Fix only the page and clock inputs.
+OFFLINE_CLOCK = """
 import runpy, sys
 from pathlib import Path
 sys.argv = sys.argv[1:]
 sys.path.insert(0, str(Path(sys.argv[0]).parent))
-import release_updates
-release_updates.now = lambda: "2026-01-02T00:00:00Z"
-release_updates.fetch_log = lambda url: "## v1.0 - 2026-01-01\\nRelease body.\\n"
+if sys.argv[1] == "check-draft":
+    import verify_draft
+    verify_draft.perf_counter = iter((1.0, 1.001)).__next__
+else:
+    import release_updates
+    release_updates.now = lambda: "2026-01-02T00:00:00Z"
+    release_updates.fetch_log = lambda url: "## v1.0 - 2026-01-01\\nRelease body.\\n"
 runpy.run_path(sys.argv[0], run_name="__main__")
 """
 
 
 def cli(script, *arguments, request=None, expected_exit=0, cwd=None, packaged=False):
     command = [sys.executable, "-B", "-X", "utf8"]
-    if arguments[0] == "check-updates":
-        command.extend(["-c", OFFLINE_RELEASE])
+    if arguments[0] in ("check-updates", "check-draft"):
+        command.extend(["-c", OFFLINE_CLOCK])
     command.extend([str((PACKAGED if packaged else SCRIPTS) / script), *map(str, arguments)])
     if isinstance(request, dict):
         request = json.dumps(request, ensure_ascii=False).encode("utf-8")

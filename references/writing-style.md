@@ -13,21 +13,25 @@ Write for the intended reader. Say what happened, who reported it and how it cha
 
 ## Structure
 
-Choose the order that makes the argument clear. A short section can settle a difficult question. A long section may contain only a list of facts. If readers have to infer the connection between two sections, explain it where the decision turns. For cross-topic synthesis see [assembly](research-workflow.md#9-assembly).
+Choose the order that makes the argument clear. A short section can settle a difficult question. Explain links between sections where they change the decision. For cross-topic synthesis see [assembly](research-workflow.md#9-assembly).
 
 ## Length And Decision Usefulness
 
-When the task sets a length limit or asks for a count, measure the final text in the agreed units and state the count and scope. If the counting convention is open, explain the one used. Trim repeated background before cutting reasoning.
+If a limit or count is requested, measure the final text in the agreed units. State the count, scope and any convention you chose. Cut repeated background before reasoning.
 
 For a decision, compare the options against all current constraints. Explain what would change the recommendation. If an action plan is requested, make the first step feasible given the people, time and resources available. Ground any proposed threshold in baseline performance, risk or service needs. Distinguish a proposed target from an observed result.
 
 ## Cut Redundancy, Preserve Relationships
 
-Keep terms stable when they refer to the same thing. If 62% of manual edits lack a reason code, that figure says nothing about the share of all tasks edited. Preserve the population, unit and direction of a measure across text, tables and summaries.
+Keep terms stable. If 62% of manual edits lack a reason code, that tells us nothing about the share of all tasks edited.
 
-In a revision, correct the affected claim and follow its implications. Keep unaffected findings, attribution and working links. A useful caveat identifies what changes under which condition. Repeated assurances that a conclusion has limits can usually go.
+Revise a claim and its consequences together. Preserve unaffected findings, attribution and working links. Say which conditions change the answer. Cut repeated caveats.
 
-Avoid padding for a count or score and remeasure the text after targeted edits when length is specified. Keep growth forecasts distinct from actual demand or observed facts and mark missing measurements as unknown.
+Avoid padding. Recheck length limits after edits. Separate forecasts from observed demand and mark missing measurements as unknown.
+
+## Before Independent Review
+
+As you draft and revise, cross-check key figures, units, denominators, signs and equality at cutoffs across prose, tables and summary against `analysis/calc_ledger.jsonl`. Run `check-draft` or `verify_draft.py` offline at no model cost. Fix formatting, arithmetic, boundary errors and repeated paragraphs. State what the supplied sources cannot cover separately from unverified inferences.
 
 <!-- /method:writing -->
 

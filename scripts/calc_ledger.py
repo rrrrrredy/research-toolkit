@@ -56,17 +56,20 @@ def receipt(root, entry):
     return row
 
 
-def read_rows(root):
+def read_rows(root, *, numbered=False):
     path = confined(root, LEDGER)
     if not path.exists():
         return "", [], []
-    text = path.read_bytes().decode("utf-8")
+    # Keep line boundaries even if one receipt has damaged UTF-8.
+    text = path.read_bytes().decode("utf-8", errors="surrogateescape")
     lines = text.removesuffix("\n").split("\n") if text else []
     rows, errors, seen = [], [], set()
     if text and not text.endswith("\n"):
         errors.append("Incomplete final ledger line.")
     for number, line in enumerate(lines, 1):
         try:
+            if re.search(r"[\udc80-\udcff]", line):
+                raise ValueError("Invalid UTF-8 in calculation ledger.")
             if not line.lstrip().startswith("{"):
                 raise ValueError("Expected a JSON object.")
             row = parse_json_object(line)
@@ -74,7 +77,7 @@ def read_rows(root):
             if row.keys() != expected.keys() or row["calc_id"] in seen:
                 raise ValueError("Incomplete or duplicate calculation.")
             seen.add(row["calc_id"])
-            rows.append(row)
+            rows.append((number, row) if numbered else row)
         except (ValueError, TypeError, RecursionError, OSError) as exc:
             errors.append(f"Line {number}: {exc}")
     return text, rows, errors
@@ -97,16 +100,16 @@ def record_calculation(root, entry):
         return row["calc_id"]
 
 
-def verify_calc_ledger(root):
+def verify_calc_ledger(root, *, details=False):
     """Check receipts and compare each distinct original once, without creating a lock file."""
     total = fresh = stale = 0
-    errors, hashes = [], {}
+    errors, hashes, stale_rows = [], {}, []
     try:
         root = Path(root).resolve()
         with task_lock(root, read_only=True):
-            text, rows, errors = read_rows(root)
+            text, rows, errors = read_rows(root, numbered=True)
             total = text.count("\n") + int(bool(text) and not text.endswith("\n"))
-            for row in rows:
+            for number, row in rows:
                 material = row["material"]
                 if material is not None:
                     ref = material["ref"]
@@ -115,8 +118,14 @@ def verify_calc_ledger(root):
                         hashes[ref] = raw_sha256(path) if path.is_file() else None
                     if hashes[ref] != material["sha256"]:
                         stale += 1
+                        if details:
+                            stale_rows.append(dict(line=number, calc_id=row["calc_id"], ref=ref,
+                                                   expected_sha256=material["sha256"], actual_sha256=hashes[ref]))
                         continue
                 fresh += 1
     except (ValueError, OSError) as exc:
         errors.append(str(exc))
-    return dict(ok=not errors and not stale, total=total, fresh=fresh, stale=stale, errors=errors)
+    result = dict(ok=not errors and not stale, total=total, fresh=fresh, stale=stale, errors=errors)
+    if details:
+        result["stale_rows"] = stale_rows
+    return result

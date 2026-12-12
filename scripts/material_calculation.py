@@ -28,7 +28,7 @@ def table_divider(line):
     return "|" in line and all(re.fullmatch(r":?-{3,}:?", cell) for cell in markdown_cells(line))
 
 
-def markdown_structure(text):
+def markdown_structure(text, *, locations=False):
     lines = text.splitlines()
     headings, tables = [], []
     fence = None
@@ -49,21 +49,22 @@ def markdown_structure(text):
             headings.append(re.sub(r"[ \t]+#+[ \t]*$", "", heading[1]).strip())
         elif "|" in line and i < len(lines) and table_divider(lines[i]):
             headers = markdown_cells(line)
-            if len(headers) == len(markdown_cells(lines[i])):
+            header_line, divider_width = i, len(markdown_cells(lines[i]))
+            if locations or len(headers) == divider_width:
                 i += 1
                 rows = []
                 while i < len(lines) and "|" in lines[i] and not re.match(r"^ {0,3}(?:#|\x60{3}|~{3})", lines[i]):
                     rows.append(markdown_cells(lines[i]))
                     i += 1
-                tables.append((headers, rows))
+                tables.append((header_line, divider_width, headers, rows) if locations else (headers, rows))
         elif line.strip() and i < len(lines) and re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", lines[i]):
             headings.append(line.strip())
             i += 1
     return headings, tables
 
 
-def draft_structure(text):
-    headings, tables = markdown_structure(text)
+def draft_structure(text, *, parsed=None):
+    headings, tables = markdown_structure(text) if parsed is None else parsed
     return {"nonspace_chars": sum(not char.isspace() for char in text),
             "count_basis": "Unicode code points excluding whitespace, including punctuation and Markdown",
             "headings": headings,

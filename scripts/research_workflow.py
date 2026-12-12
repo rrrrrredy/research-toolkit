@@ -12,6 +12,7 @@ import tempfile
 from functools import wraps
 
 import cli_spec
+from draft_prose import PRIVATE_CITATION, prose_lines, repeated_paragraphs, without_inline_code
 from task_lock import task_lock
 from run_observation import now, record_event
 from task_context import (current_work, runtime_identity, require_current_artifact,
@@ -52,7 +53,7 @@ def task_operation(function):
     @wraps(function)
     def locked(workspace, task, *args, **kwargs):
         root = task_root(workspace, task, create=function.__name__ == "start")
-        with task_lock(root):
+        with task_lock(root, read_only=function.__name__ == "check_draft"):
             return function(workspace, task, *args, **kwargs)
     return locked
 
@@ -481,65 +482,10 @@ def content_review_summary(reviews: dict, rows: list[dict], artifact_hash: str) 
             "reviewer_contexts": [r["execution_id"] for r in reviews.values()]}
 
 
-def prose_lines(report: str) -> list[str]:
-    """Mask code blocks while retaining original prose and line positions."""
-    fence = None
-    fence_indent = 0
-    fence_marker = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
-    item_indents = []
-    paragraph = False
-    prose = []
-    for line in report.splitlines(keepends=True):
-        expanded = line.expandtabs(4)
-        indent = len(expanded) - len(expanded.lstrip(" "))
-        if not line.strip():
-            prose.append("\n" if fence else line)
-            paragraph = False
-            continue
-        if fence and indent < fence_indent:
-            fence = None  # A list-scoped fence ends when its containing item ends.
-        if fence:
-            marker = fence_marker.match(expanded[fence_indent:])
-            if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not marker[2].strip():
-                fence = None
-            prose.append("\n")
-            paragraph = False
-            continue
-
-        while item_indents and indent < item_indents[-1]:
-            item_indents.pop()
-        base = item_indents[-1] if item_indents else 0
-        body = expanded[base:]
-        # CommonMark measures indented code from the current item's content column.
-        while item := re.match(r"^( {0,3}(?:[-+*]|\d{1,9}[.)]))( +|(?=\r?$))", body):
-            if re.fullmatch(r" {0,3}([-*_])(?: *\1){2,} *", body.rstrip("\r\n")):
-                break  # A thematic break takes precedence over list markers.
-            padding = len(item[2])
-            base += len(item[1]) + (padding if 1 <= padding <= 4 else 1)
-            item_indents.append(base)
-            body = expanded[base:]
-            paragraph = False
-        marker = fence_marker.match(body)
-        if marker and (marker[1][0] != "`" or "`" not in marker[2]):
-            fence = marker[1]
-            fence_indent = base
-            prose.append("\n")
-            paragraph = False
-        elif body.startswith("    ") and not paragraph:
-            # Indented code starts at a block boundary, not midway through a paragraph.
-            prose.append("\n")
-        else:
-            prose.append(line)
-            paragraph = bool(body.strip()) and not re.match(r"^ {0,3}(?:#{1,6}(?:\s|$)|(?:[-*_]\s*){3,}$)", body)
-    return prose
-
-
 def citation_export_warnings(report: str) -> list[str]:
     """Flag known private chat citations in prose, leaving code examples alone."""
-    # Backtick-delimited examples can span lines. Preserve line numbers in warnings.
-    text = re.sub(r"(`+)(?!`)([\s\S]*?)(?<!`)\1(?!`)",
-                  lambda match: "\n" * match[0].count("\n"), "".join(prose_lines(report)))
-    matches = list(re.finditer(r"\ue200(?:cite|filecite|filenavlist)\ue202[^\ue201\n]*\ue201", text))
+    text = without_inline_code(prose_lines(report))
+    matches = list(PRIVATE_CITATION.finditer(text))
     if not matches:
         return []
     lines = sorted({text.count("\n", 0, match.start()) + 1 for match in matches})
@@ -551,33 +497,11 @@ def citation_export_warnings(report: str) -> list[str]:
 
 def repeated_paragraph_warnings(report: str) -> list[str]:
     """Locate exact repeated prose only; do not infer padding or remove text."""
-    from record_changes import paragraph_span, repeated_text_positions
-
     lines = [line.rstrip("\r\n") for line in prose_lines(report)]
-    blocks, locations = [], []
-    heading = "(before first heading)"
-    index = 0
-    while index < len(lines):
-        line = lines[index]
-        if line.startswith("#"):
-            heading = line.lstrip("# ")
-            index += 1
-        elif not line.strip():
-            index += 1
-        else:
-            start, end = paragraph_span(lines, index)
-            block = lines[start:end + 1]
-            # Tables, lists, block quotes and reference definitions are not prose paragraphs.
-            if not any("|" in row or re.match(
-                    r"^\s*(?:>|[-+*]\s|\d+[.)]\s|\[[^\]]+\]:|(?:[-*_]\s*){3,}$|=+\s*$)", row)
-                    for row in block):
-                blocks.append("\n".join(block))
-                locations.append(f"{heading} (lines {start + 1}-{end + 1})")
-            index = end + 1
     warnings = []
-    for text, indices in repeated_text_positions(blocks).items():
-        warnings.append(f"Repeated paragraph warning: {len(indices)} identical occurrences at "
-                        + "; ".join(locations[i] for i in indices)
+    for text, locations in repeated_paragraphs(lines):
+        warnings.append(f"Repeated paragraph warning: {len(locations)} identical occurrences at "
+                        + "; ".join(f"{heading} (lines {start}-{end})" for heading, start, end in locations)
                         + "\nOriginal paragraph:\n" + text)
     return warnings
 
@@ -626,12 +550,14 @@ def check_draft(workspace: Path, task: str, artifact="final.md") -> dict:
                        "match the agreed requirement, then update only those rows in state/requirements.jsonl to "
                        f"satisfied with evidence citing {artifact}, the measured count and scope. "
                        "This check has not changed their status. Resolve any other listed errors, then run check-draft again. Preserve evaluation originals.")
+    from verify_draft import compact_preflight, verify_draft
+    preflight = verify_draft(report, root=root, artifact=artifact, mode="observe")
     return {"ok": not errors, "scope": "draft_record_and_length_checks",
             "artifact": artifact, "artifact_sha256": artifact_hash, "counts": counts,
             "count_scope": "whole_artifact_including_markup_and_references", "length_checks": checks,
             "errors": errors, "warnings": warnings, "semantic_quality": "not_assessed",
             "delivery_status": "not_assessed",
-            "next_action": next_action}
+            "next_action": next_action, "preflight": compact_preflight(preflight)}
 
 
 

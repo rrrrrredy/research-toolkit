@@ -33,6 +33,7 @@ CHECKS = (
     'scripts/check_research_workflow.py',
     'scripts/check_cli_workflow_contract.py',
     'scripts/check_draft_contract.py',
+    'scripts/check_verify_draft.py',
     'scripts/check_record_workflow.py',
     'scripts/check_task_continuity.py',
     'scripts/check_release_updates.py',

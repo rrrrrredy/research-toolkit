@@ -1,0 +1,485 @@
+#!/usr/bin/env python3
+"""Read-only draft observations. Table indexes start at zero, manuscript lines at one."""
+from __future__ import annotations
+
+import argparse
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from decimal import Context, Decimal, ROUND_CEILING, ROUND_FLOOR, localcontext
+import json
+from pathlib import Path
+import re
+import sys
+from time import perf_counter
+import unicodedata
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+
+from anchor_diagnostics import anchor_checks
+from calc_ledger import LEDGER, verify_calc_ledger
+from check_delivery import inspect_csv_text
+from draft_prose import PRIVATE_CITATION, prose_lines, repeated_paragraphs, without_inline_code
+from material_calculation import draft_structure, markdown_structure
+from task_storage import safe_path
+
+RULE_VERSION = "p2-v1"
+PLACEHOLDER = re.compile(r"(?<!\w)(?:TODO|TBD)(?!\w)|\[待补充\]|\{\{[^{}\n]+\}\}")
+REFERENCE = re.compile(r"\[((?:S|CP)\d+)\](?!\(|:)")
+TOTAL = {"合计", "总计", "total", "sum"}
+NON_ADDITIVE = re.compile(r"率|比例|占比|均值|平均|人均|增速|增长|同比|环比|单价|指数|倍数|年份|编号|中位数|"
+                          r"\b(?:rate|ratio|mean|average|avg|growth|percent\w*|index|per|price|median|year|id)\b")
+UNITS = r"个百分点|百分點|percentage points?|pp|%|亿美元|万美元|美元|亿元|万元|元|万人|人|件|台|吨|kg|usd|cny|万|亿"
+HEADER_UNIT = re.compile(rf"(?:\s*\(|\s+|(?<=[\u4e00-\u9fff])|(?=%))({UNITS})\)?$")
+NUMBER = re.compile(rf"([+$¥-]{{0,2}})((?:[0-9]{{1,3}}(?:,[0-9]{{3}})+|[0-9]+)(?:\.[0-9]+)?)\s*({UNITS})?")
+RANGE = re.compile(r"\d\s*(?:%|万元|亿元|元)?\s*(?:[-–—~至到]|\.\.)\s*[+-]?\d")
+APPROX = re.compile(r"^(?:大?约|近|[~≈<>≤≥]|about\b|approx\b)")
+UNIT_NAMES = {"个百分点": "pp", "百分點": "pp", "percentage points": "pp", "percentage point": "pp",
+              "$": "usd", "美元": "usd", "¥": "元", "cny": "元"}
+METRIC = re.compile(r"缺失率|完整率|missing(?:ness)? rate|completeness(?: rate)?|completion rate")
+CAP = {"cap", "limit", "budget", "budget cap", "上限", "预算上限", "限额", "预算"}
+ACTUAL = {"current", "actual", "used", "current cost", "cost", "当前", "当前值", "当前支出", "实际", "实际值", "支出", "成本"}
+PRIOR = {"prior", "previous", "base", "baseline", "previous period", "上期", "基期", "原值"}
+CURRENT = {"current", "current period", "本期", "当期", "当前", "现值"}
+REVENUE = {"revenue", "income", "收入", "营收"}
+COST = {"cost", "costs", "成本"}
+HEADROOM = {"headroom", "budget headroom", "余量", "预算余量", "剩余额度"}
+NET = {"net", "net amount", "净额"}
+DIFFERENCE = {"difference", "差额", "差值"}
+CHANGE = {"change", "delta", "变化", "变动", "变化值", "增减", "增减额", "变化量", "变动值"}
+RELATIVE = {"relative change", "growth", "growth rate", "percent change", "percentage change",
+            "变化率", "增长率", "增幅", "相对变化", "相对变化率", "相对增幅", "同比增速"}
+
+
+def normalize(text):
+    return unicodedata.normalize("NFKC", text).strip(" *\t").casefold().replace("−", "-")
+
+
+def heading(raw):
+    name = normalize(raw)
+    if name in {"pp", "%", "个百分点"}:
+        unit = UNIT_NAMES.get(name, name)
+        return unit, unit
+    match = HEADER_UNIT.search(name)
+    if match:
+        name, unit = name[:match.start()].strip(), match[1]
+    else:
+        unit = ""
+    return name, UNIT_NAMES.get(unit, unit)
+
+
+def metric(name):
+    match = METRIC.search(name)
+    if match:
+        return "missing" if match[0].startswith(("缺失", "missing")) else "complete"
+    return ""
+
+
+def decimal_text(value):
+    text = format(value, "f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+class Unsupported(ValueError):
+    """A table has insufficient evidence for this calculation."""
+
+
+@dataclass(frozen=True)
+class Cell:
+    value: Decimal
+    unit: str
+
+    @property
+    def interval(self):
+        radius = Decimal("0.5").scaleb(self.value.as_tuple().exponent)
+        return self.value - radius, self.value + radius
+
+
+def cell(raw, header_unit):
+    text = normalize(raw)
+    if RANGE.search(text):
+        raise Unsupported("range")
+    if APPROX.search(text):
+        raise Unsupported("approximation")
+    match = NUMBER.fullmatch(text)
+    if not match or len(match[2]) > 40:
+        raise Unsupported("non_numeric_or_unknown_unit")
+    prefix, digits, suffix = match.groups()
+    sign = prefix.strip("$¥")
+    if sign not in ("", "-", "+") or len(prefix) - len(sign) > 1:
+        raise Unsupported("invalid_number")
+    units = {UNIT_NAMES.get(u, u) for u in (prefix.strip("+-"), suffix, header_unit) if u}
+    if len(units) > 1:
+        raise Unsupported("mixed_units")
+    return Cell(Decimal(sign + digits.replace(",", "")), next(iter(units), ""))
+
+
+def bounds(kind, inputs):
+    if kind == "total":
+        return tuple(sum(column) for column in zip(*(x.interval for x in inputs)))
+    (low, high), (base_low, base_high) = (x.interval for x in inputs)
+    if kind == "relative_change":
+        if base_low <= 0:
+            raise Unsupported("nonpositive_or_uncertain_base")
+        # Round lower endpoints down and upper endpoints up even for recurring ratios.
+        with localcontext() as ctx:
+            ctx.rounding = ROUND_FLOOR
+            minimum = min((low - b) * 100 / b for b in (base_low, base_high))
+            ctx.rounding = ROUND_CEILING
+            maximum = max((high - b) * 100 / b for b in (base_low, base_high))
+        return minimum, maximum
+    return low - base_high, high - base_low
+
+
+def arithmetic(kind, inputs, output, **position):
+    if len({x.unit for x in inputs}) != 1:
+        raise Unsupported("mixed_units")
+    unit = inputs[0].unit
+    if kind == "relative_change":
+        if output.unit != "%":
+            raise Unsupported("ambiguous_relative_scale")
+    elif kind == "percentage_points":
+        if unit != "%" or output.unit != "pp":
+            raise Unsupported("ambiguous_percentage_scale")
+    elif unit != output.unit:
+        raise Unsupported("mixed_units")
+    low, high = bounds(kind, inputs)
+    actual_low, actual_high = output.interval
+    if actual_high < low or actual_low > high:
+        return dict(rule=kind, **position, unit=output.unit, observed=str(output.value),
+                    expected_interval=[decimal_text(low), decimal_text(high)],
+                    observed_interval=[decimal_text(actual_low), decimal_text(actual_high)])
+
+
+def relation(columns, target, unit):
+    """Resolve exactly one ordered pair. Never choose operands by column order."""
+    name, _ = columns[target]
+    subject = metric(name)
+    label = METRIC.sub("", name).strip(" ()")
+    pairs = []
+    if label in HEADROOM | DIFFERENCE:
+        pairs.append(("headroom", CAP, ACTUAL))
+    if label in NET | DIFFERENCE:
+        pairs.append(("net", REVENUE, COST))
+    if label in CHANGE | RELATIVE | DIFFERENCE or label in ("pp", "%") or (not label and unit == "pp"):
+        kind = "percentage_points" if unit == "pp" or label == "pp" else (
+            "relative_change" if unit == "%" or label in RELATIVE else "change")
+        pairs.append((kind, CURRENT, PRIOR))
+    if not pairs:
+        return None
+
+    def positions(names):
+        return [i for i, (title, _) in enumerate(columns) if i != target
+                and METRIC.sub("", title).strip(" ()") in names
+                and (not subject or not metric(title) or metric(title) == subject)]
+
+    match = None
+    for kind, left, right in pairs:
+        lhs, rhs = positions(left), positions(right)
+        if not lhs or not rhs:
+            continue
+        if match or len(lhs) != 1 or len(rhs) != 1:
+            raise Unsupported("ambiguous_operands")
+        a, b = lhs[0], rhs[0]
+        metrics = {metric(columns[i][0]) for i in (a, b)} - {""}
+        if len(metrics) > 1:
+            raise Unsupported("incompatible_metrics")
+        match = kind, a, b
+    return match
+
+
+def table_checks(index, table, findings, skipped, facts):
+    first, width, headers, rows = table
+    columns = [heading(raw) for raw in headers]
+    names = [title for title, _ in columns]
+    checked = 0
+    initial = len(skipped)
+
+    def position(line, col):
+        return dict(table_index=index, line=line, column=headers[col], column_index=col)
+
+    def skip(reason, line=first, col=0):
+        skipped.append(dict(reason=str(reason), **position(line, col)))
+
+    def verify(kind, inputs, result, line, col):
+        nonlocal checked
+        error = arithmetic(kind, inputs, result, **position(line, col))
+        checked += 1
+        if error:
+            findings.append(error)
+        return not error
+
+    if not headers or width != len(headers):
+        skip("column_mismatch", first + 1)
+        return 0
+    for n, row in enumerate(rows, first + 2):
+        if len(row) != width:
+            skip("column_mismatch", n)
+            return 0
+
+    totals = [i for i, row in enumerate(rows) if normalize(row[0]) in TOTAL]
+    if totals:
+        if totals != [len(rows) - 1] or len(rows) < 2 or any(
+                normalize(row[0]) in {"小计", "subtotal", "其中", "其中:"} for row in rows):
+            skip("ambiguous_total_scope")
+        else:
+            unit_columns = [i for i, label in enumerate(names) if label in {"单位", "unit", "units"}]
+            units = {normalize(row[i]) for row in rows for i in unit_columns if row[i].strip()}
+            for col in range(1, width):
+                name, unit = columns[col]
+                if col in unit_columns:
+                    continue
+                if len(units) > 1:
+                    skip("mixed_units", first, col)
+                    continue
+                if not name:
+                    skip("unknown_header", first, col)
+                    continue
+                line = first
+                try:
+                    values = []
+                    for line, row in enumerate(rows, first + 2):
+                        values.append(cell(row[col], unit))
+                    if NON_ADDITIVE.search(name) or any(x.unit in ("%", "pp") for x in values):
+                        skip("non_additive", first, col)
+                        continue
+                    verify("total", values[:-1], values[-1], line, col)
+                except Unsupported as exc:
+                    skip(exc, line, col)
+
+    labels = {"对象", "站点", "站", "方案", "名称", "项目", "指标", "site", "option", "name", "item", "metric"}
+    identity = next((i for i, name in enumerate(names) if name in labels - {"指标", "metric"}), None)
+    indicator = next((i for i, name in enumerate(names) if name in {"指标", "metric"}), None)
+    if identity is None and (names[0] not in CAP | ACTUAL | REVENUE | PRIOR | CURRENT | COST
+                             and not metric(names[0]) and indicator != 0):
+        identity = 0
+    for col, (name, unit) in enumerate(columns):
+        label = METRIC.sub("", name).strip(" ()")
+        if label not in HEADROOM | NET | DIFFERENCE | CHANGE | RELATIVE | {"pp", "%"} and not (
+                not label and unit == "pp"):
+            continue
+        pairs = {}
+        for line, row in enumerate(rows, first + 2):
+            try:
+                result = cell(row[col], unit or ("pp" if label == "pp" else ""))
+                if result.unit not in pairs:
+                    pairs[result.unit] = relation(columns, col, result.unit)
+                pair = pairs[result.unit]
+                subject = metric(name) or (metric(normalize(row[indicator])) if indicator is not None else "")
+                if pair:
+                    kind, left, right = pair
+                    subject = subject or metric(names[left]) or metric(names[right])
+                    inputs = [cell(row[i], columns[i][1]) for i in (left, right)]
+                    if not verify(kind, inputs, result, line, col):
+                        continue
+                else:
+                    skip("unknown_operands", line, col)
+                # A signed change can support a prose comparison even without source operands.
+                if label in HEADROOM or (pair and pair[0] == "headroom"):
+                    subject = "headroom"
+                elif label not in CHANGE | RELATIVE | DIFFERENCE | {"pp", "%", ""}:
+                    continue
+                obj = row[identity] if identity is not None and identity != col else ""
+                if subject and (identity is None or obj) and normalize(obj) not in TOTAL:
+                    facts[(normalize(obj), subject)].append(
+                        dict(object=obj, metric=subject, observed=str(result.value), table_line=line,
+                             table_index=index, column=headers[col]))
+            except Unsupported as exc:
+                skip(exc, line, col)
+
+    if not checked and len(skipped) == initial:
+        for line, row in enumerate(rows, first + 2):
+            for col, raw in enumerate(row):
+                value = normalize(raw)
+                if RANGE.search(value) or APPROX.search(value):
+                    skip("range" if RANGE.search(value) else "approximation", line, col)
+                    return 0
+        skip("unknown_relation")
+    return checked
+
+
+# Only explicit verdicts in prose. Uncertain scopes are left for the reviewer.
+LIMIT_VERDICT = re.compile(
+    r"(?P<within>(?:未|没有|不)(?:超限|超出上限|超过上限|超标|超预算)|"
+    r"合规(?=$|[,，:。 ])|符合(?:上限|要求|规定)|通过(?=$|[,，:。 ]|预算检查|上限检查)|"
+    r"\b(?:within (?:budget|(?:the )?(?:limit|cap))|passes?|compliant)\b)"
+    r"|(?P<over>超限|超出上限|超过上限|超标|超预算|超出预算|(?:余量|差额|额度|预算|资金)不足|"
+    r"[不非]合规|(?:未|不|没有)通过|"
+    r"\b(?:over (?:budget|the cap)|exceeds? (?:the )?(?:cap|limit|budget)|insufficient headroom|fails?)\b)")
+DIRECTIONS = re.compile(r"上升|增加|升高|提高|上涨|下降|降低|减少|下跌|改善|好转|恶化|"
+                        r"\b(?:rose|fell|increased|decreased|improved|worsened)\b")
+INCLUSIVE = re.compile(r"<=|≤|不超过|不得超过|至多|含等号|含上限|\b(?:at most|no more than|inclusive)\b")
+UNCERTAIN = re.compile(r"假设|如果|可能|或许|若|预计|能否|是否|不能|并非|未必|一旦|[?？]|"
+                       r"\b(?:if|may|might|would|could|not|unless|possibly)\b")
+CLAUSES = re.compile(r"[。；;！!\n]|(?<!\d)\.|\.(?!\d)")
+
+
+def verdict(clause, subject, obj):
+    directions = set()
+    if subject == "headroom":
+        # Match whole negated phrases first. "通过调整" and "样本不足" are not limit verdicts.
+        for match in LIMIT_VERDICT.finditer(clause):
+            directions.add(1 if match["within"] else -1)
+        if obj and clause.replace(obj, "").strip(" :") in ("不足", "仍不足"):
+            directions.add(-1)
+    else:
+        for word in DIRECTIONS.findall(clause):
+            if word in ("改善", "好转", "improved", "恶化", "worsened"):
+                up = (subject == "complete") == (word in ("改善", "好转", "improved"))
+            else:
+                up = word in ("上升", "增加", "升高", "提高", "上涨", "rose", "increased")
+            directions.add(1 if up else -1)
+    return directions.pop() if len(directions) == 1 else None
+
+
+def direction_checks(prose, facts, findings, skipped):
+    if not facts:
+        return
+    objects = {obj: re.compile(r"(?<![a-z0-9_])" + re.escape(obj) + r"(?![a-z0-9_])")
+               for obj, _ in facts if obj}
+    clauses = [(line, clause) for line, raw in enumerate(prose, 1)
+               if "|" not in raw and not raw.lstrip().startswith("#")
+               for clause in CLAUSES.split(normalize(raw)) if clause]
+
+    def named_objects(clause):
+        return {obj for obj, pattern in objects.items() if pattern.search(clause)}
+
+    inclusive = [named_objects(clause) for _, clause in clauses
+                 if INCLUSIVE.search(clause) and not METRIC.search(clause) and not UNCERTAIN.search(clause)
+                 and re.search(r"上限|预算|限额|规则|cap\b|budget|limit|rule", clause)]
+    for line, clause in clauses:
+        if not (LIMIT_VERDICT.search(clause) or DIRECTIONS.search(clause) or "不足" in clause):
+            continue
+        named = named_objects(clause)
+        subjects = {metric(m) for m in METRIC.findall(clause)} or {"headroom"}
+        for subject in subjects:
+            candidates = [entry for obj in named or {""} for entry in facts.get((obj, subject), ())]
+            if not candidates:
+                continue
+            entry = candidates[0]
+            obj = normalize(entry["object"])
+            decision = verdict(clause, subject, obj)
+            if (len(candidates) != 1 or len(subjects) != 1 or len(named) > 1 or decision is None
+                    or UNCERTAIN.search(clause) or re.search(r"(?:未|不|没有)(?:下降|上升|改善|提高|恶化)", clause)):
+                skipped.append(dict(reason="ambiguous_claim", table_index=entry["table_index"], line=line))
+                continue
+            value = Decimal(entry["observed"])
+            if value == 0 and subject == "headroom":
+                if decision < 0 and any(not scope or scope == {obj} for scope in inclusive):
+                    findings.append(dict(rule="equality_boundary", line=line, **entry))
+                elif decision < 0:
+                    skipped.append(dict(reason="unclear_boundary", table_index=entry["table_index"], line=line))
+            elif value * decision < 0:
+                findings.append(dict(rule="direction_conflict", line=line, **entry))
+
+
+def source_ids(root):
+    name = "data/source_registry.csv"
+    try:
+        path = safe_path(root, name)
+        if not path.is_file():
+            return set()
+        rows, errors = inspect_csv_text(path.read_text(encoding="utf-8-sig"), name, ("source_id",), "source_id")
+        return set() if errors else {row["source_id"].strip() for row in rows}
+    except (OSError, ValueError, RuntimeError):
+        return set()
+
+
+def ledger_checks(root, findings, notes):
+    try:
+        if not safe_path(root, LEDGER).is_file():
+            return None
+        result = verify_calc_ledger(root, details=True)
+    except (ValueError, OSError, RuntimeError):
+        notes.append(dict(rule="ledger_unavailable", file=LEDGER))
+        return None
+    for row in result["stale_rows"]:
+        findings.append(dict(rule="ledger_stale", file=LEDGER, **row))
+    for error in result["errors"]:
+        match = re.match(r"Line (\d+): ", error)
+        if match or error == "Incomplete final ledger line.":
+            line = int(match[1]) if match else result["total"]
+            findings.append(dict(rule="ledger_corrupt", file=LEDGER, line=line, reason=error))
+        else:
+            notes.append(dict(rule="ledger_unavailable", file=LEDGER, reason=error))
+    return result
+
+
+def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode="observe"):
+    """Observe only. No finding here can certify a claim or change delivery eligibility."""
+    start = perf_counter()
+    if mode != "observe":
+        raise ValueError("Only observe mode is supported.")
+    findings, notes, skipped = [], [], []
+    if root is not None:
+        root = Path(root).resolve()
+    ledger = ledger_checks(root, findings, notes) if root else None
+    sources = source_ids(root) if root else set()
+    lines = prose_lines(text)
+    prose = without_inline_code(lines).splitlines()
+    for line, content in enumerate(prose, 1):
+        for rule, pattern in (("private_citation", PRIVATE_CITATION), ("placeholder", PLACEHOLDER)):
+            for match in pattern.finditer(content):
+                findings.append(dict(rule=rule, line=line, column=match.start() + 1))
+        if sources:
+            for ref in sorted(set(REFERENCE.findall(content)) - sources):
+                notes.append(dict(rule="undefined_source", source_id=ref, line=line))
+    for _, locations in repeated_paragraphs([s.rstrip("\r\n") for s in lines]):
+        _, first, last = locations[0]
+        if any(s.strip() for s in prose[first - 1:last]):
+            findings.append(dict(rule="repeated_paragraph", lines=[[a, b] for _, a, b in locations]))
+
+    if anchor_keys is not None:
+        notes.extend(dict(rule="anchor", **row) for row in anchor_checks(text, anchor_keys))
+    headings, tables = markdown_structure("".join(lines), locations=True)
+    facts = defaultdict(list)
+    with localcontext(Context(prec=96)):
+        checked = sum(table_checks(i, table, findings, skipped, facts) for i, table in enumerate(tables))
+        direction_checks(prose, facts, findings, skipped)
+    reasons = dict(Counter(row["reason"] for row in skipped))
+    if reasons:
+        notes.append(dict(rule="unsupported_summary", reasons=reasons))
+    parsed = headings, [(h, rows) for _, width, h, rows in tables if width == len(h)]
+    structure = draft_structure(text, parsed=parsed)
+    counts = dict(tier_a=len(findings), tier_b=len(notes), unsupported=len(skipped),
+                  unsupported_reasons=reasons, checked_cells=checked)
+    return dict(rule_version=RULE_VERSION, mode=mode, artifact=str(artifact), would_block=bool(findings),
+                tier_a=findings, tier_b=notes, unsupported=skipped, counts=counts, structure=structure,
+                calc_ledger=ledger, elapsed_ms=round((perf_counter() - start) * 1000, 3))
+
+
+def compact_preflight(report):
+    """Show at most eight examples per list. Counts always cover the whole draft."""
+    result = {key: report[key] for key in ("rule_version", "mode", "would_block", "elapsed_ms")}
+    for key in ("tier_a", "tier_b", "unsupported"):
+        result[key + "_count"] = report["counts"][key]
+        result[key] = report[key][:8]
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("path", nargs="?", type=Path, help="UTF-8 draft path, or - for stdin")
+    parser.add_argument("--root", type=Path, help="task root for the registry and calculation ledger")
+    parser.add_argument("--artifact", help="task-relative draft when using --root (default final.md)")
+    parser.add_argument("--anchor-keys", type=Path, help="JSON list of anchor definitions")
+    parser.add_argument("--mode", choices=("observe",), default="observe")
+    args = parser.parse_args()
+    try:
+        artifact = args.artifact or "final.md"
+        path = args.path
+        if path is None and args.root is not None:
+            path = safe_path(args.root, artifact)
+        elif path is None and args.artifact:
+            path = Path(args.artifact)
+        text = sys.stdin.read() if path in (None, Path("-")) else path.read_text(encoding="utf-8")
+        keys = json.loads(args.anchor_keys.read_text(encoding="utf-8")) if args.anchor_keys else None
+        report = verify_draft(text, root=args.root, artifact=args.path or artifact,
+                              anchor_keys=keys, mode=args.mode)
+    except (OSError, ValueError, TypeError, KeyError, re.error) as exc:
+        parser.error(str(exc))
+    print(json.dumps(report, ensure_ascii=False, separators=(",", ":")))
+
+
+if __name__ == "__main__":
+    main()
