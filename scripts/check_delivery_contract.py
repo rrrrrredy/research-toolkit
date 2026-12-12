@@ -75,7 +75,11 @@ class DeliveryContractTests(unittest.TestCase):
         self.assertTrue(saved["ok"], saved)
         self.assertTrue(workflow.check_draft(workspace, task)["ok"])
         prepared = workflow.review(workspace, task, [], include_assignment=True)
-        request = prepared["assignments"][0]["assignment"]
+        from host_review import expand_assignment, load_assignment
+        job, = prepared["assignments"]
+        request = expand_assignment(prepared, job)
+        self.assertEqual(request, job["assignment"])
+        self.assertEqual(request, load_assignment(root, job["assignment_ref"]["path"]))
         response = standard_response(request)
         response["requirements"]["R1"] = {"location": "Whole artifact", "basis": "Fewer than 15 words."}
         self.assertTrue(import_standard(workspace, task, prepared, response)["delivery_ready"])

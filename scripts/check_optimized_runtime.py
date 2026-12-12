@@ -6,6 +6,7 @@ import sys
 import tempfile
 
 from check_research_workflow import BRIEF, SyntheticRunner
+from host_review import expand_assignment, load_assignment
 
 SCRIPTS = Path(__file__).resolve().parent
 # Freeze volatile inputs BEFORE hashing. Never mask version, hash or verdict fields.
@@ -48,6 +49,11 @@ def exercise(workspace, optimized):
         if result.returncode != expected or result.stderr:
             raise AssertionError((action, optimized, result.returncode, result.stderr, result.stdout[:500]))
         value = json.loads(result.stdout)
+        if not action.endswith(".py"):
+            fmt = {"indent": 2} if "--pretty" in options else {"separators": (",", ":")}
+            expected_text = json.dumps(value, ensure_ascii=False, **fmt) + "\n"
+            if result.stdout.decode("utf-8").replace("\r\n", "\n") != expected_text:
+                raise AssertionError((action, options, "unexpected CLI JSON formatting"))
         # Canonical JSON comparison also distinguishes bool/int and absent/null.
         normalized = json.dumps(value, sort_keys=True, ensure_ascii=False).replace(
             json.dumps(str(workspace))[1:-1], "$WORKSPACE")
@@ -69,7 +75,19 @@ def exercise(workspace, optimized):
         status = run("status", compact=compact)
         assert bool(status["guidance"]) != compact
     run("check-draft")
-    run("status", "--task", "case", "--compact")
+    compact = run("status", "--task", "case", "--compact")
+    full = run("status", "--task", "case")
+    for view in ("summary", "delta", "full"):
+        options = ("--task", "case", "--view", view)
+        result = run("status", *options)
+        assert run("status", *options, "--pretty") == result
+        if view == "delta":
+            assert result["changes_summary"]["sources"]["ids"] == ["S1"]
+        else:
+            assert result == (compact if view == "summary" else full)
+    for pretty in ((), ("--pretty",)):
+        error = run("status", "--task", "case", "--compact", "--view", "full", *pretty, expected=1)
+        assert "compact" in error["error"] and "full" in error["error"]
     run("guide", "--stage", "draft", "--language", "zh", "--method", "write", "--method", "evidence")
     run("check-draft", "--task", "case", "--artifact", "final.md")
     invalid = run("check-updates", "--task", "case", "--source-id", "S1", expected=1)
@@ -93,7 +111,14 @@ def exercise(workspace, optimized):
     run("check_review_completion.py", expected=1)
     for _ in range(6):
         job = pending["assignments"][0]
-        reply = SyntheticRunner().current_contract(job["assignment"])
+        request = expand_assignment(pending, job)
+        assert request == load_assignment(root, job["assignment_ref"]["path"])
+        if job["role"] == "auditor":
+            options = ("--task", "case", "--scaffold-audit")
+            template = run("review", *options)
+            assert template == run("review", *options, "--pretty")
+            assert template["assignment_version"] == job["assignment_version"]
+        reply = SyntheticRunner().current_contract(request)
         who = "synthetic-" + job["slot_id"]
         execution = dict(host_task=who, assignment_version=job["assignment_version"], status="completed")
         for name, data in (("execution.json", execution), ("response.json", reply)):

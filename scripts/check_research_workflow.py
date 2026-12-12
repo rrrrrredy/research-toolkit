@@ -18,6 +18,7 @@ from types import SimpleNamespace
 import uuid
 
 import check_historical_review as history
+from host_review import expand_assignment, load_assignment
 import research_guidance as guide
 import research_workflow as workflow
 from review_runner import ReviewFailure, review_readiness, run_reviewer
@@ -1196,6 +1197,16 @@ class RoutedWorkflowTests(unittest.TestCase):
             full = workflow.status(workspace, "case", compact=False)
             self.assertTrue(full["guidance"])
             self.assertEqual(full["guidance"], guide.guidance("collect")["guidance"])
+            self.assertEqual(full, workflow.status(workspace, "case", view="full"))
+            self.assertEqual(compact, workflow.status(workspace, "case", view="summary"))
+            self.assertEqual(compact["view_schema_version"], 2)
+            for invalid in ("", "FULL", False, [], {}):
+                with self.subTest(view=invalid), self.assertRaisesRegex(ValueError, "view"):
+                    workflow.status(workspace, "case", view=invalid)
+            with self.assertRaisesRegex(ValueError, "compact"):
+                workflow.status(workspace, "case", compact=True, view="full")
+            with self.assertRaisesRegex(ValueError, "methods"):
+                workflow.status(workspace, "case", view="summary", methods=["invalid"])
             for request, stage in [({"methods": ["depth"]}, "collect"),
                                    ({"work": {"question": "Which shipments?"}}, "collect"),
                                    ({"stage": "draft"}, "draft")]:
@@ -1204,9 +1215,51 @@ class RoutedWorkflowTests(unittest.TestCase):
                     expected = guide.guidance(stage, methods=request.get("methods"))
                     self.assertTrue(result["guidance"])
                     self.assertEqual(result["guidance"], expected["guidance"])
+                    self.assertEqual(result, workflow.status(workspace, "case", **request))
             for value in ("true", 1, None):
                 with self.subTest(compact=value), self.assertRaisesRegex(ValueError, "compact"):
                     workflow.status(workspace, "case", compact=value)
+
+    def test_compact_work_and_shared_assignments(self):
+        with tempfile.TemporaryDirectory() as folder:
+            workspace = Path(folder)
+            root = workspace / "case"
+            workflow.start(workspace, "case", BRIEF, route="deep")
+            (root / "source.md").write_bytes(b"Twelve shipments.\n")
+            saved = workflow.save_records(workspace, "case",
+                sources=[dict(title="Depot", url="https://example.org", source_type="primary",
+                              read_scope="full_text", read_evidence="source.md")],
+                claims=[dict(claim="Twelve shipments", claim_type="verified_fact", supporting_sources=["S1"])],
+                draft=dict(path="final.md", content="Twelve shipments.\n", host_task="writer", main=True, complete=True))
+            self.assertTrue(saved["ok"])
+            work = {"unit_id": "depot", "question": "How many?", "claim_ids": ["C1"]}
+            full = workflow.status(workspace, "case", stage="analyze", work=work, compact=True)
+            self.assertTrue(full["guidance"])
+            for view in ("summary", "delta"):
+                result = workflow.status(workspace, "case", view=view, work=work)
+                self.assertEqual(result["reading_ref"], full["reading_ref"])
+                self.assertEqual(result["work_summary"], {"unit_id": "depot", "source_count": 1,
+                    "claim_count": 1, "input_version": full["work_context"]["input_version"]})
+                self.assertNotIn("work_context", result)
+                self.assertEqual(result["guidance"], [])
+            refs = workflow.review(workspace, "case", [])
+            self.assertNotIn("shared_inputs", refs)
+            self.assertTrue(all("assignment" not in item for item in refs["assignments"]))
+            pending = workflow.review(workspace, "case", [], include_assignment=True)
+            self.assertEqual(len(pending["shared_inputs"]), 1)
+            for item in pending["assignments"]:
+                frozen = load_assignment(root, item["assignment_ref"]["path"])
+                self.assertEqual(expand_assignment(pending, item), frozen)
+            job = pending["assignments"][0]
+            expanded = expand_assignment(pending, job)
+            expanded["assignment"]["report"] = "Mutated by consumer"
+            self.assertNotEqual(expanded, expand_assignment(pending, job))
+            for forged in ({"shared_inputs": {}}, {"shared_instruction_prefix": "Forged instructions"}):
+                with self.assertRaises(ValueError):
+                    expand_assignment({**pending, **forged}, job)
+            next(iter(pending["shared_inputs"].values()))["report"] = "Forged report"
+            with self.assertRaises(ValueError):
+                expand_assignment(pending, job)
 
     def test_method_index_and_opt_in_examples(self):
         self.assertEqual(guide.method_index("draft"), {
@@ -1287,7 +1340,7 @@ class RoutedWorkflowTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "audit"):
                 workflow.review(workspace, "revision", [], audit=True)
             first = workflow.review(workspace, "revision", [], include_assignment=True)
-            request = first["assignments"][0]["assignment"]
+            request = expand_assignment(first, first["assignments"][0])
             inline = workflow.review(workspace, "revision", [])["assignments"][0]["inline_targets"]
             self.assertEqual(inline["original.md"].encode("utf-8"), original)
             self.assertNotIn("data/source_registry.csv", request["assignment"]["sources"])
@@ -1307,7 +1360,7 @@ class RoutedWorkflowTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "original"):
                 workflow.review(workspace, "revision", [])
             (root / "original.md").write_bytes(original)
-            valid = standard_response(second["assignments"][0]["assignment"])
+            valid = standard_response(expand_assignment(second, second["assignments"][0]))
             self.assertTrue(import_standard(workspace, "revision", second, valid,
                                            host_task="second-independent")["delivery_ready"])
             self.assertTrue(import_standard(workspace, "revision", second, valid,
@@ -1315,6 +1368,32 @@ class RoutedWorkflowTests(unittest.TestCase):
             self.assertTrue(workflow.finish(workspace, "revision", "See the corrected decision memo.")["completed"])
             (root / "final.md").write_text(fixed + "Late writer edit.", encoding="utf-8")
             self.assertEqual(workflow.status(workspace, "revision")["progress"]["status"], "stale")
+            # A stale receipt must not replace earlier blockers in either compact view.
+            progress = workflow.load(root, "state/progress.json")
+            issues = [f"Pending decision {i}" for i in range(50)]
+            workflow.save(root, "state/progress.json", {**progress, "open_issues": issues})
+            ids = [f"R{i}" for i in range(50)]
+            rows = [json.dumps({"requirement_id": key, "summary": key, "status": "pending"}) for key in ids]
+            workflow.save_text(root, "state/requirements.jsonl", "\n".join(rows) + "\nbroken row\n")
+            full = workflow.status(workspace, "revision")
+            check = full["delivery_check"]
+            self.assertTrue(check["flags"] and check["findings"] and full["current_work"]["warnings"])
+            for view in ("summary", "delta"):
+                result = workflow.status(workspace, "revision", view=view)
+                blockers = result["blockers"]
+                self.assertEqual(result["progress"]["status"], "stale")
+                self.assertEqual(blockers["open_issues"], issues + check["findings"])
+                self.assertEqual(blockers["open_requirement_ids"], ids)
+                self.assertEqual(blockers["warnings"], full["current_work"]["warnings"] + check.get("warnings", []))
+                self.assertEqual(blockers["delivery_flags"], check["flags"])
+                self.assertEqual(blockers["delivery_findings"], check["findings"])
+                self.assertEqual(result["delivery_summary"], {"ok": False, "recorded_status": "complete",
+                    "flags": check["flags"], "findings": check["findings"], "receipt_path": "state/final_delivery.json"})
+                self.assertFalse({"delivery_check", "changes", "current_work"}.intersection(result))
+                self.assertNotIn("review_plan", result["progress"])
+                if view == "delta":
+                    self.assertTrue(result["changes_summary"]["artifact_changed"])
+                    self.assertTrue(result["changes_summary"]["changed_since_review"])
 
     def test_long_manuscript_gap_cannot_pass_and_sources_are_selective(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -1327,7 +1406,7 @@ class RoutedWorkflowTests(unittest.TestCase):
                      "host_task": "long-author"}
             self.assertTrue(workflow.save_records(workspace, "long", draft=draft)["ok"])
             prepared = workflow.review(workspace, "long", [], include_assignment=True)
-            request = prepared["assignments"][0]["assignment"]
+            request = expand_assignment(prepared, prepared["assignments"][0])
             self.assertEqual(request["assignment"]["targets"]["final.md"]["lines"], 600)
             gap = standard_response(request, coverage={"final.md": [[1, 290], [292, 600]]})
             result = import_standard(workspace, "long", prepared, gap)

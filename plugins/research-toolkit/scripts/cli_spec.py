@@ -11,8 +11,8 @@ class Action(NamedTuple):
 
 ACTIONS = {
     "start": Action(("task", "brief"), ("language", "route", "source_paths", "subject_ref")),
-    "status": Action(("task",), ("language", "stage", "methods", "work", "compact"),
-                     short=("task", "stage", "language", "compact", "methods")),
+    "status": Action(("task",), ("language", "stage", "methods", "work", "compact", "view"),
+                     short=("task", "stage", "language", "compact", "methods", "view")),
     "guide": Action(("stage",), ("language", "methods"), short=("stage", "language", "methods")),
     "review": Action(("task", "evidence_paths"),
                      ("artifact", "purpose", "revision", "reviewer", "self_review", "include_assignment",

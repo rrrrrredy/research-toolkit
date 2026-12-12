@@ -11,6 +11,7 @@ import re
 import uuid
 from difflib import SequenceMatcher
 from contextlib import nullcontext
+from copy import deepcopy
 from pathlib import Path
 
 from task_storage import digest, load, nonempty, raw_sha256, safe_path, save, save_text
@@ -487,6 +488,33 @@ def load_assignment(root, name, *, expected_input=None):
             raise ValueError("Frozen role input changed: " + shared["path"])
         request["assignment"] = load(root, shared["path"])
     return request
+
+
+def expand_assignment(review_result, item):
+    """Rebuild one include_assignment request without disk access or mutable cross-slot aliases."""
+    if not isinstance(item.get("assignment"), dict):
+        raise ValueError("Request review with include_assignment=true to expand an assignment.")
+    request = dict(item["assignment"])
+    if "shared_input" in request:
+        shared = request.pop("shared_input")
+        if "assignment" in request or not isinstance(shared, dict) or not nonempty(shared.get("sha256")):
+            raise ValueError("Conflicting shared assignment input.")
+        packet = review_result.get("shared_inputs", {}).get(shared["sha256"])
+        if packet is None:
+            raise ValueError("Missing shared assignment input.")
+        request["assignment"] = packet
+    if "instruction_suffix" in request:
+        prefix = review_result.get("shared_instruction_prefix")
+        if not isinstance(prefix, str) or not isinstance(request["instruction_suffix"], str) or "instructions" in request:
+            raise ValueError("Missing or conflicting shared reviewer instructions.")
+        request["instruction_suffix"] = prefix + request["instruction_suffix"]
+        request = {("instructions" if k == "instruction_suffix" else k): v for k, v in request.items()}
+    version = request.get("assignment_version")
+    if (version != item.get("assignment_version") or request.get("slot_id") != item.get("slot_id")
+            or request.get("input_version") != review_result.get("input_version")
+            or digest({k: v for k, v in request.items() if k != "assignment_version"}) != version):
+        raise ValueError("Expanded assignment does not match its frozen version.")
+    return deepcopy(request)
 
 
 def assignment(root, plan, slot, selected, *, persist=True):
@@ -1124,6 +1152,7 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
         selected = selected_results(root, plan)
     pending = next_slots(plan, selected)
     requests = []
+    shared = {}
     for slot in pending:
         request, request_ref = assignment(root, plan, slot, selected)
         from task_reading import reading_view
@@ -1133,8 +1162,21 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
             template = audit_response_template(request)
             name = request_ref["path"].removesuffix(".json") + "-template-" + digest(template)[:12] + ".json"
             extra["response_template_ref"] = frozen(root, name, template)
+        # Project only after freezing and rendering the complete request. Verifiers
+        # have individual, evidence-only packets and must never see the full input.
+        reading_ref = reading_view(root, {**request, **extra})
+        if include_assignment and len(pending) > 1 and slot["role"] != "verifier":
+            ref = plan["blind_input"] if slot.get("phase") == "blind" else plan["input"]
+            shared.setdefault("shared_inputs", {}).setdefault(ref["sha256"], request["assignment"])
+            request = {k: v for k, v in request.items() if k != "assignment"}
+            request["shared_input"] = ref
+            if slot["role"] == "reviewer":
+                prefix = plan["instructions"]["reviewer"]
+                shared["shared_instruction_prefix"] = prefix
+                request["instructions"] = request["instructions"].removeprefix(prefix)
+                request = {("instruction_suffix" if k == "instructions" else k): v for k, v in request.items()}
         requests.append({"slot_id": slot["slot_id"], "role": slot["role"], **extra,
-                         "reading_ref": reading_view(root, {**request, **extra}),
+                         "reading_ref": reading_ref,
                          "assignment_ref": request_ref, "assignment_version": request["assignment_version"],
                          **({"phase": request["phase"]} if "phase" in request else {}),
                          **({"route": request["route"]} if "route" in request else {}),
@@ -1180,7 +1222,8 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
         action = "repair_review" if evaluation else "revise"
     delivery_ready = scope == "full_report" and not evaluation and result["ok"]
     return {"task_directory": str(root), "input_version": version, "scope": scope,
-            "assignments": requests, "reviews_complete": all(s["slot_id"] in selected for s in slots if s["role"] == "reviewer"),
+            "assignments": requests, **shared,
+            "reviews_complete": all(s["slot_id"] in selected for s in slots if s["role"] == "reviewer"),
             "delivery_ready": delivery_ready,
             **({"submission_recorded": True} if host_result is not None else {}),
             "unit_ready": unit_ready, "completion_check": result,

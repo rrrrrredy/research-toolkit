@@ -103,7 +103,8 @@ def continue_v1(root, files):
     assert pending["assignments"] and not pending["delivery_ready"]
     assert {job["slot_id"] for job in pending["assignments"]} == set(host.REVIEW_GROUPS)
     assert "revision_context" not in load(root, "state/progress.json")["review_plan"]
-    assert pending["assignments"][0]["assignment"]["assignment"]["sources"]["source.md"] == files["source.md"].decode()
+    request = host.expand_assignment(pending, pending["assignments"][0])
+    assert request["assignment"]["sources"]["source.md"] == files["source.md"].decode()
     assert (root / "state/final_delivery.json").read_bytes() == files["state/final_delivery.json"]
     complete(root, pending, **options)
     assert w.finish(root.parent, root.name, "Continued.", **options)["completed"]
@@ -175,9 +176,13 @@ def replay(root, files, key):
     assert phase != "complete" or delivery["ok"], delivery["findings"]
     for job in pending["assignments"]:
         assert job["assignment_version"] == original[host.result_key(job)]
+        assert host.expand_assignment(pending, job) == host.load_assignment(root, job["assignment_ref"]["path"])
     complete(root, pending, **options)
     assert w.finish(root.parent, root.name, "Delivered.")["completed"]
     assert w.status(root.parent, root.name)["delivery_check"]["ok"]
+    summary = w.status(root.parent, root.name, view="summary")
+    assert summary["delivery_summary"]["ok"] and (root / summary["delivery_summary"]["receipt_path"]).is_file()
+    assert summary["progress"]["review_plan_summary"]["input_version"] == plan["input_version"]
     assert load(root, "state/progress.json")["review_plan"] == plan
     if route == "review_only":
         from review_opinion import opinion_path

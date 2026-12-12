@@ -61,7 +61,7 @@ Agent 工具运行 Agent，Toolkit 准备输入、保存产出并返回仍待完
 
 提交后，`submission_recorded: true` 表示已保存本次结果，`delivery_ready` 表示整份报告是否已通过独立检查。CLI 的 `review` 可用 `--summary`，查看这两种状态、待办任务数、问题数及下一步 `action_required`。需要任务引用或问题详情时，沿用同一输入再次调用，省略本次提交的结果和摘要选项。
 
-冻结的角色任务可以通过 `shared_input` 保存共享输入的相对路径和 SHA-256。历史任务将输入内嵌在 `assignment`，仍可读取。原生 Agent 使用 `reading_ref`；需要通过工具直接获取完整请求时，设置 `include_assignment=true`。
+冻结的角色任务可以通过 `shared_input` 保存共享输入的相对路径和 SHA-256。历史任务将输入内嵌在 `assignment`，仍可读取。原生 Agent 使用 `reading_ref`；设置 `include_assignment=true` 后，可用 `host_review.expand_assignment(result, item)` 还原含共享输入的单项完整请求。
 
 另配命令或端点是可选执行方式，见[使用说明](usage-modes.zh-CN.md#评审后端)，同样履行独立性和当前版本要求。历史 `self` 结果继续可读，但属于作者自检，不是当前独立审阅路径。
 

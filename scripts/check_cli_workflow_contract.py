@@ -14,7 +14,7 @@ import cli_spec
 import research_workflow as workflow
 from check_delivery import sha256_file
 from check_research_workflow import BRIEF, SyntheticRunner
-from host_review import load_assignment
+from host_review import expand_assignment, load_assignment
 
 SCRIPTS = Path(__file__).resolve().parent
 PACKAGED = SCRIPTS.parent / "plugins/research-toolkit/scripts"
@@ -49,6 +49,7 @@ def cli(script, *arguments, request=None, expected_exit=0, cwd=None, packaged=Fa
     assert result.returncode == expected_exit, (arguments, result.returncode, result.stderr, result.stdout[:600])
     if expected_exit == 2:
         assert not result.stdout and b"error:" in result.stderr, result.stderr
+        assert json.loads(result.stderr)["ok"] is False
         return result.stderr.decode()
     assert not result.stderr, result.stderr
     return json.loads(result.stdout)
@@ -139,7 +140,8 @@ def opinion_only(workspace):
     prepared = call(workspace, "review", pure)
     assert prepared["completed"] is False and len(prepared["assignments"]) == 1
     job = prepared["assignments"][0]
-    request = job["assignment"]
+    request = expand_assignment(prepared, job)
+    assert request == job["assignment"] == load_assignment(review_root, job["assignment_ref"]["path"])
     assert "不等式" in request["instructions"] and "列名" in request["instructions"]
     assert request["assignment"]["report"].encode("utf-8") == original
     opinion = "| 位置 | 判词 | 依据 |\r\n| --- | --- | --- |\r\n| 签约建议 | 有误 | 200000 − 198000 = 2000 元。 |\r\n\r\n"
@@ -301,7 +303,14 @@ def saved_assignments(workspace):
     assert prepared["action_required"] == "host_agents" and not prepared["reviews_complete"]
     assert [item["assignment_ref"] for item in prepared["assignments"]] == [
         item["assignment_ref"] for item in pending["assignments"]]
-    assert "counter.md" in pending["assignments"][0]["assignment"]["assignment"]["sources"]
+    assert len(pending["shared_inputs"]) == 1 and prepared["shared_inputs"] == pending["shared_inputs"]
+    for item in pending["assignments"]:
+        envelope = item["assignment"]
+        assert "assignment" not in envelope and envelope["shared_input"]["sha256"] in pending["shared_inputs"]
+        request = expand_assignment(pending, item)
+        frozen = load_assignment(root, item["assignment_ref"]["path"])
+        assert json.dumps(request, ensure_ascii=False).encode() == json.dumps(frozen, ensure_ascii=False).encode()
+        assert "counter.md" in request["assignment"]["sources"]
     stored = [json.loads((root / item["assignment_ref"]["path"]).read_text(encoding="utf-8"))
               for item in pending["assignments"]]
     assert all("assignment" not in item for item in stored)
@@ -309,18 +318,20 @@ def saved_assignments(workspace):
     # The same task can resume assignments stored by the previous version.
     old_job = pending["assignments"][0]
     old_path = root / old_job["assignment_ref"]["path"]
-    old_bytes = json.dumps(old_job["assignment"], ensure_ascii=False, indent=2).encode("utf-8")
+    original = expand_assignment(pending, old_job)
+    old_bytes = json.dumps(original, ensure_ascii=False, indent=2).encode("utf-8")
     old_path.write_bytes(old_bytes)
     pending = call(workspace, "review", REVIEW)
-    assert pending["assignments"][0]["assignment"] == old_job["assignment"]
+    assert expand_assignment(pending, pending["assignments"][0]) == original
     assert old_path.read_bytes() == old_bytes
     return pending
 
 
-def submit(workspace, item, *, malformed=False, producer=False, review_args=REVIEW, summary=False):
+def submit(workspace, pending, *, malformed=False, producer=False, review_args=REVIEW, summary=False):
     task_root = workspace / review_args["task"]
     folder = Path(tempfile.mkdtemp(dir=task_root, prefix="capture-"))
-    request = item["assignment"]
+    item = pending["assignments"][0]
+    request = expand_assignment(pending, item)
     reading = task_root/item['reading_ref']['path']
     assert reading.is_file() and 'assignment_version' in reading.read_text(encoding='utf-8')
     assert sha256_file(reading) == item['reading_ref']['sha256']
@@ -349,9 +360,9 @@ def submit(workspace, item, *, malformed=False, producer=False, review_args=REVI
 
 def execution(workspace, pending):
     root = workspace / "case"
-    forged = submit(workspace, pending["assignments"][0], producer=True)
+    forged = submit(workspace, pending, producer=True)
     assert "production/assembly" in forged["error"]
-    malformed = submit(workspace, pending["assignments"][0], malformed=True)
+    malformed = submit(workspace, pending, malformed=True)
     assert "Original agent result retained" in malformed["error"]
     while pending["assignments"]:
         job = pending["assignments"][0]
@@ -361,7 +372,7 @@ def execution(workspace, pending):
             assert template == call(workspace, "review", None, *flags, "--scope", "full_report")
             assert template["assignment_version"] == job["assignment_version"]
             assert template["input_version"] == pending["input_version"] and template["result"] == ""
-        pending = submit(workspace, job)
+        pending = submit(workspace, pending)
     assert pending["reviews_complete"] and not pending["delivery_ready"] and pending["open_issues"]
     rows = [json.loads(line) for line in (root/"logs/review.jsonl").read_text(encoding="utf-8").splitlines()]
     negatives = [row for row in rows if row.get("record_type") == "model_review" and row.get("status") == "completed"]
@@ -393,7 +404,7 @@ def revisions(workspace):
         "requirements": [{"requirement_id": "R1", "summary": "Distinguish shipment counts from revenue, explain missing evidence, and preserve the source's reporting period."}]})
     input_revision = call(workspace, "review", {**REVIEW, "revision": True})
     assert (root/"final.md").read_bytes() == first_report
-    carried = input_revision["assignments"][0]["assignment"]["assignment"]["prior_required_findings"]
+    carried = expand_assignment(input_revision, input_revision["assignments"][0])["assignment"]["prior_required_findings"]
     content_findings = [item for item in carried if item['slot_id'] != 'audit']
     assert len(content_findings) == 8 and all(item['finding']['finding_id'] == 'F1' for item in content_findings), carried
     assert {item['finding']['finding_id'] for item in carried if item['slot_id'] == 'audit'} == {
@@ -404,7 +415,7 @@ def revisions(workspace):
     # Only one reviewer answers this intermediate version; the others must
     # still recover their own earlier work after another manuscript change.
     assert input_revision["assignments"][0]["slot_id"] == "requirements"
-    input_revision = submit(workspace, input_revision['assignments'][0])
+    input_revision = submit(workspace, input_revision)
     corrected = "The source reports twelve shipments.\n\nRevenue is not reported. A shipment count cannot establish recognized revenue without prices and recognition terms.\n\nThe catalog adds product details but no financial evidence, so it does not resolve the gap.\n"
     changed = call(workspace, "save", {"task": "case", "draft": {"path": "final.md", "content": corrected,
         "host_task": "synthetic-author", "complete": True}})
@@ -430,7 +441,7 @@ def revisions(workspace):
     blocked = call(workspace, "finish", {"task": "case", "message": "Not yet confirmed."}, expected_exit=1)
     assert blocked["completed"] is False
     while pending["assignments"]:
-        pending = submit(workspace, pending["assignments"][0])
+        pending = submit(workspace, pending)
     assert pending["delivery_ready"] and pending["completion_check"]["completed_slots"] == 10, pending
     return first_report, first_log, corrected
 
@@ -510,7 +521,7 @@ def units_and_evaluations(workspace, first_report, corrected):
         evaluation = call(workspace, 'review', evaluation_args)
         assert not evaluation['evaluation_complete']
         if label == 'evaluation-positive':
-            summary = submit(workspace, evaluation['assignments'][0], review_args=evaluation_args, summary=True)
+            summary = submit(workspace, evaluation, review_args=evaluation_args, summary=True)
             assert summary['submission_recorded'] and not summary['delivery_ready'], summary
             assert summary['action_required'] == 'host_agents', summary
             assert summary['pending_assignments'] == len(evaluation['assignments']) - 1, summary
@@ -519,7 +530,7 @@ def units_and_evaluations(workspace, first_report, corrected):
             assert summary == {**cli_summary, 'submission_recorded': True}, summary
             evaluation = call(workspace, 'review', evaluation_args)
         while evaluation['assignments']:
-            evaluation = submit(workspace, evaluation['assignments'][0], review_args=evaluation_args)
+            evaluation = submit(workspace, evaluation, review_args=evaluation_args)
         assert evaluation['evaluation_complete'] and evaluation['evaluation_verdict'] == verdict, evaluation
         assert evaluation['action_required'] is None and not evaluation['delivery_ready'], evaluation
         assert evaluation['completion_check']['completed_slots'] == 6, evaluation
@@ -546,7 +557,7 @@ def public_fields(workspace):
     # Independent inventory. Both the minimal and complete request must bind to the public handler.
     expected = {
         "start": ("start", "task brief", "language route source_paths subject_ref"),
-        "status": ("status", "task", "language stage methods work compact"),
+        "status": ("status", "task", "language stage methods work compact view"),
         "guide": ("guidance", "stage", "language methods"),
         "review": ("review", "task evidence_paths", "artifact purpose revision reviewer self_review "
                    "include_assignment host_result scope perspectives domains audit"),
@@ -625,6 +636,10 @@ def short_options(workspace):
     compact = call(workspace, "status", None, "--task", "flags", "--compact")
     assert compact == call(workspace, "status", {"task": "flags", "compact": True})
     assert compact["guidance"] == []
+    assert compact == call(workspace, "status", None, "--task", "flags", "--view", "summary", packaged=True)
+    for view in ("delta", "full"):
+        assert call(workspace, "status", None, "--task", "flags", "--view", view) == call(
+            workspace, "status", {"task": "flags", "view": view})
     draft = call(workspace, "check-draft", None, "--task", "flags", "--artifact", "final.md")
     assert draft["ok"] and draft == call(workspace, "check-draft", {"task": "flags", "artifact": "final.md"})
     updates = call(workspace, "check-updates", None, "--task", "flags", "--source-id", "S1")
@@ -641,6 +656,7 @@ def short_options(workspace):
     scaffold = ["--scaffold-audit", "--task", "flags"]
     conflicts = [
         ("status", "--request", "-", "--task", "flags"),
+        ("status", "--view", "unknown"), ("guide", "--view", "summary"),
         ("guide", "--stage", "draft", "--request", path),
         ("guide", "--task", "flags"), ("status", "--message", "Done."), ("finish", "--compact"),
         ("status", "--scope", "full_report"), ("check-updates", "--stage", "draft"),

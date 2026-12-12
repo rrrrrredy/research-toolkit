@@ -65,15 +65,15 @@ python3 scripts/research_workflow.py save --workspace ../research-work --request
 
 格式错误定位到集合、行和字段，由 Agent 修正调用后重试；整批输入验证通过后才替换记录。已有集合格式损坏时，提交恢复后的完整行，并显式指定如 `"replace":["sources"]`；工具将原始字节备份到 `logs/record-backups/`，不会悄悄丢弃无法解析的行。保存后的输入变化仍按原规则使旧检查失效。
 
-显式调用 `status --task TASK --stage analyze` 或 `--stage draft` 时，返回的 `requirements` 包含已保存的补充要求原文（JSONL），保留状态和处理依据，Agent 可直接用于分析与起草，无需再复制进 brief。没有补充要求时省略该字段；普通状态查询不附加正文。
+完整视图中显式调用 `status --task TASK --stage analyze` 或 `--stage draft` 时，返回的 `requirements` 包含已保存的补充要求原文（JSONL），保留状态和处理依据，Agent 可直接用于分析与起草，无需再复制进 brief。没有补充要求时省略该字段；普通状态查询不附加正文。
 
 `status` 从已保存活动中恢复工作与成果引用。事件时间用于识别保存和交接顺序，不构成研究限时或优化目标；登记审阅时保留原始执行证据。
 
-`save` 与 `status` 的 `changes` 给出最近一次成功保存记录的批次：新增、更新、未变、删除或格式恢复的 ID，关联主张，以及最近登记稿件中的行号／标题。来源关联同时读取 `supporting_sources` 和 `counter_evidence` 中明确登记的来源编号，沿用评审输入的空白、分号、逗号或 `|` 分隔规则，不从反证说明的文字含义推断关联；已登记版本日志查询复用这些关联。位置来自主张原文或来源链接的字面匹配，可能指向引用段或资料表；改写后的表述可通过引用链接找回，`not_located` 表示需自行定位，不等于没有影响。Agent 根据提示读取相关段落，核对来源后决定改哪些结论；不自动认定主张失效。
+保存记录时的 `save` 和完整 `status` 的 `changes` 给出最近一次成功保存记录的批次：新增、更新、未变、删除或格式恢复的 ID，关联主张，以及最近登记稿件中的行号／标题。来源关联同时读取 `supporting_sources` 和 `counter_evidence` 中明确登记的来源编号，沿用评审输入的空白、分号、逗号或 `|` 分隔规则，不从反证说明的文字含义推断关联；已登记版本日志查询复用这些关联。位置来自主张原文或来源链接的字面匹配，可能指向引用段或资料表；改写后的表述可通过引用链接找回，`not_located` 表示需自行定位，不等于没有影响。Agent 根据提示读取相关段落，核对来源后决定改哪些结论；不自动认定主张失效。
 
 每个命中位置还返回 `text`（命中行原文）。一段上下文首次出现时返回 `context`，包含 `start_line`、`end_line` 与原文 `text`：命中段落及同一章节内前后至多各一段。后续位置的报告文件、行范围与原文完全相同时，返回 `context_ref: {"claim_id": "C1", "line": 7}`，不再重复 `context`；它直接指向同一 `affected_claims` 列表中对应主张、行号下的完整上下文。所有主张、来源关联、命中原因、章节与命中行号仍保留在各自条目中；原文相同但位置不同的段落不合并。按空行分段，以 `#` 标题为边界；行号从 1 开始，包含起止行。已登记版本日志查询使用同一份定位输出，无需新增输入字段或调用，也不修改报告。
 
-已有来源正文改动后，保存该来源 ID（如 `{"sources":[{"source_id":"S1"}]}`）即可比较本地证据文件与上次保存时的哈希，不必重交其他字段。首次观察会明确标记，不能据此推断更早是否变化；旧任务无需迁移或补建历史。工具不会监控远端网页。内容字节相同的文件不重写，`updated_files` 只列实际写入；普通状态查询可以直接读取只读归档。若任务正由其他操作写入，等写入完成后再查。只登记新稿会沿用最近记录批次并更新正文位置，下一批记录保存会替换该摘要；它不是待办清单，也不新增完成条件。
+已有来源正文改动后，保存该来源 ID（如 `{"sources":[{"source_id":"S1"}]}`）即可比较本地证据文件与上次保存时的哈希，不必重交其他字段。首次观察会明确标记，不能据此推断更早是否变化；旧任务无需迁移或补建历史。工具不会监控远端网页。内容字节相同的文件不重写，`updated_files` 只列实际写入；普通状态查询可以直接读取只读归档。若任务正由其他操作写入，等写入完成后再查。只存稿时，`changes.scope=draft_only`，回执列出操作编号、更新文件和零条记录变更。`current_work` 保留引用、警告与计数。标题超过 40 条时返回前 20 条、总数 `heading_count` 和 `headings_truncated=true`。完整 `status` 仍按最近记录批次更新正文位置。下一批记录保存会替换该摘要。位置提示仅供核对，交付条件不变。
 
 取证和核算完成后，通过 `save` 的 `draft.content` 将首版完整稿写到正式稿路径。主笔在最终交付前可向同一路径覆盖更新，简短笔记另存于草稿路径。`draft_structure` 回执提供非空白 Unicode 字符数和计数口径、标题、表头及数据行数，便于一次核对当前稿件。
 
@@ -163,7 +163,7 @@ HTML、纯文本和 Markdown 可以将日期独占一行，下一非空行写版
 | 工具 | 实际动作与完成条件 |
 | --- | --- |
 | `start` | 建立统一任务与需求，返回共同上下文及待补充的重要缺项 |
-| `status` | 默认返回进度和阶段方法。只查进度时传 `{"task":"my-report","compact":true}`，保留 `available_methods`，`guidance` 返回空列表。显式指定 `methods`、`stage` 或 `work` 时始终返回相应方法。 |
+| `status` | 默认返回进度和阶段方法。只查进度时传 `{"task":"my-report","compact":true}`，保留 `available_methods`，`guidance` 返回空列表。未指定 `view` 时，显式传 `methods`、`stage` 或 `work` 即使搭配 `compact` 也保留完整视图。 |
 | `guide` | 不创建任务，直接读取某阶段的方法，支持中英文 |
 | `review` | 连接内容审阅、独立审计与最终验收，保存 Agent 工具原件和版本绑定 |
 | `check-draft` | 返回当前计数、声明范围检查与记录错误，不改变任务状态；`ok` 不认证内容或交付 |
@@ -255,6 +255,12 @@ python3 scripts/research_workflow.py start --workspace /path/to/tasks --request 
 python3 scripts/research_workflow.py review --workspace /path/to/tasks --request review.json
 ```
 
+工作流 CLI 默认输出单行 UTF-8 JSON。加 `--pretty` 可用两空格缩进，错误信息和 `review --scaffold-audit` 同样适用。
+
+- `status --task TASK --view summary` 或单用 `--compact` 返回 Compact v2 稿件、计数和交付摘要。`blockers` 保留全部未决问题、警告、未闭环要求编号、交付失败标记及发现。
+- `--view delta` 另附 `changes_summary`，列出最近一批记录变更、受影响和失效的单元、稿件改动及审阅后变化。各编号列表带准确总数和截断标记。两种紧凑视图均省去方法正文，传入 `work` 时保留 `reading_ref` 和 `work_summary`。
+- 默认 `--view full` 返回完整记录、方法与选定的 `work_context`，与 `--compact` 互斥。JSON 请求使用同名 `view` 值。
+
 可用 `--request FILE` 读取 JSON，使用 `--request -` 或省略该参数从标准输入读取。`status`、`guide`、`check-draft`、`finish` 和 `check-updates` 也可使用短参数，不能与 `--request` 混用。例如 `status --task comparison --compact`。缺参／未知字段提示会在创建或改变任务前列出操作、字段和输入方式。来源／主张校验错误指出 CSV 文件、记录编号及缺失字段；修正对应记录后重复原操作。`start`、`status`、`guide` 的 `language` 接受 `"en"`（英文），或 `"zh"` / `"zh-CN"`（同一套中文方法）。不支持的值会在写入任务记录或改变阶段前报错，指出 `language` 字段及可用值。失败命令返回 JSON 和非零退出码；修复已获授权的任务不需要新增用户确认。
 
 需求请求的格式为 `{"task":"comparison","language":"zh","brief":{"question":"...","audience":"...","scope":"...","output":"...","depth":"...","evidence_standard":"..."}}`。评审参数包括 `task`、任务内相对路径 `evidence_paths`，以及可选的 `artifact`（默认 `final.md`）和 `purpose`。也可通过标准输入提供 JSON。
@@ -277,7 +283,7 @@ python3 scripts/research_workflow.py review --workspace /path/to/tasks --request
 python3 scripts/research_workflow.py review --workspace ../research-work --request review.json
 ```
 
-Agent 工具原生执行时，每项待完成任务返回 `reading_ref`（`path`、`sha256`）作为同一输入的阅读入口，`assignment_ref` 指向冻结的角色请求。新请求通过路径和 SHA-256 引用一份共享输入。将 `task_directory` 和阅读入口交给执行者。入口按已有字段组织实际指令、任务、完整稿件、证据、分析和保留意见；长字符串以完整 UTF-8 文本打开，结构化记录保留每个字段和列表顺序。不同角色按内容共用文本，内容变化后在 `logs/reading/` 保留另一份视图。原文件引用及哈希继续可读。阅读文件是从冻结输入派生的视图，任务版本与 `include_assignment=true` 返回的完整请求保持原样。
+Agent 工具原生执行时，每项待完成任务返回 `reading_ref`（`path`、`sha256`）作为同一输入的阅读入口，`assignment_ref` 指向冻结的角色请求。新请求通过路径和 SHA-256 引用一份共享输入。将 `task_directory` 和阅读入口交给执行者。入口按已有字段组织实际指令、任务、完整稿件、证据、分析和保留意见；长字符串以完整 UTF-8 文本打开，结构化记录保留每个字段和列表顺序。不同角色按内容共用文本，内容变化后在 `logs/reading/` 保留另一份视图。原文件引用及哈希继续可读。阅读文件由冻结输入派生。`include_assignment=true` 时单槽仍内联，多位审阅员按 `assignment.shared_input.sha256` 共用顶层 `shared_inputs` 中的输入包，`shared_instruction_prefix` 与各槽 `instruction_suffix` 拼接成原指令。Python 可对 `result["assignments"]` 中各项调用 `host_review.expand_assignment(result, item)`，还原完整请求并校验原任务版本。每人只接收自己的请求。
 
 每位执行者都应能够打开完整任务与引用原件；跨环境传递阅读文件和所需原件，不只传无法访问的本地路径。保留真实 Agent 工具任务 ID、完整原始回复和执行记录，再通过同一操作的 `host_result` 提交，字段见[审阅契约](review-completion.zh-CN.md)。
 
@@ -297,7 +303,7 @@ Agent 工具继续返回的审阅、审计或验收任务。摘要用于定位�
 {"task":"comparison","brief":{"output":"一份修订后的比较报告"},"draft":{"path":"drafts/revised.md","main":true,"kind":"report","host_task":"actual-main-writer-agent-task"}}
 ```
 
-`draft.main=true` 显式选定当前工作文件，同时在 `draft.host_task` 提供实际生产者的 Agent 任务／会话 ID。缺少生产者时，`current_work.warnings` 会在审阅前指出。`kind` 可选 report/comparison/review/analysis。保存其他章节或参考稿不改变该选择。`complete` 仍只记录完整草稿。`save/status.current_work` 返回当前文件、有效要求、未结工作和恢复路径；status 另列上次交付引用。新主稿或需求修订不会继承终态，旧凭证保留。审阅／交付传当前主稿的 artifact。旧任务不必迁移，未选主稿时保持原行为。
+`draft.main=true` 显式选定当前工作文件，同时在 `draft.host_task` 提供实际生产者的 Agent 任务／会话 ID。缺少生产者时，`current_work.warnings` 会在审阅前指出。`kind` 可选 report/comparison/review/analysis。保存其他章节或参考稿不改变该选择。`complete` 仍只记录完整草稿。完整 `status.current_work` 返回当前文件、有效要求、未结工作、恢复路径与上次交付引用。仅存稿时，`save` 的 `current_work` 返回引用和计数。新主稿或需求修订不会继承终态，旧凭证保留。审阅／交付传当前主稿的 artifact。旧任务不必迁移，未选主稿时保持原行为。
 
 `start/status.runtime` 返回执行实现的位置、版本、代码摘要和可用入口摘要；host_loaded_entry=not_observed，不推断 Agent 工具读了哪个 Skill。工具只识别登记的文件，不监控任意新目录。
 

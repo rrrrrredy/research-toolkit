@@ -13,6 +13,9 @@ from eval_controls import complete, fixed_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = ROOT / "evals/baseline-metrics.json"
+P1_RESPONSES = {**{f"B.status.{stage}.True": 2500 for stage in ("draft", "review", "reviewed", "final")},
+                "B.status.final.delta": 3000, "B.save": 3000, "B.review.True": 75000}
+P1_SKILLS = {"SKILL.md": 5200, "SKILL.zh-CN.md": 4500}
 
 
 def footprint():
@@ -98,6 +101,8 @@ def benchmark(base):
             result = w.status(workspace, task, compact=compact)
             if result["progress"]["stage"] != stage or bool(result["guidance"]) == compact:
                 raise ValueError(f"{task}: unexpected {stage} guidance")
+            if compact and (result.get("view"), result.get("view_schema_version")) != ("summary", 2):
+                raise ValueError(f"{task}: expected Compact v2 summary")
             record(f"{task}.status.{label or stage}.{compact}", result)
 
     def save(task, **values):
@@ -151,12 +156,18 @@ def benchmark(base):
         for i in range(140))
     draft = dict(path="final.md", content=report, main=True, complete=True, host_task="writer")
     w.status(workspace, "B", stage="draft")
-    record("B.save", measure(counts, "save", w.save_records, workspace, "B", draft=draft))
+    receipt = measure(counts, "save", w.save_records, workspace, "B", draft=draft)
+    if receipt["changes"].get("scope") != "draft_only" or receipt["draft_structure"].get("heading_count") != 141:
+        raise ValueError("Expected a draft-only receipt with the original heading count")
+    record("B.save", receipt)
     statuses("B", "draft")
     for include in (False, True):
         key = f"review.{include}"
         pending = measure(counts, key, w.review, workspace, "B", [], include_assignment=include)
         record("B." + key, pending)
+        if include and (len(pending.get("shared_inputs", {})) != 1 or len(pending["assignments"]) != 3
+                        or any("assignment" in job["assignment"] for job in pending["assignments"])):
+            raise ValueError("Expected three reviewers sharing one frozen packet")
     statuses("B", "review")
     complete(root, pending)
     record("B.review.completed", measure(counts, "review.completed", w.review, workspace, "B", []))
@@ -170,6 +181,14 @@ def benchmark(base):
         raise ValueError(finished)
     record("B.finish", measure(counts, "finish", w.finish, workspace, "B", "Delivered."))
     statuses("B", "final")
+    delta = w.status(workspace, "B", view="delta")
+    changes = delta["changes_summary"]
+    for key, n in (("sources", 30), ("claims", 50)):
+        if changes[key]["count"] != n or not changes[key]["truncated"] or not changes[key]["ids"]:
+            raise ValueError(f"Missing bounded {key} delta")
+    if changes["changed_since_review"] is not False or not delta["delivery_summary"]["ok"]:
+        raise ValueError("Unexpected change to sealed delivery")
+    record("B.status.final.delta", delta)
     return {"files": footprint(), "responses": responses, "operations": counts,
             "report_bytes": len(report.encode())}, round(elapsed, 3)
 
@@ -202,9 +221,17 @@ def main():
     if not (ROOT / "scripts/research_mcp.py").exists():
         # Retire only the per-tool keys. Keep the aggregate and every other ceiling.
         caps = {**caps, "files": {**caps["files"], "mcp_docstrings": {}}}
-    errors.extend(differences(metrics, caps))
+    # Compare every original metric, including indentation and operation counts.
+    original = {k: v for k, v in metrics["responses"].items() if k != "B.status.final.delta"}
+    errors.extend(differences({**metrics, "responses": original}, caps))
+    for key, limit in P1_RESPONSES.items():
+        size = metrics["responses"].get(key, {}).get("compact_json")
+        errors.extend(differences(size, limit, f"/responses/{key}/compact_json"))
+    for key, limit in P1_SKILLS.items():
+        errors.extend(differences(metrics["files"]["skills"].get(key), limit, f"/files/skills/{key}"))
     if args.report:
-        print(json.dumps({"metrics": metrics, "finish_ms": elapsed, "violations": errors},
+        print(json.dumps({"metrics": metrics, "p1_ceilings": {**P1_RESPONSES, **P1_SKILLS},
+                          "finish_ms": elapsed, "violations": errors},
                          ensure_ascii=False, indent=2))
     elif errors:
         print(*errors, sep="\n", file=sys.stderr)

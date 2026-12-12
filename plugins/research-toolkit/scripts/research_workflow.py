@@ -220,22 +220,29 @@ def check_updates(workspace: Path, task: str, source_id: str) -> dict:
 
 
 def status(workspace: Path, task: str, language="en", stage: str | None = None,
-           methods: list[str] | None = None, work: dict | None = None, compact: bool = False) -> dict:
+           methods: list[str] | None = None, work: dict | None = None, compact: bool = False,
+           view: str | None = None) -> dict:
     if not isinstance(compact, bool):
         raise ValueError("compact must be a boolean.")
+    if view is not None and view not in ("summary", "delta", "full"):
+        raise ValueError("view must be summary, delta or full.")
+    if compact and view == "full":
+        raise ValueError("compact=true conflicts with view=full.")
+    if view is None:
+        view = "summary" if compact and stage is None and methods is None and work is None else "full"
     root = task_root(workspace, task)
     with task_lock(root, read_only=stage is None and work is None):
-        return _status(root, task, language, stage, methods, work, compact)
+        return _status(root, task, language, stage, methods, work, view)
 
 
-def _status(root, task, language, stage, methods, work, compact):
+def _status(root, task, language, stage, methods, work, view):
     language = normalize_language(language)
     from record_changes import latest_changes
     progress = load(root, "state/progress.json")
     missing = brief_missing(progress)
     requirements = ""
     current_stage = stage or progress.get("stage", "brief")
-    if compact and stage is None and methods is None and work is None:
+    if view != "full" and methods is None:
         method_guide = method_index(current_stage)
     else:
         method_guide = guidance(current_stage, language, methods)
@@ -275,8 +282,11 @@ def _status(root, task, language, stage, methods, work, compact):
             work["warnings"].append("Historical receipt unreadable; retained without alteration.")
     if progress.get("stage") == "final" or progress.get("status") == "complete":
         if (progress.get("review_plan") or {}).get("purpose") == "review_only":
-            from review_opinion import delivery_check
+            from review_opinion import delivery_check, receipt_path
             check = delivery_check(root, progress)
+            if view != "full":
+                plan = progress["review_plan"]
+                receipt_name = receipt_path(plan) if nonempty(plan.get("input_version")) else None
         else:
             try:
                 name = "state/final_delivery.json"
@@ -293,7 +303,10 @@ def _status(root, task, language, stage, methods, work, compact):
         if not check["ok"]:
             # Status is a read-only view. Do not rewrite the hash-bound progress
             # or the historical receipt just because an input changed.
-            progress = {**progress, "status": "stale", "open_issues": check["findings"],
+            issues = check["findings"]
+            if view != "full":
+                issues = [*progress.get("open_issues", []), *issues]
+            progress = {**progress, "status": "stale", "open_issues": issues,
                         "next_action": "Resolve the current delivery findings, then review/check and finish the changed report."}
     reading = {}
     if work_packet is not None:
@@ -301,12 +314,62 @@ def _status(root, task, language, stage, methods, work, compact):
         from task_reading import reading_view
         reading = {"reading_ref": reading_view(root, work_packet)}
         retain_prepared_work(root, work_packet)
+    if view != "full":
+        return {"task": task, "task_directory": str(root), **reading, "missing_fields": missing,
+                **method_guide, "guidance": [], "routing": routing_view(progress).get("routing", {}),
+                **_compact_status(root, view, progress, work, work_packet, delivery, receipt_name)}
     return {"task": task, "task_directory": str(root), **reading, "progress": progress, "missing_fields": missing, **delivery,
             "runtime": runtime_identity(TOOLKIT), "current_work": work,
             **({"requirements": requirements} if requirements else {}),
             "changes": latest_changes(root),
             **({"work_context": work_packet} if work_packet is not None else {}),
             **method_guide, **routing_view(progress)}
+
+
+def _compact_status(root, view, progress, work, packet, delivery, receipt_name):
+    from record_changes import changes_summary, latest_changes
+
+    def fields(obj, *names):
+        return {key: obj[key] for key in names if key in obj}
+
+    state = fields(progress, "stage", "status", "review_contract", "route", "next_action", "open_issues")
+    if progress.get("current_artifact"):
+        state["current_artifact"] = fields(progress["current_artifact"], "path", "sha256", "owner", "kind")
+    plan = progress.get("review_plan")
+    if plan:
+        state["review_plan_summary"] = {**fields(plan, "input_version", "contract_version", "purpose", "scope"),
+                                        "slot_count": len(plan.get("slots", []))}
+    current = fields(work, "task_spec", "requirements", "last_delivery")
+    current["artifact"] = (fields(work["artifact"], "path", "owner", "sha256", "changed_since_save")
+                           if work["artifact"] else None)
+    check = delivery.get("delivery_check", {})
+    batch = latest_changes(root, include_impact=False)
+    warnings = [*work["warnings"], *progress.get("warnings", []), *check.get("warnings", [])]
+    if batch.get("warning"):
+        warnings.append(batch["warning"])
+    blockers = {"open_issues": state.get("open_issues", []), "warnings": warnings,
+                "open_requirement_ids": [r.get("requirement_id", r.get("id")) for r in work["open_requirements"]],
+                "delivery_flags": check.get("flags", []), "delivery_findings": check.get("findings", [])}
+    counts = {key: len(work[key]) for key in ("effective_requirements", "open_requirements", "scope_decisions",
+                                               "research_outputs", "work_units")}
+    counts["warnings"] = len(warnings)
+    runtime = runtime_identity(TOOLKIT)
+    result = {"view": view, "view_schema_version": 2, "progress": state, "current_work_summary": current,
+              "counts": counts, "blockers": blockers,
+              "runtime": {"version": runtime["version"], "entry_sha256": runtime["entry_sha256"][:12]}}
+    if delivery:
+        result["delivery_summary"] = {"ok": check["ok"], "recorded_status": delivery["recorded_status"],
+                                      "flags": blockers["delivery_flags"], "findings": blockers["delivery_findings"],
+                                      "receipt_path": receipt_name}
+    if packet is not None:
+        from task_storage import digest
+        result["work_summary"] = {"unit_id": packet.get("unit_id"),
+                                  "input_version": packet.get("input_version") or digest(packet),
+                                  "source_count": len(packet.get("sources", packet.get("files", {}))),
+                                  "claim_count": len(packet.get("claims", []))}
+    if view == "delta":
+        result["changes_summary"] = changes_summary(root, progress, work, batch)
+    return result
 
 
 def checked_review(value, dimensions):
@@ -740,16 +803,31 @@ def review_summary(result: dict) -> dict:
     return summary
 
 
+def _display(value, pretty):
+    if pretty:
+        return json.dumps(value, ensure_ascii=False, indent=2)
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+class WorkflowParser(argparse.ArgumentParser):
+    def error(self, message):
+        import sys
+        # Keep usage errors on stderr with argparse's exit code.
+        self.exit(2, _display({"ok": False, "error": f"{self.prog}: error: {message}"},
+                              "--pretty" in sys.argv[1:]) + "\n")
+
+
 def main():
     import sys
     # JSON requests and responses use UTF-8 even when Windows pipes default to GBK.
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser = WorkflowParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("action", choices=cli_spec.ACTIONS)
     parser.add_argument("--workspace", type=Path, default=workspace_default())
     parser.add_argument("--request", help="Path to a JSON request file. Use - or omit for stdin.")
+    parser.add_argument("--pretty", action="store_true", help="Indent JSON output by two spaces.")
     parser.add_argument("--summary", action="store_true", help="For review, print progress and the next action without repeating assignments.")
     parser.add_argument("--scaffold-audit", action="store_true",
                         help="Print the pending auditor's blank, version-bound response template.")
@@ -760,6 +838,7 @@ def main():
     options.add_argument("--language", help="Language for status or guide.")
     options.add_argument("--method", dest="methods", action="append", help="Repeat for status or guide.")
     options.add_argument("--compact", action="store_true", default=None, help="Request compact status.")
+    options.add_argument("--view", choices=("summary", "delta", "full"), help="Select a status view.")
     options.add_argument("--artifact", help="Artifact path for check-draft or finish.")
     options.add_argument("--message", help="Delivery message for finish.")
     options.add_argument("--source-id", help="Registered release source for check-updates.")
@@ -774,9 +853,9 @@ def main():
             scope = args.scope if args.scope is not None else "full_report"
             template = scaffold_audit(args.workspace, args.task, scope)
         except (ValueError, OSError) as exc:
-            print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+            print(_display({"ok": False, "error": str(exc)}, args.pretty))
             return 1
-        print(json.dumps(template, ensure_ascii=False, indent=2))
+        print(_display(template, args.pretty))
         return 0
     if args.scope is not None:
         parser.error("--scope applies to review --scaffold-audit")
@@ -802,10 +881,10 @@ def main():
             raise ValueError("Request must be an object.")
         result = dispatch(args.action, request, args.workspace)
     except (ValueError, OSError, TypeError, KeyError) as exc:
-        print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+        print(_display({"ok": False, "error": str(exc)}, args.pretty))
         return 1
     display = review_summary(result) if args.summary else result
-    print(json.dumps(display, ensure_ascii=False, indent=None if args.summary else 2))
+    print(_display(display, args.pretty))
     if result.get("ok") is False or (args.action == "check-reviewer" and result.get("status") == "blocked"):
         return 1
     if args.action == "finish":

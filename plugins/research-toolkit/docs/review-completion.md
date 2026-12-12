@@ -61,7 +61,7 @@ The same operation accepts content results, prepares the independent audit, and 
 
 After a submission, `submission_recorded: true` confirms that the result was saved. `delivery_ready` reports whether the whole report has passed its independent checks. Use `review --summary` to see both states, pending assignment and issue counts, and `action_required`. To retrieve assignment references and issue details, call review again with the same inputs, omitting the submission and summary option.
 
-Frozen role requests may contain `shared_input` with the relative path and SHA-256 of the complete shared input. Earlier requests can contain the input inline under `assignment` and remain readable. Use `reading_ref` for native agents or set `include_assignment=true` to receive the complete request inline through the tool.
+Frozen role requests may contain `shared_input` with the relative path and SHA-256 of the complete shared input. Earlier requests can contain the input inline under `assignment` and remain readable. Use `reading_ref` for native agents or set `include_assignment=true` and call `host_review.expand_assignment(result, item)` to obtain each complete request, including any shared input.
 
 Configured command/endpoint execution is optional; see [usage](usage-modes.md#reviewer-backends). It must fulfill the same independence and current-version requirements. Legacy `self` results remain readable historical records; they are author checks, not the current independent review route.
 

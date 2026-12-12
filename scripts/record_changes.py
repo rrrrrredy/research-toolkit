@@ -191,12 +191,26 @@ def claim_source_ids(row, registered):
     return supporting | counter
 
 
+def _changed_ids(summary, kind):
+    rows = summary.get("records", {}).get(kind, {})
+    ids = {k for category, keys in rows.items() if category != "unchanged" for k in keys}
+    if kind == "sources":
+        ids.update(k for k, info in summary.get("source_files", {}).items() if info["status"] == "changed")
+    return ids
+
+
+def _affected_output(item):
+    changes = {"inputs_changed", "artifact_changed", "dependency_version_changed", "dependency_pending"}
+    return (item["changed_inputs"] or item["changed_since_save"]
+            or "dependency_version_changed" in item.get("readiness_issues", [])
+            or any(changes.intersection(dep["issues"]) for dep in item["dependencies"]))
+
+
 def impact_view(root, summary, artifact):
     from task_storage import safe_path
     records = summary.get("records", {})
-    changed = lambda kind: sorted({key for cat, keys in records.get(kind, {}).items() if cat != "unchanged" for key in keys})
-    source_ids = set(changed("sources")) | {k for k, v in summary.get("source_files", {}).items() if v["status"] == "changed"}
-    claim_ids = set(changed("claims"))
+    source_ids = _changed_ids(summary, "sources")
+    claim_ids = _changed_ids(summary, "claims")
     sources = rows_from(safe_path(root, REGISTRIES["sources"][0]).read_bytes(), "sources")
     claims = rows_from(safe_path(root, REGISTRIES["claims"][0]).read_bytes(), "claims")
     lines = safe_path(root, artifact).read_text(encoding="utf-8").splitlines() if artifact else []
@@ -240,23 +254,24 @@ def impact_view(root, summary, artifact):
     progress = load(root, 'state/progress.json') if (root / 'state/progress.json').is_file() else {}
     outputs = research_outputs(root, [], progress)
     affected_outputs = [{key: item[key] for key in ('path', 'unit_id', 'question', 'changed_inputs', 'changed_since_save', 'dependencies', 'artifact_snapshot') if key in item}
-                        for item in outputs if item['changed_inputs'] or item['changed_since_save']
-                        or 'dependency_version_changed' in item.get('readiness_issues', []) or any(
-                            any(issue in {'inputs_changed', 'artifact_changed', 'dependency_version_changed', 'dependency_pending'} for issue in dependency['issues'])
-                            for dependency in item['dependencies'])]
+                        for item in outputs if _affected_output(item)]
     return {"records": records, "source_files": summary.get("source_files", {}), "artifact": artifact,
             "affected_claims": affected, "unlinked_source_ids": sorted(source_ids - {sid for a in affected for sid in a["changed_source_ids"]}),
             "affected_outputs": affected_outputs,
             "scope": SCOPE}
 
 
-def latest_changes(root):
+def latest_changes(root, *, include_impact=True):
     try:
         from task_storage import load
         events = history(root)
         latest = next((e for e in reversed(events) if "record_changes" in e), None)
         if latest is None:
             return {"available": False, "scope": SCOPE}
+        if not include_impact:
+            return {"available": True, "operation_id": latest["operation_id"],
+                    "changes": {kind: _bounded_ids(_changed_ids(latest["record_changes"], kind))
+                                for kind in REGISTRIES}}
         current = load(root, "state/progress.json").get("current_artifact", {})
         artifact = current.get("path") or next((e["artifact"] for e in reversed(events) if e.get("artifact")), None)
         return {"available": True, "operation_id": latest["operation_id"], "saved_at": latest.get("finished_at"),
@@ -265,3 +280,41 @@ def latest_changes(root):
         return {"available": False, "warning": str(exc), "scope": SCOPE}
     except (OSError, TypeError, KeyError, AttributeError):
         return {"available": False, "warning": "Change summary unavailable; existing research and delivery checks still apply.", "scope": SCOPE}
+
+
+def _bounded_ids(ids):
+    ordered = sorted(set(ids))
+    shown = []
+    for value in ordered[:8]:
+        if len(json.dumps([*shown, value], ensure_ascii=False).encode()) > 96:
+            break
+        shown.append(value)
+    return {"ids": shown, "count": len(ordered), "truncated": len(shown) < len(ordered)}
+
+
+def changes_summary(root, progress, work, batch):
+    """Use the last record batch and current unit state, without locating every claim in the draft."""
+    from host_review import checked_files, NATIVE_CONTRACTS
+    plan = progress.get("review_plan") or {}
+    artifact = work["artifact"]
+    changed = None
+    if plan.get("contract_version") in NATIVE_CONTRACTS:
+        try:
+            checked_files(root, plan)
+            changed = bool(artifact and artifact["path"] != plan["artifact"])
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            changed = True
+    result = {"operation_id": batch.get("operation_id"),
+              "artifact_changed": artifact["changed_since_save"] if artifact else bool(progress.get("current_artifact")),
+              "changed_since_review": changed}
+    for kind in REGISTRIES:
+        result[kind] = batch.get("changes", {}).get(kind, _bounded_ids([]))
+    affected, stale = set(), set()
+    for unit in work["work_units"]:
+        if _affected_output(unit):
+            affected.add(unit["unit_id"])
+        review = unit.get("review")
+        if isinstance(review, dict) and review.get("ok") and unit["readiness_issues"]:
+            stale.add(unit["unit_id"])
+    result.update(affected_units=_bounded_ids(affected), stale_units=_bounded_ids(stale))
+    return result

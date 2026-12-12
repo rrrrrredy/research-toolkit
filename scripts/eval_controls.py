@@ -44,10 +44,16 @@ def submit(root, job, **options):
 
 
 def complete(root, result, **options):
+    from host_review import expand_assignment, load_assignment
     for _ in range(16):
         if not result["assignments"]:
             if not (result.get("delivery_ready") or result.get("completed") or result.get("unit_ready")):
                 raise ValueError(result.get("open_issues", result.get("completion_check")))
             return result
-        result = submit(root, result["assignments"][0], **options)
+        job = result["assignments"][0]
+        request = expand_assignment(result, job)
+        stored = load_assignment(root, job["assignment_ref"]["path"])
+        if json.dumps(request, sort_keys=True) != json.dumps(stored, sort_keys=True):
+            raise ValueError("Expanded assignment differs from the frozen job.")
+        result = submit(root, {**job, "assignment": request}, **options)
     raise ValueError("Synthetic review did not converge.")

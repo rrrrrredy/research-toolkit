@@ -156,6 +156,7 @@ def merge_records(root, kind, incoming, replace):
 def save_records(root, sources=None, claims=None, requirements=None, draft=None, replace=None, brief=None):
     from task_storage import safe_path, load
     from research_guidance import BRIEF_FIELDS
+    draft_only = draft is not None and all(value is None for value in (sources, claims, requirements, replace, brief))
     stamp, operation_id = now(), uuid.uuid4().hex
     event = {"operation": "save", "operation_id": operation_id, "started_at": stamp}
     plans, backups, ids, temporary, committed = [], [], {}, [], []
@@ -432,8 +433,22 @@ def save_records(root, sources=None, claims=None, requirements=None, draft=None,
     except (ValueError, OSError) as exc:
         result["observation_warning"] = f"Activity could not be recorded: {exc}"
     if result["ok"]:
-        from record_changes import latest_changes
         from task_context import current_work
-        result["changes"] = latest_changes(root)
-        result["current_work"] = current_work(root, load(root, "state/progress.json"))
+        work = current_work(root, load(root, "state/progress.json"))
+        if draft_only:
+            result["changes"] = {"scope": "draft_only", "operation_id": operation_id,
+                                 "updated_files": result["updated_files"], "record_changes_count": 0}
+            result["current_work"] = {key: work[key] for key in
+                                      ("task_spec", "requirements", "artifact", "warnings", "scope")}
+            for key in ("open_requirements", "research_outputs", "work_units"):
+                result["current_work"][key + "_count"] = len(work[key])
+            headings = structure["headings"]
+            if len(headings) > 40:
+                structure.update(headings=headings[:20], heading_count=len(headings), headings_truncated=True)
+            # The activity log above retains the complete input and handoff history.
+            event = {key: value for key, value in event.items() if not isinstance(value, (dict, list))}
+        else:
+            from record_changes import latest_changes
+            result["changes"] = latest_changes(root)
+            result["current_work"] = work
     return {**result, "observation": event}

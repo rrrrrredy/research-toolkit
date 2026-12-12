@@ -100,6 +100,7 @@ class RecordWorkflowTests(unittest.TestCase):
         self.assertEqual((self.root/"data/source_registry.csv").stat().st_mtime_ns, before)
         self.assertEqual(same["changes"]["records"]["sources"]["unchanged"], ["S1"])
         self.assertEqual(same["changes"]["affected_claims"], [])
+        self.assertEqual(w.status(self.workspace, "case", view="delta")["changes_summary"]["sources"]["count"], 0)
         (self.root/"source.md").write_text("Thirteen shipments.", encoding="utf-8")
         changed = w.save_records(self.workspace, "case", sources=[{"source_id": "S1"}])["changes"]
         self.assertEqual(changed["source_files"]["S1"]["status"], "changed")
@@ -123,9 +124,41 @@ class RecordWorkflowTests(unittest.TestCase):
         before = {p.relative_to(self.root): p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
         self.assertEqual(w.status(self.workspace, "case")["changes"], changed)
         self.assertEqual(before, {p.relative_to(self.root): p.read_bytes() for p in self.root.rglob("*") if p.is_file()})
-        # A draft-only save keeps the batch but refreshes its line locations.
+        # A draft-only save keeps the batch. Full status refreshes its line locations.
         latest = w.save_records(self.workspace, "case", draft={"path": "final.md", "content": "# New\n\nNo citation here."})
+        self.assertEqual(latest["changes"], {"scope": "draft_only", "operation_id": latest["observation"]["operation_id"],
+                                             "updated_files": latest["updated_files"], "record_changes_count": 0})
+        latest = w.status(self.workspace, "case")
+        self.assertEqual(latest["changes"]["operation_id"], changed["operation_id"])
         self.assertEqual(latest["changes"]["affected_claims"][0]["location_status"], "not_located")
+        delta = w.status(self.workspace, "case", view="delta")["changes_summary"]
+        self.assertEqual(delta["operation_id"], changed["operation_id"])
+        self.assertEqual(delta["sources"], {"ids": ["S1"], "count": 1, "truncated": False})
+
+    def test_draft_receipt_bounds_only_the_returned_structure(self):
+        self.seed()
+        for count in (40, 41):
+            headings = [f"Section {i}" for i in range(count)]
+            content = "".join("# " + heading + "\n" for heading in headings)
+            draft = dict(path="final.md", main=True, host_task="writer", content=content,
+                         based_on={"source.md": w.sha256_file(self.root / "source.md")})
+            with patch("record_changes.latest_changes", side_effect=AssertionError("unexpected impact graph")):
+                saved = w.save_records(self.workspace, "case", draft=draft)
+            self.assertTrue(saved["ok"], saved)
+            structure = saved["draft_structure"]
+            self.assertEqual(structure["headings"], headings if count == 40 else headings[:20])
+            self.assertEqual(structure.get("heading_count"), None if count == 40 else count)
+            self.assertEqual(structure.get("headings_truncated", False), count > 40)
+            self.assertEqual((self.root / "final.md").read_bytes(), content.encode())
+            self.assertNotIn("based_on", saved["observation"])
+            self.assertEqual(saved["current_work"]["open_requirements_count"], 1)
+            self.assertNotIn("research_outputs", saved["current_work"])
+            full = w.status(self.workspace, "case")["current_work"]
+            self.assertEqual(full["research_outputs"][-1]["based_on"], draft["based_on"])
+        mixed = w.save_records(self.workspace, "case", draft=draft, brief={"question": "What changed?"})
+        self.assertEqual(mixed["draft_structure"]["headings"], headings)
+        self.assertIn("records", mixed["changes"])
+        self.assertIn("research_outputs", mixed["current_work"])
 
     def test_changes_first_observation_recovery_and_failed_save(self):
         first = self.seed()["changes"]
