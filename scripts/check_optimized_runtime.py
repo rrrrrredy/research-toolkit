@@ -19,6 +19,9 @@ sys.path.insert(0, scripts)
 from eval_controls import fixed_inputs
 fixed_inputs(int(sequence))
 sys.argv = sys.argv[4:]
+if sys.argv[1] == "check-updates":
+    import release_updates
+    release_updates.fetch_log = lambda url: "## v1.0 - 2026-01-01\\nRelease body.\\n"
 runpy.run_path(sys.argv[0], run_name="__main__")
 """
 
@@ -29,18 +32,21 @@ def exercise(workspace, optimized):
     flags = ["-O"] if optimized else []
     env = dict(os.environ, RESEARCH_TOOLKIT_USAGE_HOME=str(workspace / "usage"))
 
-    def run(action, *, expected=0, **request):
+    def run(action, *options, expected=0, **request):
+        stdin = b"not JSON"
         if action.endswith(".py"):
             args = [str(SCRIPTS / action), str(root)]
             if action == "check_delivery.py":
                 args.extend(["--json", "--require-complete"])
         else:
-            args = [str(SCRIPTS / "research_workflow.py"), action, "--workspace", str(workspace)]
-            if action != "guide":
-                request["task"] = "case"
+            args = [str(SCRIPTS / "research_workflow.py"), action, "--workspace", str(workspace), *options]
+            if not options or options == ("--request", "-"):
+                if action not in {"guide", "check-reviewer"}:
+                    request["task"] = "case"
+                stdin = json.dumps(request, ensure_ascii=False).encode("utf-8-sig" if options else "utf-8")
         cmd = [sys.executable, "-I", "-B", "-X", "utf8", *flags, "-c", BOOT,
                str(SCRIPTS), str(int(optimized)), str(len(rows)), *args]
-        result = subprocess.run(cmd, input=json.dumps(request).encode(), capture_output=True, env=env, timeout=60)
+        result = subprocess.run(cmd, input=stdin, capture_output=True, env=env, timeout=60)
         if result.returncode != expected or result.stderr:
             raise AssertionError((action, optimized, result.returncode, result.stderr, result.stdout[:500]))
         value = json.loads(result.stdout)
@@ -65,6 +71,23 @@ def exercise(workspace, optimized):
         status = run("status", compact=compact)
         assert bool(status["guidance"]) != compact
     run("check-draft")
+    run("status", "--task", "case", "--compact")
+    run("guide", "--stage", "draft", "--language", "zh", "--method", "write", "--method", "evidence")
+    run("check-draft", "--task", "case", "--artifact", "final.md")
+    invalid = run("check-updates", "--task", "case", "--source-id", "S1", expected=1)
+    assert "S1.source_type" in invalid["error"]
+    updates = workspace / "updates"
+    (updates / "data").mkdir(parents=True)
+    (updates / "data/source_registry.csv").write_bytes(
+        b"source_id,url,source_type,evidence_path\nS1,https://example.org/log,changelog,log.md\n")
+    (updates / "log.md").write_bytes(b"## v1.0 - 2026-01-01\nRelease body.\n")
+    comparison = run("check-updates", "--task", "updates", "--source-id", "S1")
+    assert comparison["ok"] and comparison["status"] == "unchanged"
+    run("finish", "--task", "case", expected=1)
+    run("status", "--request", "-", language="zh")
+    for key in ("config", "runner", "budget", "workspace"):
+        rejected = run("review", "--request", "-", evidence_paths=[], expected=1, **{key: {}})
+        assert "unknown fields " + key in rejected["error"]
     run("review", reviewer="self", evidence_paths=[], expected=1)
     run("finish", message="Premature.", expected=1)
     run("check_delivery.py", expected=1)
@@ -84,6 +107,8 @@ def exercise(workspace, optimized):
     run("check_review_completion.py")
     delivered = run("finish", message="Delivered.")
     assert delivered["completed"]
+    repeated = run("finish", "--task", "case", "--message", "Delivered.", "--artifact", "final.md")
+    assert repeated == delivered
     run("check_delivery.py")
     (root / "source.md").write_bytes(b"Changed source.\n")
     run("check_review_completion.py", expected=1)

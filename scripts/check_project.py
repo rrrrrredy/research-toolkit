@@ -31,6 +31,7 @@ CHECKS = (
     'scripts/check_installation_contract.py',
     'scripts/check_semantic_review_bundle.py --self-test',
     'scripts/check_research_workflow.py',
+    'scripts/check_cli_workflow_contract.py',
     'scripts/check_draft_contract.py',
     'scripts/check_record_workflow.py',
     'scripts/check_task_continuity.py',

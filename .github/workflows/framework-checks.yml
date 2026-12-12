@@ -71,6 +71,7 @@ jobs:
         run: |
           python scripts/research_workflow.py --help
           python scripts/check_research_workflow.py
+          python scripts/check_cli_workflow_contract.py
           python scripts/check_draft_contract.py
           python scripts/check_record_workflow.py
           python scripts/check_task_continuity.py
@@ -95,6 +96,8 @@ jobs:
           python scripts/check_task_lock.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/check_research_workflow.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/check_cli_workflow_contract.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/check_draft_contract.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

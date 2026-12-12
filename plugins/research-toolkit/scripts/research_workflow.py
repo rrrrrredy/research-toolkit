@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import inspect
 import json
 import os
 from pathlib import Path
@@ -11,6 +10,8 @@ import re
 import shutil
 import tempfile
 from functools import wraps
+
+import cli_spec
 from task_lock import task_lock
 from run_observation import now, record_event
 from task_context import (current_work, runtime_identity, require_current_artifact,
@@ -717,28 +718,11 @@ def workspace_default() -> Path:
 
 
 def _dispatch(action: str, request: dict, workspace: Path):
+    cli_spec.validate(action, request)
     actions = {"start": start, "status": status, "guide": guidance, "review": review,
                "finish": finish, "save": save_records, "check-draft": check_draft, "check-reviewer": review_readiness,
                "check-updates": check_updates}
-    if action not in actions:
-        raise ValueError("Unknown workflow action. Use " + ", ".join(actions) + ".")
-    if not isinstance(request, dict) or any(not isinstance(key, str) for key in request):
-        raise ValueError(f"{action}: provide a JSON object with named arguments.")
     function = actions[action]
-    parameters = {key: value for key, value in inspect.signature(function).parameters.items() if key != "workspace"}
-    if action == "review":
-        parameters.pop("budget")
-    required = [key for key, parameter in parameters.items()
-                if parameter.default is inspect.Parameter.empty and key not in request]
-    if action == "finish" and not {"message", "delivery_message"}.intersection(request):
-        required.append("message (or delivery_message)")
-    unexpected = sorted(set(request) - set(parameters))
-    if required or unexpected:
-        problems = (["missing " + ", ".join(required)] if required else [])
-        problems += ["unknown fields " + ", ".join(unexpected)] if unexpected else []
-        raise ValueError(f"{action}: {'; '.join(problems)}. "
-                         "Supply a JSON object using --request <file.json> or stdin. "
-                         f"Allowed fields: {', '.join(parameters) or '(none)' }.")
     return function(**request) if action in {"guide", "check-reviewer"} else function(workspace, **request)
 
 
@@ -774,34 +758,61 @@ def main():
         from install_usage import main as preview_installation
         preview_installation(sys.argv[2:], setup=True)
         return 0
-    parser = argparse.ArgumentParser(description=__doc__,
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
                                      epilog="setup --host HOST [--project PATH] previews optional usage hooks.")
-    parser.add_argument("action", choices=["setup", "start", "status", "guide", "review", "finish", "save", "check-draft", "check-reviewer", "check-updates"])
+    parser.add_argument("action", choices=["setup", *cli_spec.ACTIONS])
     parser.add_argument("--workspace", type=Path, default=workspace_default())
-    parser.add_argument("--request", type=Path, help="Path to a JSON request file (not inline JSON); omit to read the JSON object from stdin.")
+    parser.add_argument("--request", help="Path to a JSON request file. Use - or omit for stdin.")
     parser.add_argument("--summary", action="store_true", help="For review, print progress and the next action without repeating assignments.")
     parser.add_argument("--scaffold-audit", action="store_true",
                         help="Print the pending auditor's blank, version-bound response template.")
-    parser.add_argument("--task", help="Saved task ID for --scaffold-audit.")
-    parser.add_argument("--scope", default="full_report", help="Review scope for --scaffold-audit.")
+    parser.add_argument("--scope", help="Review scope for --scaffold-audit (default full_report).")
+    options = parser.add_argument_group("Action options (use without --request)")
+    options.add_argument("--task", help="Saved task ID, also used by review --scaffold-audit.")
+    options.add_argument("--stage", help="Stage for status or guide.")
+    options.add_argument("--language", help="Language for status or guide.")
+    options.add_argument("--method", dest="methods", action="append", help="Repeat for status or guide.")
+    options.add_argument("--compact", action="store_true", default=None, help="Request compact status.")
+    options.add_argument("--artifact", help="Artifact path for check-draft or finish.")
+    options.add_argument("--message", help="Delivery message for finish.")
+    options.add_argument("--source-id", help="Registered release source for check-updates.")
     args = parser.parse_args()
+    short = {key: value for key, value in vars(args).items()
+             if key in cli_spec.SHORT_FIELDS and value is not None}
     if args.scaffold_audit:
-        if args.action != "review" or not args.task or args.summary or args.request:
+        if (args.action != "review" or not args.task or args.summary or args.request is not None
+                or set(short) != {"task"}):
             parser.error("use review --scaffold-audit --task TASK [--scope SCOPE] [--workspace DIR]")
         try:
-            template = scaffold_audit(args.workspace, args.task, args.scope)
+            scope = args.scope if args.scope is not None else "full_report"
+            template = scaffold_audit(args.workspace, args.task, scope)
         except (ValueError, OSError) as exc:
             print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
             return 1
         print(json.dumps(template, ensure_ascii=False, indent=2))
         return 0
-    if args.task or args.scope != "full_report":
-        parser.error("--task and --scope apply to --scaffold-audit")
+    if args.scope is not None:
+        parser.error("--scope applies to review --scaffold-audit")
     if args.summary and args.action != "review":
         parser.error("--summary applies to review")
+    if short and args.request is not None:
+        parser.error("--request cannot be combined with action options")
+    if short:
+        if args.action not in cli_spec.ACTIONS:
+            parser.error("put setup first to use the installer")
+        unexpected = sorted(set(short).difference(cli_spec.ACTIONS[args.action].short))
+        if unexpected:
+            flags = ["--method" if key == "methods" else "--" + key.replace("_", "-") for key in unexpected]
+            parser.error(f"{args.action} does not accept {', '.join(flags)}")
     try:
-        request = json.loads(args.request.read_text(encoding="utf-8-sig") if args.request else
-                             "{}" if args.action == "check-reviewer" else sys.stdin.read().removeprefix("\ufeff"))
+        if short:
+            request = short
+        elif args.request is not None and args.request != "-":
+            request = json.loads(Path(args.request).read_text(encoding="utf-8-sig"))
+        elif args.request is None and args.action == "check-reviewer":
+            request = {}
+        else:
+            request = json.loads(sys.stdin.read().removeprefix("\ufeff"))
         if not isinstance(request, dict):
             raise ValueError("Request must be an object.")
         result = dispatch(args.action, request, args.workspace)
