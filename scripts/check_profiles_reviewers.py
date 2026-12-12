@@ -301,6 +301,7 @@ class HistoricalReceiptTests(unittest.TestCase):
         self.assertFalse(w.completion(self.root, progress, "final.md")["ok"])
 
     def test_generic_http_runs_an_external_review_with_complete_evidence(self):
+        from check_reasoning_guard import decode_review
         self.task()
         received, sent = [], []
         class Handler(BaseHTTPRequestHandler):
@@ -308,7 +309,7 @@ class HistoricalReceiptTests(unittest.TestCase):
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 received.append((self.path, body))
-                assignment = json.loads(body["messages"][1]["content"])
+                assignment = decode_review(body)
                 result = SyntheticRunner()({}, assignment, None)
                 envelope = {"id": "synthetic-http-1", "choices": [{"finish_reason": "stop", "message": {"content": result["content"]}}]}
                 raw = (json.dumps(envelope, ensure_ascii=False) + "\r\n").encode("utf-8-sig")
@@ -325,7 +326,7 @@ class HistoricalReceiptTests(unittest.TestCase):
             self.assertEqual(capture["response"].encode("utf-8"), sent[0])
             self.assertTrue(legacy_finish(self.workspace, "case", "The report is complete.")["completed"])
             self.assertEqual(received[0][0], "/v1/chat/completions")
-            assignment = json.loads(received[0][1]["messages"][1]["content"])["assignment"]
+            assignment = decode_review(received[0][1])["assignment"]
             self.assertIn("twelve shipments", assignment["report"])
             self.assertIn("source.md", assignment["sources"])
         finally:

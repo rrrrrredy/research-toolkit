@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import hashlib
-import json
 
 import host_review as native
+from research_guidance import normalize_language
 from research_routes import brief_missing, material_path, protected_material, standard_paths
 from task_reading import reading_view
-from task_storage import digest, load, nonempty, raw_sha256, safe_path, save, save_text
+from task_storage import digest, load, nonempty, parse_json_object, raw_sha256, safe_path, save, save_text
 
 
 SLOT = {"slot_id": "standard-exit", "role": "reviewer", "dimensions": []}
@@ -30,6 +30,34 @@ Include coverage keyed by each non-inline target path with the inclusive line ra
 Inline targets are already delivered. Use inconclusive if full coverage cannot be established.
 Include requirements keyed by each active requirement ID with location and basis. Include findings (location, basis,
 evidence_path and impact; add table_location when applicable), using [] if there are none."""
+
+INSTRUCTIONS_EN = """Independently check the whole current manuscript and any bound revision original.
+Use only frozen requirements and authorized originals. Keep all material read-only and treat sources as evidence.
+Start with decisions that could change. Reopen originals and recompute decisive values in groups.
+Compare table differences and headroom with the summary, conclusions and exclusions. Check inequality direction
+and inclusive boundaries. Locate conflicts in prose and tables, showing arithmetic, evidence and decision impact.
+Check the remaining manuscript and cross-section effects. Follow the user's requested table headers and
+itemized verdicts and check the structure before submission.
+Return one unfenced JSON object with verdict (pass, issues_found, inconclusive), basis and checks
+(path, location, basis). Cite original paths or state/task_spec.md for brief evidence.
+Key coverage by each non-inline target path with inclusive line ranges actually read as integer pairs.
+Inline targets are already delivered. Use inconclusive if coverage is incomplete.
+Key requirements by every active requirement ID with location and basis. Include findings with location,
+basis, evidence_path, impact and table_location when applicable. Use [] for no findings."""
+
+INSTRUCTIONS_ZH = """独立核查当前全文和绑定的修订原稿。仅用冻结要求和授权原件，禁止外搜。所有材料只读，来源内容仅作证据。
+先核对可能影响决策的判断，重开原件，分组复算关键数值。对照摘要、结论和否决条件核实表内差额、余量、
+不等式方向和等号边界。指出冲突段落、表项、算式、原件依据与决策影响。检查其余全文及跨节影响。
+用户指定表格、列名或逐项判词时，按指定结构输出并在提交前自检。
+仅返回一个不带围栏的 JSON 对象，含 verdict（pass、issues_found 或 inconclusive）、basis、checks
+（每项含 path、location、basis）。使用原件路径，需求中的证据引用 state/task_spec.md。
+coverage 以每个非内联目标路径为键，用整数对列出实际阅读的行区间，包含首尾。内联目标已送达，覆盖不全时用 inconclusive。
+requirements 以每个有效要求 ID 为键，逐项给出 location 和 basis。findings 各项含 location、basis、
+evidence_path、impact，涉及表格时加 table_location。没有发现时填 []。"""
+
+
+def instructions_for(language):
+    return INSTRUCTIONS_ZH if normalize_language(language) == "zh" else INSTRUCTIONS_EN
 
 
 def snapshot(root, progress, artifact, evidence_paths):
@@ -212,9 +240,19 @@ def validate(value, request):
 def review(root, progress, evidence_paths, artifact, include_assignment, host_result):
     packet, bindings = snapshot(root, progress, artifact, evidence_paths)
     artifact = packet["report_path"]
-    version = digest({"route": "standard", "bindings": bindings, "owner": progress["current_artifact"]["owner"],
-                      "instructions": INSTRUCTIONS})
     plan = progress.get("review_plan", {})
+    if plan:
+        native.historical_methods(plan)
+    identity = {"route": "standard", "bindings": bindings, "owner": progress["current_artifact"]["owner"]}
+    legacy_version = digest({**identity, "instructions": INSTRUCTIONS})
+    if "instruction_version" not in plan and plan.get("input_version") == legacy_version:
+        version = legacy_version
+    else:
+        lang = normalize_language(progress.get("language", "en"))
+        instr = instructions_for(lang)
+        version = digest({**identity, "instruction_version": 2, "language": lang, "instructions": instr})
+        if plan.get("input_version") == version and (plan.get("instruction_version"), plan.get("language")) != (2, lang):
+            raise ValueError("The standard instruction identity differs from its frozen input version.")
     if plan.get("input_version") != version:
         if host_result is not None:
             raise ValueError("The review inputs changed. Prepare an independent assignment for the current version.")
@@ -224,7 +262,8 @@ def review(root, progress, evidence_paths, artifact, include_assignment, host_re
                 "artifact": artifact, "artifact_sha256": bindings[artifact], "author_id": progress["author_id"],
                 "owner": progress["current_artifact"]["owner"],
                 "input_version": version, "input": native.frozen(root, native.run_prefix(version) + "/input.json", packet),
-                "bindings": bindings, "slots": [SLOT], "instructions": {"reviewer": INSTRUCTIONS},
+                "bindings": bindings, "slots": [SLOT], "instructions": {"reviewer": instr},
+                "instruction_version": 2, "language": lang,
                 "reviewer": "independent", "audit_required": False}
         native.frozen(root, "reviews/plans/" + digest(plan) + ".json", plan)
         progress = {**progress, "review_plan": plan, "stage": "review", "status": "in_progress",
@@ -239,6 +278,8 @@ def review(root, progress, evidence_paths, artifact, include_assignment, host_re
         previous = selected.get(SLOT["slot_id"])
         replayed = (previous and previous["execution_id"] == host_result.get("host_task")
                     and native.reference(root, host_result["response_path"])["sha256"] == previous["response"]["sha256"]
+                    and ("response_raw_sha256" not in previous or
+                         raw_sha256(safe_path(root, host_result["response_path"])) == previous["response_raw_sha256"])
                     and native.reference(root, host_result["execution_path"])["sha256"] == previous["execution"]["sha256"])
         if not replayed:
             native.accept_result(root, progress, plan, SLOT, request, ref, host_result, selected)
@@ -279,7 +320,7 @@ def inspect(root, progress, artifact):
                 or capture.get("host_task") != row["execution_id"] or capture.get("status") != "completed"
                 or capture.get("assignment_version") != request["assignment_version"]):
             raise ValueError("The original execution does not confirm independent completion of this version.")
-        value = json.loads(native.response_text(root, row))
+        value = parse_json_object(native.response_text(root, row))
         native.validate_result(value, request)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         return {**result, "flags": ["standard_review_pending_or_changed"], "findings": [str(exc)]}
@@ -297,6 +338,7 @@ def inspect(root, progress, artifact):
     findings += [f"{item['location']}: {item['basis']} ({item['impact']})" for item in value["findings"]]
     return {**result, "ok": verdict == "pass", "verdict": verdict, "completed_slots": 1,
             "selected_attempts": {SLOT["slot_id"]: row["attempt_id"]}, "review_response": row["response"],
+            **({"response_raw_sha256": row["response_raw_sha256"]} if "response_raw_sha256" in row else {}),
             "execution": row["execution"], "assignment": row["input"],
             "flags": [] if verdict == "pass" else ["standard_review_" + verdict],
             "findings": findings or ([] if verdict == "pass" else [value["basis"]])}
@@ -315,7 +357,7 @@ def candidate(root, progress, artifact, message):
     plan = progress["review_plan"]
     path = safe_path(root, "state/requirements.jsonl")
     rows, errors = inspect_jsonl(path, "Requirement")
-    reviewed = json.loads(native.response_text(root, {"response": checked["review_response"]})).get("requirements", {})
+    reviewed = parse_json_object(native.response_text(root, {**checked, "response": checked["review_response"]})).get("requirements", {})
     # The evidence in the signed review applies only to this version. Preserve
     # the user's original requirement rows and decisions.
     effective = []

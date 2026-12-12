@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -12,6 +13,38 @@ import tempfile
 
 def nonempty(value):
     return isinstance(value, str) and bool(value.strip())
+
+
+def parse_json_object(text):
+    """Parse one review object, optionally fenced. Never rewrite the captured response."""
+    if not isinstance(text, str):
+        raise ValueError("Review response must be text.")
+    body = text.strip().removeprefix("\ufeff").strip()
+    if body.startswith("```"):
+        match = re.fullmatch(r"```(?:json)?[ \t]*\r?\n(.*?)\r?\n```", body,
+                             flags=re.IGNORECASE | re.ASCII | re.DOTALL)
+        if not match:
+            raise ValueError("Expected one complete JSON fence without surrounding prose.")
+        body = match[1]
+
+    def unique(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError("Duplicate JSON object key.")
+            obj[key] = value
+        return obj
+
+    def finite(token):
+        value = float(token)
+        if not math.isfinite(value):
+            raise ValueError("Non-finite JSON number.")
+        return value
+
+    value = json.loads(body, object_pairs_hook=unique, parse_constant=finite, parse_float=finite)
+    if not isinstance(value, dict):
+        raise ValueError("Review response must be a JSON object.")
+    return value
 
 
 def digest(value):

@@ -93,6 +93,10 @@ def guidance(stage: str, language: str = 'en', methods: list[str] | None = None)
             continue
         if not entry['content']:
             entry['content'] = text.split('<!-- method:', 1)[0].split('\n## ', 1)[0].strip() + '\n\n'
+            if method in {"review", "audit", "acceptance"}:
+                # Keep the bilingual navigation in the document, outside v2 role instructions.
+                entry['content'] = entry['content'].replace(
+                    '[English](subagents-and-review-loop.md) | [简体中文](subagents-and-review-loop.zh-CN.md)\n\n', '')
         for block in blocks:
             begin, end = f'<!-- method:{block} -->', f'<!-- /method:{block} -->'
             if text.count(begin) != 1 or text.count(end) != 1:

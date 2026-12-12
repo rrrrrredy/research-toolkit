@@ -13,7 +13,7 @@ import research_workflow as workflow
 import review_runner
 from reasoning_guard import TokenBudget, execute
 from review_runner import ReviewFailure
-from task_storage import load, save
+from task_storage import load, parse_json_object, save
 
 
 TASK = "deepseek-standard-smoke"
@@ -112,7 +112,7 @@ def run(workspace, token_cap):
                 return report(**workflow.finish(workspace, TASK, "The current decision memo is ready."))
             if review.get("verdict") != "issues_found":
                 return report(completed=False, review=workflow.review_summary(review))
-            opinion = json.loads((root/checked["review_response"]["path"]).read_text(encoding="utf-8-sig"))
+            opinion = parse_json_object((root/checked["review_response"]["path"]).read_text(encoding="utf-8"))
             author_body["messages"].extend([{"role": "assistant", "content": draft}, {"role": "user", "content":
                 "Revise the complete memo using the supplied originals and these independent, located findings. "
                 "State which offer quantity still requires confirmation, how the conditional headroom supersedes the "

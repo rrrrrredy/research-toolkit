@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 import json
 from time import monotonic
 
-from task_storage import nonempty
+from task_storage import nonempty, parse_json_object
 
 
 @dataclass(frozen=True)
@@ -225,28 +226,37 @@ def assistant_message(message):
 
 def same_findings(original, corrected):
     try:
-        before, after = json.loads(original), json.loads(corrected)
+        before, after = parse_json_object(original), parse_json_object(corrected)
     except ValueError:
-        return True  # The repair instruction preserves substance when the first body cannot be parsed.
-    if not isinstance(before, dict) or not isinstance(after, dict):
-        return True
+        return False
     for key in ("verdict", "report_verdict", "result"):
-        old = before.get(key)
-        if old in ("pass", "issues_found", "inconclusive", "needs_revision", "not_assessed",
-                   "fail", "valid", "invalid", "supported", "contradicted", "insufficient") and after.get(key) != old:
+        if key in before and after.get(key) != before[key]:
             return False
-    for key in ("findings", "open_issues"):
-        old, new = before.get(key), after.get(key)
-        if isinstance(old, list):
-            substantive = [item for item in old if nonempty(item) or
-                           isinstance(item, dict) and nonempty(item.get("location")) and nonempty(item.get("basis"))]
-            if substantive and (not isinstance(new, list) or any(item not in new for item in substantive)):
+    old, new = before.get("review_checks", {}), after.get("review_checks", {})
+    if not isinstance(old, dict) or not isinstance(new, dict):
+        return False
+    for slot, check in old.items():
+        if isinstance(check, dict) and check.get("result") == "invalid":
+            if not isinstance(new.get(slot), dict) or new[slot].get("result") != "invalid":
                 return False
+
+    # Preserve multiplicity even when the repair reorders checks or object keys.
+    def entries(items):
+        return Counter(json.dumps(item, sort_keys=True) for item in items)
+
+    for key in ("findings", "open_issues", "critical_checks", "sample_checks"):
+        old, new = before.get(key, []), after.get(key, [])
+        if not isinstance(old, list) or not isinstance(new, list):
+            return False
+        if key in ("critical_checks", "sample_checks"):
+            old = [item for item in old if isinstance(item, dict) and item.get("result") == "defect"]
+        if entries(old) - entries(new):
+            return False
     return True
 
 
 def execute(config, request, base_body, exchange, endpoint, *, budget=None, journal=None, response_check=None):
-    from review_runner import ReviewFailure, recorded_exchange
+    from review_runner import ReviewFailure, build_review_messages, recorded_exchange
     from standard_review import coverage_gaps
     profile, limits, parameters = options(config, endpoint)
     budget = TokenBudget(limits["total_tokens"]) if budget is None else budget
@@ -254,12 +264,15 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None, jour
     packet = request.get("assignment", {})
     if packet.get("source_files"):
         raise ValueError("This API review accepts frozen text. Use the native host to read a bound binary original.")
-    messages = [entry.copy() for entry in base_body["messages"]]
     delivered = {}
     if use_tools:
         material, delivered = paginated_request(request)
-        messages[0]["content"] += " Use the local read_material and calculate tools for bounded evidence checks."
-        messages[1]["content"] = json.dumps(material, ensure_ascii=False)
+        messages = build_review_messages(request, tools=True, assignment_override=material["assignment"])
+    elif request:
+        messages = build_review_messages(request)
+    else:
+        # The smoke writer supplies its own author conversation, without a review assignment.
+        messages = list(base_body["messages"])
     attempts, retried = [], False
     format_original, format_retries = None, 0
     started = monotonic()
@@ -274,7 +287,7 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None, jour
         return ReviewFailure(message, capture(status))
 
     for step in range(limits["max_steps"]):
-        body = {**base_body, **parameters, "messages": messages, **({"tools": TOOLS} if use_tools else {})}
+        body = {**base_body, **parameters, "messages": list(messages), **({"tools": TOOLS} if use_tools else {})}
         # Estimate serialized UTF-8 bytes conservatively and leave framing room.
         prompt_estimate = (len(json.dumps(body, ensure_ascii=False).encode("utf-8"))
                            + 128 + 32 * len(messages) + 128 * len(body.get("tools", [])))
@@ -350,7 +363,10 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None, jour
             continue
         if status in {"reasoning_truncated", "length_without_output"} and not retried and step + 1 < limits["max_steps"]:
             retried = True
-            messages[0]["content"] += FOCUS
+            if request:
+                messages[2] = {"role": "user", "content": messages[2]["content"] + FOCUS}
+            else:
+                messages.append({"role": "user", "content": FOCUS})
             if (profile.efforts and parameters.get("reasoning_effort") != "none"
                     and parameters.get("thinking", {}).get("type") != "disabled"):
                 parameters["reasoning_effort"] = "low"

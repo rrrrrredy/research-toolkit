@@ -185,7 +185,7 @@ def start(workspace: Path, task: str, brief: dict, language="en", route=None,
             "logs/review.jsonl": "", "state/requirements.jsonl": "",
         }.items():
             save_text(root, name, content)
-    progress.update(routing, brief=brief)
+    progress.update(routing, brief=brief, language=language)
     missing = brief_missing(progress)
     readiness = review_readiness()
     progress.update(stage="brief" if missing else "collect",
