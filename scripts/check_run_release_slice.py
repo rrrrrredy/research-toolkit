@@ -54,6 +54,8 @@ class ReleaseTests(unittest.TestCase):
             env[prefix + "_BASE_URL"] = r.reasoning_guard.PROVIDERS[model].endpoints[-1]
         stack.enter_context(patch.dict(os.environ, env))
         stack.enter_context(patch.object(r, "RUN", self.root))
+        stack.enter_context(patch.object(r, "V1", self.folder / "empty"))
+        stack.enter_context(patch.object(r, "verified_v1", return_value=None))
         stack.enter_context(patch.object(r, "SUMMARY", self.output))
         stack.enter_context(patch.object(r.p2, "source_commit", return_value=r.BASE))
         self.mock_history = stack.enter_context(patch.object(r, "history", return_value=self.prior))
@@ -198,6 +200,36 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(self.send.call_count, 1)
         self.assertNotIn(self.secret, next((self.root/"calls").glob("*.json")).read_text())
 
+    def test_unit_budget_blocks_send_but_next_unit_runs(self):
+        book = self.book()
+        book.record("calibration", {"qualified": True})
+
+        def oversized_review(book, unit, name, model, until, *_):
+            # The next reservation alone would fit. Its sum with the paid write cannot.
+            body = r.canonical(dict(model=model, messages=[], max_tokens=0))
+            cap = r.LIMITS["unit_tokens"] - 512 - len(body.encode()) - 5
+            book.call(name, model, [], cap, unit=unit, until=until)
+            self.fail("Over-budget request escaped")
+
+        with patch.object(r, "standard", side_effect=oversized_review):
+            r.run(book, "authors", 2, self.baseline, self.cases, self.output)
+        restart = self.book()
+        failed = r.read(restart.path("unit_0_0_0"))
+        self.assertEqual((failed["error"], failed["delivered"]), ("unit_budget", False))
+        self.assertEqual((failed["attempts"], failed["known_tokens"]), (1, 20))
+        self.assertTrue(r.read(restart.path("unit_0_0_1"))["delivered"])
+        self.assertEqual(set(restart.rows), {"unit_0_0_0_0_write", "unit_0_0_1_0_write"})
+        self.assertNotIn("halt", restart.state)
+        self.assertEqual(restart.budget()["author"]["known_tokens"], 40)
+        self.assertEqual(self.send.call_count, 2)
+
+    def test_model_mismatch_is_global(self):
+        self.send.side_effect = lambda *_: envelope(r.DEEP, "wrong model")
+        for _ in range(2):
+            with self.assertRaisesRegex(r.Halt, "model_mismatch"):
+                self.book().call("wrong", r.ASTRA, [], 100)
+        self.assertEqual(self.send.call_count, 1)
+
     def test_limits_and_simultaneous_reservation(self):
         for pool, cap in (("judge", 624273), ("author", 3500000)):
             with self.subTest(pool=pool):
@@ -205,6 +237,12 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual(book.budget()[pool]["remaining"], cap)
                 with self.assertRaisesRegex(r.Halt, pool+"_budget"):
                     book.call("over", r.DEEP, [], cap, unit="ab_0" if pool == "author" else None)
+                with self.assertRaisesRegex(r.Halt, pool+"_budget"):
+                    r.ReleaseLedger(self.folder / pool, {}, self.prior)
+                prior = {**self.prior, pool: dict(reserved_or_used=r.LIMITS[pool] - 100)}
+                cumulative = r.ReleaseLedger(self.folder / (pool + "_total"), {}, prior)
+                with self.assertRaisesRegex(r.Halt, pool+"_budget"):
+                    cumulative.call("over", r.DEEP, [], 1, unit="u" if pool == "author" else None)
         self.send.assert_not_called()
         entered, finish = Event(), Event()
 
@@ -239,6 +277,37 @@ class ReleaseTests(unittest.TestCase):
 
 
 class LedgerHistory(unittest.TestCase):
+    def test_readonly_halted_release_resume_if_present(self):
+        if not (r.V1 / "status.json").is_file():
+            self.skipTest("Private release receipts are not distributed")
+        before = {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in r.V1.rglob("*") if p.is_file()}
+        old = r.read(r.V1 / "status.json")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(r, "RUN", Path(tmp).resolve() / "v2"), \
+                patch.object(r.p2, "source_commit", return_value=r.BASE), \
+                patch.object(r.p2, "route", return_value=("https://api.deepseek.com/v1/chat/completions", "max_tokens")), \
+                patch.object(tx, "post", side_effect=AssertionError("Paid replay")) as send:
+            with patch.object(r, "V1_SHA256", "tampered"), self.assertRaisesRegex(r.Halt, "v1_snapshot_drift"):
+                r.stage("calibrate")
+            for _ in range(2):
+                status = r.stage("calibrate")
+                self.assertEqual(status["budget"], old["budget"])
+                self.assertEqual(status["units"], 17)
+                self.assertEqual(r.read(r.RUN / "status.json")["calls"], old["calls"])
+                self.assertEqual(r.read(r.RUN / "calibration.json"), r.read(r.V1 / "calibration.json"))
+            unit = r.read(r.RUN / "records" / (r.UNFINISHED + ".json"))
+            self.assertEqual((unit["delivered"], unit["error"]), (False, "unit_budget"))
+            self.assertEqual((unit["attempts"], unit["known_tokens"]), (4, 68260))
+            self.assertAlmostEqual(unit["seconds"], 506.041, places=3)
+            send.assert_not_called()
+            send.side_effect = lambda *_: envelope(r.DEEP, "A complete mock delivery. " * 80)
+            resumed = r.stage("authors", 1)
+            self.assertEqual(resumed["units"], 18)
+            self.assertEqual(resumed["budget"]["author"]["reserved_or_used"], 312503 + 20)
+            self.assertEqual(resumed["budget"]["judge"], old["budget"]["judge"])
+            self.assertEqual([p.stem for p in (r.RUN / "calls").glob("*.json")], ["unit_0_5_1_0_write"])
+            self.assertEqual(send.call_count, 1)
+        self.assertEqual(before, {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in r.V1.rglob("*") if p.is_file()})
+
     def test_readonly_private_replay_if_present(self):
         if not (r.p2.P2_RUN / "status.json").is_file():
             self.skipTest("Private paid ledgers are not distributed")

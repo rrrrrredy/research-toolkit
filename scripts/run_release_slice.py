@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from contextlib import nullcontext
+import hashlib
 import http.client
 import math
 import os
@@ -28,7 +29,10 @@ from task_storage import parse_json_object
 from verify_draft import RULE_VERSION, verify_draft
 
 BASE = "71d45f9f555bcfb0c2bbc688d597f9a306a2abef"
-RUN = p0.EVAL / "runs/v4-release-slice"
+V1 = p0.EVAL / "runs/v4-release-slice"
+V1_SHA256 = "ac97ba1e902d189c4450612296dd383d11d30609e46d37c93613058fd011c31e"
+UNFINISHED = "unit_0_5_0"
+RUN = p0.EVAL / "runs/v4-release-slice-v2"
 SUMMARY = p0.EVAL / "v4_release_slice_summary.json"
 MODELS = p2.P2_MODELS
 ASTRA, DEEP = p2.ASTRA, MODELS[0]
@@ -119,7 +123,7 @@ def protocol():
     if changed - {"scripts/run_release_slice.py", "scripts/check_run_release_slice.py", "scripts/check_project.py",
                   "evals/v4_release_slice_summary.json"}:
         raise Halt("runtime_drift")
-    return dict(base=BASE, evaluator=sha(Path(__file__).read_text(encoding="utf-8")),
+    return dict(base=BASE, evaluator=sha(Path(__file__).read_text(encoding="utf-8")), resume_sha256=V1_SHA256,
                 cases=PACKETS, models=MODELS, methods={k: sha(v) for k, v in systems().items()},
                 p2=P2_STATUS, caps=CAPS, output=p0.CAPS, calibration_cap=p0.REPLAY_JUDGE_CAP,
                 calibration=p0.v4.FROZEN_MANIFEST, rule_version=RULE_VERSION, deep_concurrency=2)
@@ -131,9 +135,44 @@ def authorized(pool, used, prior):
             "reserved_unknown": used["reserved_or_used"] - used["known_tokens"]}
 
 
+def verified_v1(spec, prior):
+    """Pin the exact halted snapshot, including the byte digests of every receipt and record."""
+    files = {p.relative_to(V1).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+             for p in V1.rglob("*.json")}
+    if sha(canonical(files)) != V1_SHA256:
+        raise Halt("v1_snapshot_drift")
+    old = read(V1 / "protocol.json")
+    state = read(V1 / "status.json")
+    fingerprint = sha(canonical(old))
+    if (fingerprint != state["protocol_sha256"] or state.get("halt") != "unit_budget"
+            or canonical({**old, "evaluator": spec["evaluator"], "resume_sha256": V1_SHA256}) != canonical(spec)):
+        raise Halt("v1_protocol_drift")
+    source = tx.Ledger(V1, fingerprint)
+    if (len(source.rows) != 61 or len(source.pool("judge")) != 36
+            or {k: r["record_sha256"] for k, r in source.rows.items()} != state["calls"]
+            or {k: authorized(k, totals(source.pool(k)), prior[k]) for k in CAPS} != state["budget"]
+            or totals(source.unit(UNFINISHED))["known_tokens"] != 68260
+            or len(source.unit(UNFINISHED)) != 4 or UNFINISHED in state["records"]):
+        raise Halt("v1_ledger_drift")
+    records = state["records"]
+    if len(records) != 17 or "calibration" not in records:
+        raise Halt("v1_record_count")
+    for name, digest in records.items():
+        data, actual = p2.checked(V1 / "records" / (name + ".json"))
+        if digest != actual:
+            raise Halt("v1_record_drift")
+        if name == "calibration":
+            if (data != read(V1 / "calibration.json") or not data["qualified"]
+                    or not all(eligible(data["scores"][m]) for m in (DEEP, ASTRA))):
+                raise Halt("v1_calibration_drift")
+        elif any(data[k] != v for k, v in p2.unit_usage(source.unit(name)).items()):
+            raise Halt("v1_unit_drift")
+    return source, state
+
+
 class ReleaseLedger(tx.Ledger):
     """Reserve under one lock before TLS. Never hold the accounting lock while waiting for I/O."""
-    def __init__(self, root, spec, prior):
+    def __init__(self, root, spec, prior, carry=None):
         super().__init__(root, sha(canonical(spec)))
         self.prior = prior
         self.lock = RLock()
@@ -143,6 +182,16 @@ class ReleaseLedger(tx.Ledger):
             raise Halt(self.state.get("halt") or "protocol_drift")
         if not path.exists() and (self.rows or (root / "records").exists()):
             raise Halt("missing_checkpoint")
+        self.carried = {}
+        if carry:
+            source, self.carried = carry
+            if self.rows.keys() & source.rows.keys():
+                raise Halt("duplicate_v1_call")
+            self.rows.update(source.rows)
+            for group in ("calls", "records"):
+                if path.exists() and not self.carried[group].items() <= self.state[group].items():
+                    raise Halt("v1_checkpoint_drift")
+                self.state[group].update(self.carried[group])
         for name, marker in self.state["calls"].items():
             row = self.rows.get(name)
             if not row or marker not in (row["record_sha256"], "pending:" + row["request_sha256"]):
@@ -163,9 +212,12 @@ class ReleaseLedger(tx.Ledger):
                 raise Halt(pool + "_budget")
 
     def path(self, name):
-        return self.root / "records" / (name + ".json")
+        root = V1 if name in self.carried.get("records", {}) else self.root
+        return root / "records" / (name + ".json")
 
     def record(self, name, data):
+        if name in self.carried.get("records", {}):
+            raise Halt("immutable_v1_record")
         path = self.path(name)
         if path.exists():
             if p2.checked(path)[0] != data:
@@ -222,7 +274,9 @@ class ReleaseLedger(tx.Ledger):
             if unit and not unit.startswith("ab_"):
                 rows = self.unit(unit)
                 if len(rows) >= LIMITS["unit_steps"] or totals(rows)["reserved_or_used"] + reserved > LIMITS["unit_tokens"]:
-                    self.stop("unit_budget")
+                    raise UnitLimit("unit_budget")
+            if self.carried and (name.startswith("cal_") or unit == UNFINISHED or unit in self.carried["records"]):
+                self.stop("unexpected_replay_request")
             if name.startswith("pair_") and sum(k.startswith("pair_") for k in self.rows) >= 80:
                 self.stop("pair_limit")
             timeout = until - time.time() if until else 360
@@ -461,13 +515,16 @@ def author(book, unit, model, method, case, packet, system, core):
         error = str(exc)
     except (TypeError, KeyError, ValueError, AttributeError):
         error = "invalid_workflow_result"
-    if time.time() >= until:
+    calls = book.unit(unit)
+    # A replay ends at the last paid response, excluding downtime between the two runs.
+    ended = (max(r["started"] + r["seconds"] for r in calls)
+             if book.carried and unit == UNFINISHED else time.time())
+    if ended >= until and error != "unit_budget":
         error, completed = "timeout", False
-    elapsed = max(.000001, time.time() - started)
+    elapsed = max(.000001, ended - started)
     result = assess(case, packet, draft, completed, core)
     if not result["delivered"] and not error:
         error = "delivery_floor"
-    calls = book.unit(unit)
     return dict(model=model, method=method, case=case["case_id"], core=core, error=error,
                 seconds=elapsed if calls else None, preflights=checks, report=draft, initial=initial,
                 **result, **p2.unit_usage(calls))
@@ -659,6 +716,7 @@ def summary(book, units, pairs, ab):
                 measured_gates_passed=all(x["outcome"] == "PASS" for x in checks.values()),
                 units=public_units, pairs=pairs, contract_ab=ab, provider_halted=sorted(book.halted),
                 failures=failed, inherited=book.prior, release_budget=budget, cumulative=cumulative,
+                release_v1_included=book.carried.get("budget"), resume_sha256=V1_SHA256,
                 scope="All ten for delivery and cost. Only four frozen cases have APS, fatal checks, CPRI and "
                       "blind votes. Missing deliveries remain in denominators. Latency excludes unsent units. "
                       "Tier A counts nonempty final attempts. Extension coverage measures literal entity and source "
@@ -669,7 +727,18 @@ def summary(book, units, pairs, ab):
 def run(book, stage, limit, baseline, cases, output):
     records = book.state["records"]
     if stage == "calibrate":
+        if book.carried:
+            save(book.root / "calibration.json", p2.checked(book.path("calibration"))[0])
+            save(book.root / "calibration-audit.json", read(V1 / "calibration-audit.json"))
+            if UNFINISHED not in records:
+                unit = author(book, UNFINISHED, DEEP, "V4", *cases[5], systems()["V4"], False)
+                if unit["delivered"] or unit["error"] != "unit_budget" or unit["attempts"] != 4:
+                    raise Halt("v1_settlement_drift")
+                book.record(UNFINISHED, unit)
+            return
         return calibrate(book, baseline)
+    if book.carried and (UNFINISHED not in records or not (book.root / "calibration.json").exists()):
+        raise Halt("resume_required")
     if "calibration" not in records or not p2.checked(book.path("calibration"))[0]["qualified"]:
         raise Halt("calibration_required")
     if stage == "summarize" and p2.checked(book.path("calibration"))[0] != read(book.root / "calibration.json"):
@@ -750,14 +819,15 @@ def stage(name, limit=None):
             maximum and (type(limit) is not int or not 1 <= limit <= maximum)):
         raise Halt("invalid_batch")
     if (RUN.resolve() != RUN.absolute() or SUMMARY.resolve() != SUMMARY.absolute()
-            or any(p.is_symlink() for p in RUN.rglob("*"))):
+            or V1.resolve() != V1.absolute() or V1 == RUN
+            or any(p.is_symlink() for root in (V1, RUN) for p in root.rglob("*"))):
         raise Halt("unsafe_run_path")
     spec = protocol()
     baseline, cases = inputs()
     prior = history(baseline)
     RUN.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with task_lock(RUN):
-        book = ReleaseLedger(RUN, spec, prior)
+    with task_lock(V1, read_only=True), task_lock(RUN):
+        book = ReleaseLedger(RUN, spec, prior, verified_v1(spec, prior))
         book.state["stage"] = name
         book.checkpoint()
         save(RUN / "protocol.json", spec)
