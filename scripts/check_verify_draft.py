@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Offline observations with known answers. Never run a reviewer or change a saved task."""
 import json
+import math
+import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 from anchor_diagnostics import anchor_checks
@@ -205,15 +209,273 @@ class ObserverTests(unittest.TestCase):
                              [dict(rule="anchor", **row) for row in anchor_checks(text, keys)])
             self.assertTrue(json.loads(subprocess.check_output(cli, input=TOTAL.encode()))["would_block"])
 
+    def test_enforce_and_cli_read_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            workflow.start(home, "case", BRIEF, route="standard")
+            root = home / "case"
+            (root / "final.md").write_text(TOTAL, encoding="utf-8")
+            (root / ".research-toolkit.lock").unlink()
+            before = snapshot(root)
+            self.assertTrue(workflow.check_draft(home, "case")["ok"])
+            with self.assertRaises(ValueError):
+                workflow.check_draft(home, "case", enforce="false")
+            result = workflow.check_draft(home, "case", enforce=True)
+            command = [sys.executable, "-B", workflow.__file__, "check-draft", "--workspace", tmp]
+            for flags, request in ((["--task", "case", "--enforce"], ""), ([], '{"task":"case","enforce":true}')):
+                cli = subprocess.run(command + flags, input=request, text=True, capture_output=True)
+                self.assertEqual(cli.returncode, 1, cli.stderr)
+                returned = json.loads(cli.stdout)
+                for data in (result, returned):
+                    self.assertFalse(data["ok"])
+                    self.assertIn("Tier A total", data["errors"][0])
+                    self.assertEqual(data["preflight"]["mode"], "enforce")
+                    self.assertTrue(data["preflight"]["blocked"])
+                    self.assertEqual((data["semantic_quality"], data["delivery_status"]), ("not_assessed",)*2)
+            direct = subprocess.run([sys.executable, "-B", str(Path(__file__).with_name("verify_draft.py")),
+                                     "--root", tmp + "/case", "--mode", "enforce"], capture_output=True)
+            self.assertEqual(direct.returncode, 1, direct.stderr)
+            self.assertTrue(json.loads(direct.stdout)["blocked"])
+            self.assertEqual(before, snapshot(root))
+            for bad in ("TODO", table("X|Y", "1|3")):
+                report = verify_draft(bad, mode="enforce", anchor_keys=KEYS)
+                self.assertTrue(report["tier_b"])
+                self.assertEqual(report["blocked"], bad == "TODO")
+                self.assertEqual(report["ok"], not report["blocked"])
+
     def test_regular_report_under_50_ms(self):
         text = "\n\n".join(f"## Region {i}\n\nObserved shipments for district {i} reflect signed orders."
                             for i in range(120)) + "\n\n" + CAPS + "\n" + RATES
-        report = verify_draft(text)
-        self.assertEqual(report["counts"]["checked_cells"], 5)
+        self.assertGreaterEqual(len(text), 8000)
+        samples = []
+        for _ in range(30):
+            started = time.perf_counter()
+            report = verify_draft(text, mode="enforce")
+            samples.append((time.perf_counter() - started) * 1000)
+            self.assertEqual(report["counts"]["checked_cells"], 5)
+            self.assertFalse(report["blocked"])
+            self.assertEqual(report["tier_a"], [])
+            self.assertGreater(report["elapsed_ms"], 0)
+        p95 = sorted(samples)[math.ceil(len(samples)*.95)-1]
+        print(f"Enforce: {len(text)} characters, 2 tables, n={len(samples)}, p95={p95:.3f} ms")
+        self.assertLess(p95, 50)
+
+
+ROOT = Path(__file__).resolve().parents[1]
+ARCHIVE = "b88f513860b339c596ca1dafa0b3fe3917a6aa3e"
+
+
+def prose_pairs():
+    """Only the final column of each bad arithmetic row changes. Include touching intervals."""
+    for headers, details, row, good, bad, rule in (
+        ("Item|Amount", ("A|100", "B|200"), "Total", "300", "350", "total"),
+        ("材料|金额", ("甲|1.04", "乙|1.04"), "合计", "2.09", "2.10", "total"),
+        ("项目|金额（元）", ("收入|20.00", "退款|-22.00"), "总计", "-2.00", "2.00", "total"),
+        ("Label|Value", ("A|1.04", "B|1.04", "C|0.00"), "Sum", "2.10", "2.11", "total"),
+        ("Cap|Current|Headroom", (), "200000|198000", "2000", "1500", "headroom"),
+        ("当前|上限|余量", (), "51.01|51.00", "-0.01", "0.01", "headroom"),
+        ("Revenue|Cost|Net", (), "15|22", "-7", "7", "net"),
+        ("成本|收入|净额", (), "40万元|71万元", "31万元", "71万元", "net"),
+        ("上期|本期|变化", (), "125|113", "-12", "12", "change"),
+        ("本期|基期|变化(pp)", (), "59.00%|59.70%", "-0.70", "0.70", "percentage_points"),
+        ("Previous|Current|Change", (), "4.00%|5.00%", "+1.00pp", "+25.00pp", "percentage_points"),
+        ("Prior|Current|Relative change", (), "33.00|31.00", "-6.06%", "-2.00%", "relative_change"),
+    ):
+        yield "M1", rule, *(table(headers, *details, row + "|" + value) for value in (good, bad))
+
+    english = table("Site|Cap|Current|Headroom", "Oak|100|90|10", "Elm|100|101|-1", "Fir|100|100|0")
+    for i, (good, bad) in enumerate((
+        ("甲站未超限", "甲站超限"), ("甲站合规", "甲站超出上限"), ("甲站通过", "甲站余量不足"),
+        ("丙站超限", "丙站合规"), ("丙站不通过", "丙站通过"), ("乙站符合上限", "乙站超限"),
+        ("Oak passes", "Oak exceeds the cap"), ("Oak is compliant", "Oak is over budget"),
+        ("Elm fails", "Elm is within budget"), ("Elm exceeds the limit", "Elm passes"),
+        ("Fir passes", "Fir exceeds the cap"), ("Fir is compliant", "Fir is over the cap"),
+    )):
+        prefix = ("规定当前不超过上限。\n" + CAPS if i < 6 else "Rule: current <= cap.\n" + english) + "\n"
+        rule = "equality_boundary" if i in (5, 10, 11) else "direction_conflict"
+        yield "M2", rule, prefix + good, prefix + bad
+
+    changes = table("Site|Metric|Prior|Current|Change", "Oak|Missing rate|3.00%|1.00%|-2.00pp",
+                    "Elm|Completeness|96.00%|97.00%|+1.00pp")
+    for i, (subject, good, bad) in enumerate((
+        ("甲站缺失率", "上升", "下降"), ("甲站缺失率", "恶化", "改善"), ("甲站缺失率", "增加", "降低"),
+        ("乙站完整率", "下降", "提高"), ("乙站完整率", "恶化", "改善"), ("乙站完整率", "降低", "上升"),
+        ("Oak missing rate ", "decreased", "increased"), ("Oak missing rate ", "improved", "worsened"),
+        ("Oak missing rate ", "fell", "rose"), ("Elm completeness ", "rose", "fell"),
+        ("Elm completeness ", "improved", "worsened"), ("Elm completeness ", "increased", "decreased"),
+    )):
+        prefix = (RATES if i < 6 else changes) + "\n" + subject
+        yield "M3", "direction_conflict", prefix + good, prefix + bad
+
+    for kind in ("cite", "filecite", "filenavlist"):
+        token = TOKEN.replace("cite", kind)
+        for lead, code in (("Source ", f"`{token}`"), ("- 依据 ", f"~~~\n{token}\n~~~"),
+                           ("## Evidence ", f"    {token}"), ("金额 €12，原文 📊 ", f"``{token}``")):
+            yield "M4", "private_citation", code, lead + token
+
+    for paragraph in ("The evidence covers orders.\nReturns require a separate estimate.",
+                      "两家商户提供了发货清单。\n退款记录仍需逐笔与付款记录核对。",
+                      "Revenue excludes cancelled orders for the full reporting period.",
+                      "本期全部订单均以仓库验收日期为准，并已逐笔剔除取消记录。"):
+        good = f"# Findings\n\n{paragraph}\n\n## Limits\n\n"
+        yield "M5", "repeated_paragraph", good + "Additional evidence.", good + paragraph
+    for marker in ("TODO", "TBD", "[待补充]", "{{amount}}"):
+        yield "M5", "placeholder", f"`{marker}`", "结论 " + marker
+        yield "M5", "placeholder", f"```text\n{marker}\n```", "- Next step: " + marker
+
+
+def ledger_pairs(root):
+    original = root / "ledger-source.txt"
+    original.write_bytes(b"198000")
+    context = {"files": {original.name: "198000"}}
+    result = calculate_in_context(context, "200000-198000", original.name, root=root, mode="expr")
+    if not result["ok"]:
+        raise ValueError("Invalid control receipt")
+    path = root / LEDGER
+    clean = path.read_bytes()
+    row = json.loads(clean)
+    for changed in (b"198001", None):
+        if changed is None:
+            original.unlink()
+        else:
+            original.write_bytes(changed)
+        yield "ledger_stale", 1
+        original.write_bytes(b"198000")
+    for broken, line in ((clean[:-1], 1), (clean[:50], 1), (b"{bad json}\n", 1), (clean + clean, 2),
+                         (clean + b"\xff\n", 2), (b"[]\n", 1), (b"\n", 1)):
+        path.write_bytes(broken)
+        yield "ledger_corrupt", line
+    for changed in (dict(row, record_sha256="0"*64), dict(row, calc_id="1"*64),
+                    {k: v for k, v in row.items() if k != "query"}):
+        path.write_text(json.dumps(changed) + "\n", encoding="utf-8")
+        yield "ledger_corrupt", 1
+    path.write_bytes(clean)
+
+
+class PreflightGate(unittest.TestCase):
+    def check_clean(self, text, root=None):
+        report = verify_draft(text, mode="enforce", root=root)
+        self.assertTrue(report["ok"], report["tier_a"])
+        self.assertIs(report["blocked"], False)
         self.assertEqual(report["tier_a"], [])
-        self.assertGreater(report["elapsed_ms"], 0)
-        self.assertLess(report["elapsed_ms"], 50)
-        print(f"Observer: {len(text)} characters, 5 calculated cells, {report['elapsed_ms']} ms")
+        return report
+
+    def test_mutations(self):
+        scores = {f"M{i}": [] for i in range(1, 8)}
+
+        def score(group, matched, label):
+            scores[group].append(bool(matched))
+            if not matched:
+                print(f"MISS {group}.{len(scores[group])} {label}")
+
+        seen = set()
+        for group, rule, good, bad in prose_pairs():
+            self.assertNotEqual(good, bad)
+            self.assertNotIn(bad, seen)
+            seen.add(bad)
+            control = self.check_clean(good)
+            if group == "M1":
+                self.assertEqual(control["counts"]["checked_cells"], 1)
+            result = verify_draft(bad, mode="enforce")
+            score(group, result["blocked"] and not result["ok"] and
+                  any(f["rule"] == rule for f in result["tier_a"]), rule)
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            root = home / "receipts"
+            root.mkdir()
+            for rule, line in ledger_pairs(root):
+                before = snapshot(root)
+                result = verify_draft("Receipt", root=root, mode="enforce")
+                self.assertEqual(before, snapshot(root))
+                score("M6", result["blocked"] and not result["ok"] and
+                      any((f["rule"], f["line"]) == (rule, line) for f in result["tier_a"]), rule)
+            self.assertEqual(self.check_clean("Receipt", root)["calc_ledger"]["fresh"], 1)
+
+            # Pending requirements on this route must be resolved even when the text is in range.
+            workflow.start(home, "case", BRIEF, route="review_only")
+            root = home / "case"
+            (root / "final.md").write_text("one two 三", encoding="utf-8")
+            requirements = root / "state/requirements.jsonl"
+            for unit, count in (("whitespace_words", 3), ("nonwhitespace_characters", 7)):
+                def check(status, **bounds):
+                    row = dict(requirement_id="L", summary="Agreed range", status=status,
+                               evidence="final.md" if status == "satisfied" else "",
+                               length_constraint=dict(unit=unit, scope="whole_artifact", **bounds))
+                    requirements.write_text(json.dumps(row) + "\n", encoding="utf-8")
+                    return workflow.check_draft(home, "case", enforce=True)
+                self.assertTrue(check("satisfied", min=count, max=count)["ok"])
+                for status, bounds in (("satisfied", dict(min=count + 1)), ("satisfied", dict(max=count - 1)),
+                                       ("pending", dict(min=count, max=count))):
+                    result = check(status, **bounds)
+                    expected = "status: pending" if status == "pending" else "outside declared bounds"
+                    score("M7", not result["ok"] and not result["preflight"]["blocked"] and
+                          result["length_checks"][0]["actual"] == count and
+                          any(expected in msg for msg in result["errors"]), expected)
+            requirements.write_text("", encoding="utf-8")
+            (root / "data/source_registry.csv").write_text("source_id,title\nS1,A\nCP02,B\n", encoding="utf-8")
+            for label, lead in (("S99", "Source "), ("CP03", "依据 "), ("S02", "- "), ("CP8", "Note "),
+                                ("S3", "## Evidence "), ("CP100", "Exhibit ")):
+                self.assertEqual(self.check_clean(lead + "[S1] [CP02]", root)["tier_b"], [])
+                result = self.check_clean(lead + "[" + label + "]", root)
+                score("M7", any(r["rule"] == "undefined_source" and r["source_id"] == label
+                                for r in result["tier_b"]), label)
+
+        all_cases = [hit for rows in scores.values() for hit in rows]
+        for group, rows in [*scores.items(), ("Total", all_cases)]:
+            print(f"{group}: {sum(rows)}/{len(rows)} ({sum(rows)/len(rows):.1%})")
+        self.assertGreaterEqual(len(all_cases), 70)
+        self.assertGreaterEqual(100 * sum(all_cases), 95 * len(all_cases))
+        for group, hits in scores.items():
+            self.assertGreaterEqual(len(hits), 10)
+            threshold = 100 if group in {"M1", "M4", "M5", "M6"} else 90
+            self.assertGreaterEqual(100 * sum(hits), threshold * len(hits), group)
+
+    def test_archive(self):
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=ROOT,
+                                           env=dict(os.environ, GIT_NO_LAZY_FETCH="1")).decode("utf-8")
+        prefix = "evals/studies/2026-11-09-long-research/reports/"
+        paths = [p for p in git("ls-tree", "-r", "--name-only", ARCHIVE, prefix).splitlines()
+                 if re.fullmatch(re.escape(prefix) + r"[^/]+/final\.md", p)]
+        self.assertEqual(len(paths), 15)
+        for path in paths:
+            text = git("show", ARCHIVE + ":" + path)
+            self.assertTrue(text.strip())
+            self.check_clean(text)
+        print("Archive b88f513: 15/15 clean, false blocks 0/15 (Git objects only)")
+
+    def test_historical_pairs(self):
+        fixtures = ROOT / "evals/contract_fixtures"
+        originals = sorted((fixtures / "repetition/originals").glob("*.md"))
+        repairs = sorted((fixtures / "repetition/repairs").glob("*.md"))
+        self.assertEqual(len(originals), 4)
+        self.assertEqual([p.name for p in originals], [p.name for p in repairs])
+        for original, repair in zip(originals, repairs):
+            report = verify_draft(original.read_text(encoding="utf-8"), mode="enforce")
+            self.assertTrue(report["blocked"])
+            self.assertIn("repeated_paragraph", [f["rule"] for f in report["tier_a"]])
+            self.check_clean(repair.read_text(encoding="utf-8"))
+        print("Repetition: originals 4/4, repairs blocked 0/4")
+        truth = json.loads((fixtures / "calc_truth/microdrama_calc_truth.json").read_text(encoding="utf-8"))
+        cases = {c["id"]: c for c in truth["cases"]}
+        self.assertEqual(len(truth["counterexamples"]), 2)
+        for error in truth["counterexamples"]:
+            case = cases[error["correct_case"]]
+            v = case["variables"]
+            if case["id"] == "single_charge":
+                def draft(amount):
+                    return table("项目|金额(元)", f"分佣|{v['commission']}", f"分账|{v['share']}", f"合计|{amount}")
+                expected = "total"
+            else:
+                self.assertEqual(case["id"], "net")
+                def draft(amount):
+                    return table("收入|成本|净额", f"{v['share']}|{v['promotion']+v['production']}|{amount}")
+                expected = "net"
+            self.assertEqual(self.check_clean(draft(case["expected"]))["counts"]["checked_cells"], 1)
+            report = verify_draft(draft(error["incorrect"]), mode="enforce")
+            self.assertTrue(report["blocked"])
+            self.assertEqual([x["rule"] for x in report["tier_a"]], [expected])
+        print("Microdrama: wrong accounting 2/2, correct controls blocked 0/2")
 
 
 if __name__ == "__main__":

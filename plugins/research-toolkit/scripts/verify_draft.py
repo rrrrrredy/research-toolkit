@@ -406,10 +406,10 @@ def ledger_checks(root, findings, notes):
 
 
 def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode="observe"):
-    """Observe only. No finding here can certify a claim or change delivery eligibility."""
+    """Enforcement is opt-in. A clean preflight never certifies claims or delivery."""
     start = perf_counter()
-    if mode != "observe":
-        raise ValueError("Only observe mode is supported.")
+    if mode not in ("observe", "enforce"):
+        raise ValueError("Choose observe or enforce mode.")
     findings, notes, skipped = [], [], []
     if root is not None:
         root = Path(root).resolve()
@@ -443,7 +443,8 @@ def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode
     structure = draft_structure(text, parsed=parsed)
     counts = dict(tier_a=len(findings), tier_b=len(notes), unsupported=len(skipped),
                   unsupported_reasons=reasons, checked_cells=checked)
-    return dict(rule_version=RULE_VERSION, mode=mode, artifact=str(artifact), would_block=bool(findings),
+    gate = dict(blocked=bool(findings), ok=not findings) if mode == "enforce" else {}
+    return dict(rule_version=RULE_VERSION, mode=mode, artifact=str(artifact), would_block=bool(findings), **gate,
                 tier_a=findings, tier_b=notes, unsupported=skipped, counts=counts, structure=structure,
                 calc_ledger=ledger, elapsed_ms=round((perf_counter() - start) * 1000, 3))
 
@@ -451,6 +452,8 @@ def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode
 def compact_preflight(report):
     """Show at most eight examples per list. Counts always cover the whole draft."""
     result = {key: report[key] for key in ("rule_version", "mode", "would_block", "elapsed_ms")}
+    if report["mode"] == "enforce":
+        result["blocked"] = report["blocked"]
     for key in ("tier_a", "tier_b", "unsupported"):
         result[key + "_count"] = report["counts"][key]
         result[key] = report[key][:8]
@@ -463,7 +466,7 @@ def main():
     parser.add_argument("--root", type=Path, help="task root for the registry and calculation ledger")
     parser.add_argument("--artifact", help="task-relative draft when using --root (default final.md)")
     parser.add_argument("--anchor-keys", type=Path, help="JSON list of anchor definitions")
-    parser.add_argument("--mode", choices=("observe",), default="observe")
+    parser.add_argument("--mode", choices=("observe", "enforce"), default="observe")
     args = parser.parse_args()
     try:
         artifact = args.artifact or "final.md"
@@ -479,7 +482,8 @@ def main():
     except (OSError, ValueError, TypeError, KeyError, re.error) as exc:
         parser.error(str(exc))
     print(json.dumps(report, ensure_ascii=False, separators=(",", ":")))
+    return int(report.get("blocked", False))
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -567,7 +567,7 @@ def public_fields(workspace):
                    "include_assignment host_result scope perspectives domains audit"),
         "finish": ("finish", "task", "message delivery_message artifact"),
         "save": ("save_records", "task", "sources claims requirements draft replace brief"),
-        "check-draft": ("check_draft", "task", "artifact"),
+        "check-draft": ("check_draft", "task", "artifact enforce"),
         "check-reviewer": ("review_readiness", "", ""),
         "check-updates": ("check_updates", "task source_id", ""),
     }
@@ -646,6 +646,8 @@ def short_options(workspace):
             workspace, "status", {"task": "flags", "view": view})
     draft = call(workspace, "check-draft", None, "--task", "flags", "--artifact", "final.md")
     assert draft["ok"] and draft == call(workspace, "check-draft", {"task": "flags", "artifact": "final.md"})
+    assert call(workspace, "check-draft", None, "--task", "flags", "--enforce", packaged=True) == call(
+        workspace, "check-draft", {"task": "flags", "enforce": True})
     updates = call(workspace, "check-updates", None, "--task", "flags", "--source-id", "S1")
     assert updates["ok"] and updates["status"] == "unchanged"
     assert updates == call(workspace, "check-updates", {"task": "flags", "source_id": "S1"})
@@ -665,6 +667,7 @@ def short_options(workspace):
         ("guide", "--task", "flags"), ("status", "--message", "Done."), ("finish", "--compact"),
         ("status", "--scope", "full_report"), ("check-updates", "--stage", "draft"),
         ("check-draft", "--method", "write"), ("guide", "--summary"), ("review", "--scope", "outline"),
+        ("status", "--enforce"),
         ("review", *scaffold, "--summary"), ("review", *scaffold, "--request", "-"),
         ("review", *scaffold, "--stage", "draft"), ("status", *scaffold), ("review", "--scaffold-audit"),
         *((action, "--task", "flags") for action in ("start", "save", "review", "check-reviewer")),

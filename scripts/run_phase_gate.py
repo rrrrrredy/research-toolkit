@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""P1 standard-route gate. Each author or exit step has one durable transmission."""
+"""P1/P2 standard-route gates. Each author or exit step has one durable transmission."""
 from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
+import math
 from pathlib import Path
 import tempfile
 import time
 
+import benchmark_transport as transport
 import host_review
 import reasoning_guard
 import research_workflow as workflow
@@ -18,10 +21,18 @@ from benchmark_transport import (Halt, Ledger, LIMITS, MODELS, PROVIDERS, UnitLi
 from review_runner import ReviewFailure
 from task_lock import task_lock
 from task_storage import parse_json_object
+from verify_draft import RULE_VERSION
 
 V1_RUN = p0.EVAL / "runs/p1-dev-slice"
 RUN = p0.EVAL / "runs/p1-dev-slice-v2"
 SUMMARY = p0.EVAL / "p1_dev_slice_summary.json"
+P2_RUN = p0.EVAL / "runs/p2-dev-slice"
+P2_SUMMARY = p0.EVAL / "p2_dev_slice_summary.json"
+ASTRA = "gpt-6.3-astra"
+OPENAI_PROFILE = "gpt-6.2-astra"
+P2_MODELS = ("deepseek-v4-pro", "kimi-k3.1-pro", "glm-5.4", ASTRA, "LongCat-2.5")
+PROBE = "probe_astra"
+V2_STATUS = "10cbd91ebd9a81a05ea309efaff6441e86cd596c979bb94fbee4187aadc50d06"
 V1_STATUS = "e8bda21d956cf216dd281a77ccc01eaecb715e61122ab04825b1e023eeb6fe71"
 V1_SUMMARY = "ad9bd00facc8ad484f9bc88c486967cf658062b31436d5c7e082a5fb727860dd"
 PHASE_LIMIT = 1_000_000
@@ -87,47 +98,166 @@ def history(baseline):
     return units
 
 
-def v1_history(baseline):
-    """Pin the completed private checkpoint, including all call and unit digests, without locking it."""
-    status = read(V1_RUN / "status.json")
-    if (sha(canonical(status)) != V1_STATUS or not status["complete"] or status["completed_units"] != 20
-            or status["budget"]["p0"] != baseline["budget"]):
-        raise Halt("p1_v1_status_drift")
-    prior = Ledger(V1_RUN, status["protocol_sha256"])
+def p1_checkpoint(root, status, version):
+    prior = Ledger(root, status["protocol_sha256"])
     used = totals(prior.rows.values())
     if (status["settled"] != {k: r["record_sha256"] for k, r in prior.rows.items()}
             or prior.pool("judge") or any(status["budget"]["p1"][k] != v for k, v in used.items())):
-        raise Halt("p1_v1_ledger_drift")
+        raise Halt(version + "_ledger_drift")
     units = []
-    for path in sorted((V1_RUN / "units").glob("*.json")):
+    for path in sorted((root / "units").glob("*.json")):
         data, digest = checked(path)
         usage = unit_usage(prior.unit(path.stem))
         if (status["units"].get(path.stem) != digest or data["protocol"] != prior.fingerprint
                 or any(data[k] != v for k, v in usage.items() if k in data)):
-            raise Halt("p1_v1_unit_drift")
+            raise Halt(version + "_unit_drift")
         units.append({**data, **usage})
-    if len(units) != 20 or sum(u["attempts"] for u in units) != used["attempts"]:
-        raise Halt("p1_v1_incomplete")
+    if len(units) != status["completed_units"] or sum(u["attempts"] for u in units) != used["attempts"]:
+        raise Halt(version + "_incomplete")
     return units, used
+
+
+def v1_history(baseline):
+    status = read(V1_RUN / "status.json")
+    if (sha(canonical(status)) != V1_STATUS or not status["complete"] or status["completed_units"] != 20
+            or status["budget"]["p0"] != baseline["budget"]):
+        raise Halt("p1_v1_status_drift")
+    return p1_checkpoint(V1_RUN, status, "p1_v1")
+
+
+def v2_history(baseline, v1_used):
+    # v2 stopped after two LongCat disconnects. Its unattempted six cases have no measurements.
+    status = read(RUN / "status.json")
+    if (sha(canonical(status)) != V2_STATUS or status["complete"] or status["completed_units"] != 14
+            or status["halt"] != "consecutive_infra_failures" or status["budget"]["p0"] != baseline["budget"]
+            or status["budget"]["p1_v1"] != v1_used or sha(canonical(read(SUMMARY))) != V1_SUMMARY):
+        raise Halt("p1_v2_status_drift")
+    return p1_checkpoint(RUN, status, "p1_v2")
 
 
 def budget(base, book):
     used = totals(book.rows.values())
+    phase = "p2" if "p1_v2" in base else "p1"
     result = {"p0": {p: base[p] for p in ("author", "judge")}, "p1_v1": base["p1_v1"],
-              "p1": {**used, "limit": PHASE_LIMIT, "remaining": PHASE_LIMIT - used["reserved_or_used"]}}
+              phase: {**used, "limit": PHASE_LIMIT, "remaining": PHASE_LIMIT - used["reserved_or_used"]}}
+    if phase == "p2":
+        result["p1_v2"] = base["p1_v2"]
     for pool in ("author", "judge"):
-        combined = {k: v + (base["p1_v1"][k] + used[k] if pool == "author" else 0) for k, v in base[pool].items()}
+        combined = {k: v + (base["p1_v1"][k] + base.get("p1_v2", {}).get(k, 0) + used[k]
+                            if pool == "author" else 0) for k, v in base[pool].items()}
         result[pool] = {**combined, "limit": LIMITS[pool],
                         "reserved_unknown": combined["reserved_or_used"] - combined["known_tokens"],
                         "remaining": LIMITS[pool] - combined["reserved_or_used"]}
     return result
 
 
-def guarded_call(book, base, unit, name, model, until, *, request=None, messages=None, response_check=None):
-    """Use the production body and caps. Only the frozen transport may reserve and send."""
-    cap = p0.CAPS["exit" if request is not None else "author"]
-    host, path, _ = endpoint(model)
+def route(model):
+    # The frozen profile supplies only the OpenAI origin, credentials and output field.
+    # The payload, request digest, reply identity and usage are always bound to the requested model.
+    profile = OPENAI_PROFILE if model == ASTRA else model
+    host, path, _ = endpoint(profile)
+    spec = reasoning_guard.PROVIDERS[model]
     url = "https://" + host + path
+    if url not in spec.endpoints or spec.output_field != PROVIDERS[profile][2]:
+        raise Halt("unapproved_endpoint")
+    if model == ASTRA and (url != "https://api.openai.com/v1/chat/completions"
+                           or spec.output_field != "max_completion_tokens"):
+        raise Halt("unapproved_endpoint")
+    return url, spec.output_field
+
+
+def send_astra(book, name, body, unit, until, probe, cap, messages, reservation):
+    """The frozen Ledger cannot encode this model. Use its receipts and protected TLS transport."""
+    url, _ = route(ASTRA)
+    digest = hashlib.sha256(body).hexdigest()
+    if name in book.rows:
+        row = book.rows[name]
+        if (row["request_sha256"], row["model"], row["unit"], row["pool"], row["endpoint"]) != (
+                digest, ASTRA, unit, "author", url[8:]):
+            raise Halt("request_drift")
+        book.check(row)
+        return row
+    used = book.unit(unit)
+    if len(used) >= LIMITS["unit_steps"] or totals(used)["reserved_or_used"] + reservation > LIMITS["unit_tokens"]:
+        raise UnitLimit("unit_budget")
+    if until <= time.time():
+        raise UnitLimit("timeout")
+    path = book.root / "calls" / (name + ".json")
+    row = dict(id=name, protocol=book.fingerprint, unit=unit, pool="author", model=ASTRA, endpoint=url[8:],
+               request_sha256=digest, output_limit=cap, reserved=reservation, tokens=None, started=time.time(),
+               billing="unknown_billing", error="interrupted",
+               messages=[m if m["role"] != "system" else dict(role="system", sha256=sha(m["content"]))
+                         for m in messages])
+    book.rows[name] = row
+    book.persist(path, row)
+    started = time.monotonic()
+    status = None
+    try:
+        timeout = until - time.time()
+        with transport.deadline(timeout):
+            status, raw = transport.post(OPENAI_PROFILE, body, timeout)
+        row.update(http=status, error=None if status == 200 else transport.HTTP_ERRORS.get(status, "http_error"))
+        row.update(transport.parse_reply(status, raw, ASTRA, probe))
+        if status in (408, 503) or status >= 500:
+            row["billing"] = "unknown_billing"
+    except Halt:
+        row.pop("response", None)
+        row["error"] = "unsafe_response"
+    except TimeoutError:
+        row["error"] = "timeout"
+    except (OSError, http.client.HTTPException):
+        row["error"] = "disconnected"
+    except (ValueError, TypeError, OverflowError, RecursionError):
+        row["error"] = transport.HTTP_ERRORS.get(status, "invalid_response")
+    row["seconds"] = round(time.monotonic() - started, 6)
+    if row["tokens"] is not None and row["tokens"] > reservation:
+        row["error"] = "reservation_exceeded"
+    book.persist(path, row)
+    book.check(row)
+    return row
+
+
+def phase_call(book, base, unit, name, payload, cap, until, *, probe):
+    model, messages = payload["model"], payload["messages"]
+    body = guard(canonical(payload)).encode()
+    reservation = len(body) + 512 + cap
+    if name not in book.rows:
+        available = budget(base, book)
+        phase = "p2" if "p1_v2" in base else "p1"
+        if reservation > min(available[phase]["remaining"], available["author"]["remaining"]):
+            raise Halt("author_budget")
+    if model == ASTRA:
+        return send_astra(book, name, body, unit, until, probe, cap, messages, reservation)
+    return book.call(name, model, messages, cap, unit=unit, until=until, probe=probe)
+
+
+def probe_astra(book, base):
+    path = book.root / "probe.json"
+    if PROBE not in book.rows and (path.exists() or book.rows or (book.root / "units").exists()):
+        raise Halt("lost_probe")
+    payload = dict(model=ASTRA, messages=[dict(role="user", content="1")], max_completion_tokens=16)
+    try:
+        row = phase_call(book, base, PROBE, PROBE, payload, 16, time.time() + 45, probe=True)
+    finally:
+        if PROBE in book.rows:
+            row = book.rows[PROBE]
+            record = {k: row.get(k) for k in ("model", "http", "actual_model", "tokens", "billing", "seconds",
+                      "error", "output_limit", "record_sha256", "provider_type", "provider_param",
+                      "provider_code", "provider_message")}
+            if path.exists():
+                if read(path) != record:
+                    raise Halt("probe_drift")
+            else:
+                save(path, record)
+    if row["error"] or row.get("http") != 200 or row.get("actual_model") != ASTRA or row["billing"] != "known":
+        raise Halt(row["error"] or "probe_failed")
+    return record
+
+
+def guarded_call(book, base, unit, name, model, until, *, request=None, messages=None, response_check=None):
+    """Use production request construction and a single durable reservation per step."""
+    cap = p0.CAPS["exit" if request is not None else "author"]
+    url, field = route(model)
     is_exit = request is not None
     config = {"model": model, "reasoning_guard": {"max_steps": 2 if is_exit else 1, "final_max_tokens": cap}}
     body = {"model": model}
@@ -140,20 +270,14 @@ def guarded_call(book, base, unit, name, model, until, *, request=None, messages
         nonlocal step
         call_id = name if not step else f"{name}_step{step}"
         step += 1
-        field = PROVIDERS[model][2]
         # FOCUS may lower effort on supported hosts. This benchmark freezes the wire to three fields.
         if step == 2 and payload.get("reasoning_effort") == "low":
             payload = {k: v for k, v in payload.items() if k != "reasoning_effort"}
-        if set(payload) != {"model", "messages", field} or payload[field] != cap:
+        if set(payload) != {"model", "messages", field} or payload[field] != cap or payload["model"] != model:
             raise UnitLimit("context_limit")
-        if call_id not in book.rows:
-            available = budget(base, book)
-            reservation = len(guard(canonical(payload)).encode("utf-8")) + 512 + cap
-            if reservation > min(available["p1"]["remaining"], available["author"]["remaining"]):
-                raise Halt("author_budget")
         # With a unit, probe only delegates content/finish classification to the guard. HTTP,
-        # identity, usage, deadline and author reservations remain enforced by the frozen ledger.
-        row = book.call(call_id, model, payload["messages"], cap, unit=unit, until=until, probe=is_exit)
+        # identity, usage, deadline and author reservations remain enforced for both transports.
+        row = phase_call(book, base, unit, call_id, payload, cap, until, probe=is_exit)
         if row["error"]:
             raise UnitLimit(row["error"])
         if not model_matches(model, row["actual_model"]):
@@ -166,7 +290,7 @@ def guarded_call(book, base, unit, name, model, until, *, request=None, messages
         raise UnitLimit(exc.capture["status"]) from None
 
 
-def review(book, base, unit, name, model, until, packet, draft, language):
+def review(book, base, unit, name, model, until, packet, draft, language, preflights=None):
     """Prepare, submit and seal a real independent standard review against the current scripts."""
     with tempfile.TemporaryDirectory(prefix="rt-p1-") as folder:
         home, task = Path(folder), "sample"
@@ -182,6 +306,20 @@ def review(book, base, unit, name, model, until, packet, draft, language):
         workflow.start(home, task, brief, route="standard", language=language, source_paths=names)
         if not workflow.save_records(home, task, draft=dict(path="final.md", content=draft, host_task="writer"))["ok"]:
             raise UnitLimit("invalid_draft")
+        if preflights is not None:
+            started = time.perf_counter()
+            check = workflow.check_draft(home, task, enforce=True)
+            elapsed = round((time.perf_counter() - started) * 1000, 3)
+            pre = check["preflight"]
+            if pre["mode"] != "enforce" or pre["rule_version"] != RULE_VERSION:
+                raise Halt("preflight_drift")
+            preflights.append(dict(elapsed_ms=elapsed, tier_a_count=pre["tier_a_count"], blocked=pre["blocked"]))
+            if not check["ok"]:
+                if not pre["blocked"]:
+                    raise UnitLimit("invalid_draft")
+                # Never let wall-clock measurements change the request hash during replay.
+                feedback = dict(rule_version=RULE_VERSION, tier_a=pre["tier_a"], errors=check["errors"])
+                return "preflight_blocked", False, canonical(feedback), None
         workflow.status(home, task, view="summary")
         pending = workflow.review(home, task, [], include_assignment=True)
         job, = pending["assignments"]
@@ -230,7 +368,8 @@ def unit_usage(rows):
 
 def author(book, base, unit, model, case, packet, system):
     path = book.root / "units" / (unit + ".json")
-    identity = dict(protocol=book.fingerprint, model=model, method="P1", case=case["case_id"])
+    p2 = "p1_v2" in base
+    identity = dict(protocol=book.fingerprint, model=model, method="P2" if p2 else "P1", case=case["case_id"])
     if path.exists():
         data, _ = checked(path)
         expected = {**identity, **unit_usage(book.unit(unit))}
@@ -242,12 +381,21 @@ def author(book, base, unit, model, case, packet, system):
     messages = p0.chat(system, packet)
     error, completed, draft, exits, recovered = None, False, "", [], 0
     formats = truncations = 0
+    preflights, preflight_revisions = [], 0
     try:
         for attempt in range(2):
             prefix = f"{unit}_{attempt}"
             draft = guarded_call(book, base, unit, prefix + "_write", model, until, messages=messages)["content"]
             verdict, completed, raw, recovery = review(book, base, unit, prefix + "_exit", model, until,
-                                                       packet, draft, case["language"])
+                                                       packet, draft, case["language"], preflights if p2 else None)
+            if verdict == "preflight_blocked":
+                if attempt:
+                    error = "preflight_blocked"
+                    break
+                preflight_revisions += 1
+                messages = p0.chat(system, dict(**packet, previous_draft=draft, preflight=strict(raw),
+                                                instruction=p0.REVISE))
+                continue
             exits.append(verdict)
             recovered += int(raw.strip().removeprefix("\ufeff").lstrip().startswith("```"))
             formats += int(recovery == "format_error")
@@ -255,7 +403,7 @@ def author(book, base, unit, model, case, packet, system):
             if completed or verdict != "issues_found" or attempt:
                 break
             messages = p0.chat(system, dict(**packet, previous_draft=draft, review=raw, instruction=p0.REVISE))
-        if not completed:
+        if not completed and not error:
             error = "exit_not_passed"
     except UnitLimit as exc:
         if str(exc) == "unit_budget":
@@ -272,6 +420,10 @@ def author(book, base, unit, model, case, packet, system):
             "exit_rounds": sum(r["id"].endswith("_exit") for r in calls), "verdicts": exits,
             "format_repair_recoveries": formats, "truncation_recoveries": truncations,
             "fenced_json_recovered": bool(recovered), "fenced_json_count": recovered}
+    if p2:
+        data.update(preflights=preflights, preflight_revisions=preflight_revisions,
+                    preflight_tier_a_catches=sum(x["tier_a_count"] for x in preflights),
+                    preflight_blocked_drafts=sum(x["blocked"] for x in preflights))
     Ledger.persist(path, data)
     return data
 
@@ -332,26 +484,90 @@ def summary(commit, book, base, history_units, v1_units, units):
                 long_horizon_rechecks=repairs, gates=gates, passed=all(gates.values()))
 
 
+def p2_prompt():
+    sources = ("SKILL.md", "references/writing-style.md", "references/quality-gates.md")
+    return "\n\n".join([p0.COMMON, "Use standard route. A separate window performs the independent exit.",
+                        *((p0.ROOT / name).read_text(encoding="utf-8") for name in sources)])
+
+
+def phase_stats(rows, expected, *, preflight):
+    if not rows:
+        return None
+    result = stats(rows)
+    result["expected"] = expected
+    if preflight:
+        times = sorted(check["elapsed_ms"] for u in rows for check in u["preflights"])
+        for key in ("preflight_tier_a_catches", "preflight_revisions", "preflight_blocked_drafts"):
+            result[key] = sum(u[key] for u in rows)
+        result["preflight_checks"] = len(times)
+        result["preflight_elapsed_ms_p95"] = times[math.ceil(len(times)*.95)-1] if times else None
+    return result
+
+
+def p2_summary(commit, book, base, b0, v1, v2, units, probe):
+    groups = {}
+    for label, models in [*((m, (m,)) for m in P2_MODELS), ("overall", P2_MODELS),
+                          ("domestic", tuple(m for m in P2_MODELS if m != ASTRA)),
+                          ("matched", P2_MODELS[:4]), ("common_three", P2_MODELS[:3])]:
+        group = {}
+        for phase, rows in (("P2", units), ("P1_v2", v2), ("P1_v1", v1), ("B0", b0)):
+            names = [OPENAI_PROFILE if m == ASTRA and phase != "P2" else m for m in models]
+            selected = [u for u in rows if u["model"] in names]
+            group[phase] = phase_stats(selected, len(names) * 4, preflight=phase == "P2")
+        groups[label] = group
+    current = groups["overall"]["P2"]
+    gates = dict(DCR=current["DCR"] >= .92 and current["delivered"] >= 19, APS=current["APS"] >= .85)
+    fields = ("model", "case", "delivered", "APS", "error", "seconds", "attempts", "exit_rounds", "verdicts",
+              "prompt_tokens", "completion_tokens", "reasoning_tokens", "cached_prompt_tokens",
+              "cache_reporting_calls", "reasoning_reporting_calls", "known_tokens", "unknown_billing",
+              "reserved_or_used", "preflights", "preflight_tier_a_catches", "preflight_blocked_drafts",
+              "preflight_revisions", "format_repair_recoveries", "truncation_recoveries")
+    return dict(phase="P2", commit=commit, protocol_sha256=book.fingerprint, B0=p0.B0, baseline_sha256=B0_SUMMARY,
+                p1_v1_status_sha256=V1_STATUS, p1_v2_status_sha256=V2_STATUS, author_models=list(P2_MODELS),
+                matched_models=list(P2_MODELS[:4]), common_three=list(P2_MODELS[:3]), prior_openai_model=OPENAI_PROFILE,
+                scope="P1_v2 stopped after 14 units. Each metric uses attempted units only. Missing groups are null. "
+                      "Historical OpenAI rows use the earlier model. TPD is null with unknown billing or no delivery. "
+                      "Usage components cover reported calls. Probe is charged only in the author budget. "
+                      "Tier A catches count findings across drafts. Latency covers the complete check-draft call.",
+                rule_version=RULE_VERSION, judge_calls=0, probe=probe, budget=budget(base, book),
+                metrics=groups, units=[{k: u[k] for k in fields} for u in units],
+                thresholds=dict(DCR=.92, APS=.85), gates=gates, passed=all(gates.values()))
+
+
 def source_commit():
     if p0.git("status", "--porcelain", "--untracked-files=normal").strip():
         raise Halt("unclean_checkout")
     return p0.git("rev-parse", "HEAD").decode().strip()
 
 
-def stage(max_new_units, root=RUN, output=SUMMARY):
-    if type(max_new_units) is not int or max_new_units < 1:
+def stage(max_new_units, root=None, output=None, *, phase="p1"):
+    if phase not in ("p1", "p2"):
+        raise Halt("invalid_phase")
+    p2 = phase == "p2"
+    models = P2_MODELS if p2 else MODELS
+    root = root or (P2_RUN if p2 else RUN)
+    output = output or (P2_SUMMARY if p2 else SUMMARY)
+    if type(max_new_units) is not int or max_new_units < 1 or (p2 and max_new_units > 10):
         raise Halt("invalid_batch_size")
     commit = source_commit()
     baseline, cases = frozen_inputs()
     history_units = history(baseline)
     v1_units, v1_used = v1_history(baseline)
-    system = p0.methods(p0.ROOT)["B0"]
+    system = p2_prompt() if p2 else p0.methods(p0.ROOT)["B0"]
     protocol = dict(phase="P1-v2", commit=commit, author_prompt_sha256=sha(system), p1_v1_status_sha256=V1_STATUS,
                     instruction_version=3, exit_max_steps=2, author_max_steps=1,
                     baseline_sha256=B0_SUMMARY, phase_limit=PHASE_LIMIT, max_infra_errors=2,
-                    author_models=MODELS, caps={k: p0.CAPS[k] for k in ("author", "exit")})
-    fingerprint = sha(canonical(protocol))
+                    author_models=models, caps={k: p0.CAPS[k] for k in ("author", "exit")})
     base = {**baseline["budget"], "p1_v1": v1_used}
+    if p2:
+        v2_units, base["p1_v2"] = v2_history(baseline, v1_used)
+        protocol.update(phase="P2", p1_v2_status_sha256=V2_STATUS, rule_version=RULE_VERSION,
+                        preflight="enforce", probe_tokens=16, max_revisions=1)
+        for dest, expected in ((root, P2_RUN), (output, P2_SUMMARY)):
+            if (dest.resolve() != dest.absolute()
+                    or (dest.resolve().is_relative_to(p0.EVAL) and dest.resolve() != expected)):
+                raise Halt("unsafe_run_path")
+    fingerprint = sha(canonical(protocol))
     if (root.is_symlink() or root.resolve() != root.absolute() or output.is_symlink()
             or root.is_relative_to(V1_RUN) or output.resolve().is_relative_to(V1_RUN)):
         raise Halt("unsafe_run_path")
@@ -364,7 +580,7 @@ def stage(max_new_units, root=RUN, output=SUMMARY):
         previous = strict(guard(status_path.read_text(encoding="utf-8"))) if status_path.exists() else {}
         if previous and (previous["protocol_sha256"] != fingerprint or previous.get("halt")):
             raise Halt("previous_halt_or_drift")
-        if output.exists() and sha(canonical(read(output))) != V1_SUMMARY and not previous.get("complete"):
+        if output.exists() and (p2 or sha(canonical(read(output))) != V1_SUMMARY) and not previous.get("complete"):
             raise Halt("existing_summary")
         for name, digest in previous.get("settled", {}).items():
             if book.rows.get(name, {}).get("record_sha256") != digest:
@@ -376,15 +592,18 @@ def stage(max_new_units, root=RUN, output=SUMMARY):
         status = dict(protocol_sha256=fingerprint, commit=commit, complete=False, units={})
         units, infra, fresh = [], 0, 0
         try:
-            if budget(base, book)["author"]["remaining"] != 5_954_367 - totals(book.rows.values())["reserved_or_used"]:
+            historical_remaining = 5_610_602 if p2 else 5_954_367
+            if budget(base, book)["author"]["remaining"] != historical_remaining - totals(book.rows.values())["reserved_or_used"]:
                 raise Halt("historical_budget_drift")
             for row in book.rows.values():
                 book.check(row)
-            for model in MODELS:
-                host, path, _ = endpoint(model)
-                if "https://" + host + path not in reasoning_guard.PROVIDERS[model].endpoints:
-                    raise Halt("unapproved_endpoint")
-            for m, model in enumerate(MODELS):
+            for model in models:
+                route(model)
+            if p2:
+                if book.pool("judge"):
+                    raise Halt("judge_call")
+                probe = probe_astra(book, base)
+            for m, model in enumerate(models):
                 for c, (case, packet) in enumerate(cases):
                     unit = f"unit_{m}_{c}"
                     new = not (root / "units" / (unit + ".json")).exists()
@@ -399,12 +618,13 @@ def stage(max_new_units, root=RUN, output=SUMMARY):
                     infra = infra + 1 if failed else 0
                     if infra >= 2:
                         raise Halt("consecutive_infra_failures")
-            if len(units) != 20 or sum(u["attempts"] for u in units) != len(book.rows):
+            if len(units) != 20 or sum(u["attempts"] for u in units) + int(p2) != len(book.rows):
                 raise Halt("incomplete_accounting")
             if source_commit() != commit:
                 raise Halt("head_changed")
-            report = summary(commit, book, base, history_units, v1_units, units)
-            if output.exists() and sha(canonical(read(output))) != V1_SUMMARY and read(output) != report:
+            report = (p2_summary(commit, book, base, history_units, v1_units, v2_units, units, probe) if p2 else
+                      summary(commit, book, base, history_units, v1_units, units))
+            if output.exists() and (p2 or sha(canonical(read(output))) != V1_SUMMARY) and read(output) != report:
                 raise Halt("existing_summary")
             save(output, report)
             status.update(complete=True, gates=report["gates"])
@@ -420,11 +640,11 @@ def stage(max_new_units, root=RUN, output=SUMMARY):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase", required=True, choices=["p1"])
+    parser.add_argument("--phase", required=True, choices=["p1", "p2"])
     parser.add_argument("--max-new-units", type=int, required=True)
     args = parser.parse_args()
     try:
-        status = stage(args.max_new_units)
+        status = stage(args.max_new_units, phase=args.phase)
         print(guard(canonical({k: v for k, v in status.items() if k not in ("settled", "units")})))
     except Halt as exc:
         print(guard(canonical({"halt": str(exc)})))

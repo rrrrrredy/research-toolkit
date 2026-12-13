@@ -20,7 +20,7 @@ ACTIONS = {
     "finish": Action(("task",), ("message", "delivery_message", "artifact"),
                      one_of=("message", "delivery_message"), short=("task", "message", "artifact")),
     "save": Action(("task",), ("sources", "claims", "requirements", "draft", "replace", "brief")),
-    "check-draft": Action(("task",), ("artifact",), short=("task", "artifact")),
+    "check-draft": Action(("task",), ("artifact", "enforce"), short=("task", "artifact", "enforce")),
     "check-reviewer": Action(),
     "check-updates": Action(("task", "source_id"), short=("task", "source_id")),
 }

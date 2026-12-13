@@ -24,6 +24,7 @@ MODELS = {
     "deepseek-flash": ("https://api.deepseek.com/v1", "max_tokens"),
     "deepseek-v4-pro": ("https://api.deepseek.com/v1", "max_tokens"),
     "gpt-6.2-astra": ("https://api.openai.com/v1", "max_completion_tokens"),
+    "gpt-6.3-astra": ("https://api.openai.com/v1", "max_completion_tokens"),
     "glm-5.4": ("https://api.z.ai/api/paas/v4", "max_tokens"),
     "kimi-k3.1-pro": ("https://api.moonshot.cn/v1", "max_completion_tokens"),
     "LongCat-2.5": ("https://api.longcat.chat/openai/v1", "max_tokens"),
@@ -84,7 +85,8 @@ class Replay:
 
 class GuardTests(unittest.TestCase):
     def test_model_windows_and_endpoint_whitelist(self):
-        windows = dict(zip(MODELS, (1_048_576, 131_072, 272_000, 200_000, 262_144, 262_144)))
+        windows = dict(zip(MODELS, (1_048_576, 131_072, 272_000, 272_000, 200_000, 262_144, 262_144), strict=True))
+        self.assertEqual(guard.PROVIDERS["gpt-6.3-astra"], guard.PROVIDERS["gpt-6.2-astra"])
         self.assertEqual(set(guard.PROVIDERS), set(MODELS))
         for model, window in windows.items():
             profile = guard.PROVIDERS[model]
@@ -299,6 +301,7 @@ class GuardTests(unittest.TestCase):
         samples = {"deepseek-flash": {"reasoning_effort": "high", "thinking": {"type": "enabled"}},
                    "deepseek-v4-pro": {"thinking": {"type": "enabled"}},
                    "gpt-6.2-astra": {"reasoning_effort": "medium"},
+                   "gpt-6.3-astra": {"reasoning_effort": "high"},
                    "glm-5.4": {"reasoning_effort": "high", "thinking": {"type": "enabled"}},
                    "kimi-k3.1-pro": {"reasoning_effort": "high"},
                    "LongCat-2.5": {"thinking": {"type": "enabled"}}}

@@ -41,6 +41,8 @@ PROVIDERS = {
                             "max_tokens", 262_144, 262_144, (), ("enabled", "disabled"), False),
     "gpt-6.2-astra": Provider(("https://api.openai.com/v1/chat/completions",),
                               "max_completion_tokens", 128_000, 272_000, ("low", "medium", "high"), (), True),
+    "gpt-6.3-astra": Provider(("https://api.openai.com/v1/chat/completions",),
+                              "max_completion_tokens", 128_000, 272_000, ("low", "medium", "high"), (), True),
 }
 MIN_OUTPUT = 512
 MAX_READ_LINES = 160

@@ -507,8 +507,11 @@ def repeated_paragraph_warnings(report: str) -> list[str]:
 
 
 @task_operation
-def check_draft(workspace: Path, task: str, artifact="final.md") -> dict:
+def check_draft(workspace: Path, task: str, artifact="final.md", *, enforce=False) -> dict:
     """Inspect current draft records and explicit length bounds without delivery or model calls."""
+    from verify_draft import compact_preflight, verify_draft
+    if type(enforce) is not bool:
+        raise ValueError("enforce must be a boolean.")
     root = task_root(workspace, task)
     path = safe_path(root, artifact)
     progress = load(root, "state/progress.json")
@@ -540,6 +543,11 @@ def check_draft(workspace: Path, task: str, artifact="final.md") -> dict:
                         "range in state/requirements.jsonl; use a separate measurement for other scopes.")
     warnings.extend(citation_export_warnings(report))
     warnings.extend(repeated_paragraph_warnings(report))
+    preflight = verify_draft(report, root=root, artifact=artifact, mode="enforce" if enforce else "observe")
+    if enforce:
+        for finding in preflight["tier_a"]:
+            location = finding.get("line", finding.get("lines"))
+            errors.append(f"Tier A {finding['rule']} in {finding.get('file', artifact)} at line(s) {location}.")
     next_action = ("Correct the listed records or draft, then run check-draft again. Preserve evaluation originals."
                    if errors else "Check claims and decisions against sources, then complete the task's required checks/reviews and finish.")
     pending_lengths = [f"{check['requirement_id']} ({check['actual']} {check['unit']})" for check in checks
@@ -550,8 +558,6 @@ def check_draft(workspace: Path, task: str, artifact="final.md") -> dict:
                        "match the agreed requirement, then update only those rows in state/requirements.jsonl to "
                        f"satisfied with evidence citing {artifact}, the measured count and scope. "
                        "This check has not changed their status. Resolve any other listed errors, then run check-draft again. Preserve evaluation originals.")
-    from verify_draft import compact_preflight, verify_draft
-    preflight = verify_draft(report, root=root, artifact=artifact, mode="observe")
     return {"ok": not errors, "scope": "draft_record_and_length_checks",
             "artifact": artifact, "artifact_sha256": artifact_hash, "counts": counts,
             "count_scope": "whole_artifact_including_markup_and_references", "length_checks": checks,
@@ -766,6 +772,7 @@ def main():
     options.add_argument("--compact", action="store_true", default=None, help="Request compact status.")
     options.add_argument("--view", choices=("summary", "delta", "full"), help="Select a status view.")
     options.add_argument("--artifact", help="Artifact path for check-draft or finish.")
+    options.add_argument("--enforce", action="store_true", default=None, help="Block on Tier A in check-draft.")
     options.add_argument("--message", help="Delivery message for finish.")
     options.add_argument("--source-id", help="Registered release source for check-updates.")
     args = parser.parse_args()
