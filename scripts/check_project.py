@@ -57,6 +57,7 @@ CHECKS = (
     'scripts/check_judge_calibration_v4.py --self-test',
     'scripts/check_run_benchmark.py',
     'scripts/check_run_phase_gate.py',
+    'scripts/check_run_release_slice.py',
     'scripts/check_live_execution.py',
     'scripts/check_feedback_probes.py',
 )
