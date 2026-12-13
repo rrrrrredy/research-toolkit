@@ -43,6 +43,7 @@ CHECKS = (
     'scripts/check_reasoning_guard.py',
     'scripts/check_review_concurrency.py',
     'scripts/check_incremental_review.py',
+    'scripts/check_contract_v4.py',
     'scripts/build_plugin.py --check',
     'scripts/check_plugin_build.py',
     'scripts/check_stdlib_runtime.py',

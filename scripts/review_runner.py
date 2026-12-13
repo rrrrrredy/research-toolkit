@@ -513,7 +513,7 @@ def run_reviewer(config: dict, request: dict, cwd: Path, *, budget=None, respons
                        "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--setting-sources", ""]
             if config["model"] != "claude-configured":
                 command += ["--model", config["model"]]
-    if backend == "command" and request.get("role") == "auditor" and request.get("contract_version") in (2, 3):
+    if backend == "command" and request.get("role") == "auditor" and request.get("contract_version") in (2, 3, 4):
         # Examples travel on stdin only. Saved assignments and their hashes stay valid.
         request = {**request, "response_schema_hints": {
             "usage": "Examples only. Supply your own findings and evidence. Use an empty open_issues list when clear.",

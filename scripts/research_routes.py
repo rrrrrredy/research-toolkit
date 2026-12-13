@@ -69,7 +69,8 @@ def routing_view(progress):
         "route": route, "route_policy_version": progress["route_policy_version"],
         "research_subagents": route == "deep",
         "verification": {"review_only": "independent_opinion", "standard": "current_manuscript",
-                         "deep": "complete_review_audit_and_acceptance"}[route],
+                         "deep": ("layered_review_and_acceptance" if progress.get("review_contract") == 4
+                                  else "complete_review_audit_and_acceptance")}[route],
         **({"source_paths": progress["source_paths"], "subject": progress["subject"],
             "external_search": False} if route == "standard" else {})}}
 

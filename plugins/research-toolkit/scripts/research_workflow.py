@@ -150,7 +150,9 @@ def requirement_input(root):
 
 @task_operation
 def start(workspace: Path, task: str, brief: dict, language="en", route=None,
-          source_paths=None, subject_ref=None) -> dict:
+          source_paths=None, subject_ref=None, review_contract: int | None = None) -> dict:
+    if review_contract is not None and (type(review_contract) is not int or review_contract not in (3, 4)):
+        raise ValueError("review_contract must be 3 or 4 when supplied.")
     language = normalize_language(language)
     started_at = now()
     if not isinstance(brief, dict) or any(not isinstance(k, str) for k in brief):
@@ -162,6 +164,11 @@ def start(workspace: Path, task: str, brief: dict, language="en", route=None,
     created = not progress_file.exists()
     progress = {} if created else load(root, "state/progress.json")
     routing = select_route(root, progress, route, source_paths, subject_ref)
+    if not created and review_contract is not None and review_contract != progress.get("review_contract"):
+        raise ValueError("A saved task must retain its review contract.")
+    contract = progress.get("review_contract", review_contract or CURRENT_REVIEW_CONTRACT)
+    if contract == 4 and routing.get("route", progress.get("route")) in ("standard", "review_only"):
+        raise ValueError("Contract 4 requires the full workflow or route=deep.")
     if progress_file.exists():
         if progress.get("stage") != "brief":
             if brief and any(progress.get("brief", {}).get(k) != v for k, v in brief.items()):
@@ -180,7 +187,7 @@ def start(workspace: Path, task: str, brief: dict, language="en", route=None,
             if safe_path(root, name).exists():
                 raise ValueError("Task contains existing records. Use a new task ID or inspect them before import.")
         progress = {"stage": "brief", "status": "in_progress", "author_id": f"author:{task}",
-                    "review_contract": CURRENT_REVIEW_CONTRACT, "open_issues": []}
+                    "review_contract": contract, "open_issues": []}
         for name, content in {
             "data/source_registry.csv": "source_id,title,url,source_type,read_scope,read_evidence,evidence_path\n",
             "data/claims_registry.csv": "claim_id,claim,claim_type,supporting_sources,counter_evidence,uncertainty\n",
@@ -341,6 +348,7 @@ def _compact_status(root, view, progress, work, packet, delivery, receipt_name):
     plan = progress.get("review_plan")
     if plan:
         state["review_plan_summary"] = {**fields(plan, "input_version", "contract_version", "purpose", "scope"),
+                                        **fields(plan, "preflight", "escalation"),
                                         "slot_count": len(plan.get("slots", []))}
     current = fields(work, "task_spec", "requirements", "last_delivery")
     current["artifact"] = (fields(work["artifact"], "path", "owner", "sha256", "changed_since_save")
@@ -375,7 +383,7 @@ def _compact_status(root, view, progress, work, packet, delivery, receipt_name):
     return result
 
 
-def checked_review(value, dimensions):
+def checked_review(value, dimensions, *, allow_required=False):
     if not isinstance(value, dict) or value.get("report_verdict") not in {"pass", "needs_revision", "not_assessed"}:
         raise ValueError("Review needs a separate report verdict.")
     coverage, findings = value.get("coverage"), value.get("findings")
@@ -388,7 +396,8 @@ def checked_review(value, dimensions):
     for finding in findings:
         if not isinstance(finding, dict) or not all(nonempty(finding.get(k)) for k in ("finding_id", "location", "basis")):
             raise ValueError("Review finding is incomplete.")
-        if finding.get("severity") not in {"critical", "major", "minor", "optional"}:
+        if (finding.get("severity") not in {"critical", "major", "minor", "optional"}
+                and not (allow_required and finding.get("severity") == "required")):
             raise ValueError("Unknown finding severity.")
         ids.append(finding["finding_id"])
     if len(ids) != len(set(ids)):
@@ -440,7 +449,7 @@ def sys_module():
 
 def checked_review_files(root, progress, artifact):
     """Check the exact snapshot that will be sealed, including declared originals."""
-    if progress.get("review_plan", {}).get("contract_version") in {2, 3}:
+    if progress.get("review_plan", {}).get("contract_version") in {2, 3, 4}:
         from host_review import checked_files
         return checked_files(root, progress["review_plan"])
     required_sources, originals = required_source_inputs(root)
@@ -573,6 +582,9 @@ def finish(workspace: Path, task: str, message: str | None = None, artifact="fin
     root = task_root(workspace, task)
     progress = load(root, "state/progress.json")
     reviewed_opinion = (progress.get("review_plan") or {}).get("purpose") == "review_only"
+    if progress.get("review_contract") == 4 and (reviewed_opinion or progress.get("route") == "standard"
+            or progress.get("review_plan", {}).get("contract_version") != 4):
+        return {"completed": False, "error": "Contract 4 requires its own current report review plan."}
     if not reviewed_opinion:
         require_current_artifact(progress, artifact)
     if message is not None and delivery_message is not None and message != delivery_message:
@@ -589,7 +601,7 @@ def finish(workspace: Path, task: str, message: str | None = None, artifact="fin
     if progress.get("route") == "standard":
         from standard_review import finish as finish_standard
         return finish_standard(root, progress, artifact, intended_message)
-    if progress.get("review_plan", {}).get("contract_version") not in {2, 3}:
+    if progress.get("review_plan", {}).get("contract_version") not in {2, 3, 4}:
         return {"completed": False, "action_required": "host_agents",
                 "error": "Continue with independent agent review, audit and acceptance. Historical receipts remain readable and unchanged."}
     return finish_recorded(workspace, task, intended_message, artifact)
@@ -643,7 +655,7 @@ def finish_recorded(workspace, task, message, artifact):
         except (ValueError, OSError, UnicodeError) as exc:
             return {"completed": False, "error": str(exc)}
         review_log_hash = sha256_file(safe_path(candidate, "logs/review.jsonl"))
-        if progress["review_plan"].get("audit_required") is False:
+        if progress["review_plan"].get("audit_required") is False and progress["review_plan"].get("contract_version") != 4:
             history = rows_for(candidate)
             attempts = {r.get("attempt_id"): r for r in history if r.get("record_type") == "model_review"}
             selected = {sid: attempts[aid] for sid, aid in outcome["selected_attempts"].items()}
@@ -724,6 +736,7 @@ def review_summary(result: dict) -> dict:
     summary = {key: result[key] for key in (
         "ok", "error", "submission_recorded", "input_version", "scope", "reviews_complete",
         "delivery_ready", "unit_ready", "evaluation_complete", "evaluation_verdict",
+        "preflight", "tier_a", "escalation",
         "action_required", "failure", "retained_execution", "recovery", "completed", "opinion_ref", "verdict",
     ) if key in result}
     summary.update({key: check[key] for key in (

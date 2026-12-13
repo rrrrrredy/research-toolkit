@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from check_delivery import (
+    AUTO_CONTRACT, delivery_version,
     claims_completion, collect_open_issues, evaluate_delivery, inspect_jsonl, inspect_jsonl_text,
     issue_is_open, review_has_unresolved_findings, inspect_requirements, inspect_length_constraints, DELIVERY_CONTRACT_VERSION,
     sha256_file, resolve_inside, read_json_or_none, inspect_csv_text,
@@ -502,7 +503,7 @@ def process_budget_findings(case: dict[str, Any], run_dir: Path) -> list[tuple[s
 
 def evaluate_case(
     case: dict[str, Any], run_dir: Path, sources_by_id: dict[str, dict[str, Any]], *,
-    delivery_contract_version: int = DELIVERY_CONTRACT_VERSION,
+    delivery_contract_version: int | object = AUTO_CONTRACT,
 ) -> dict[str, Any]:
     """Keep unreadable case artifacts from aborting the remaining batch."""
     try:
@@ -511,7 +512,7 @@ def evaluate_case(
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         return {
             "result_schema_version": 2,
-            "delivery_contract_version": delivery_contract_version,
+            "delivery_contract_version": DELIVERY_CONTRACT_VERSION if delivery_contract_version is AUTO_CONTRACT else delivery_contract_version,
             "case_id": case["case_id"],
             "conformance_score": 0,
             "max_conformance_score": 100,
@@ -536,9 +537,12 @@ def _evaluate_case(
     review_warnings: list[str] = []
     conformance_flags: list[str] = []
     coverage_flags: list[str] = []
-    if type(delivery_contract_version) is not int or delivery_contract_version not in {1, 2, 3}:
+    progress_data = read_json_or_none(run_dir / "state/progress.json")
+    delivery_contract_version, valid_version = delivery_version(
+        progress_data if isinstance(progress_data, dict) else {}, delivery_contract_version)
+    if not valid_version:
         conformance_flags.append("invalid_delivery_contract_version")
-        findings.append("Delivery contract version must be 1, 2 or 3.")
+        findings.append("Delivery contract version must match the saved task.")
     if type(delivery_contract_version) is int and delivery_contract_version in {1, 2}:
         findings.append(f"Historical delivery-record diagnostics (v{delivery_contract_version}); not current-contract acceptance.")
     score = 0
@@ -797,8 +801,7 @@ def _evaluate_case(
 
     findings.extend("Semantic review required: " + warning for warning in review_warnings)
     review_completion = delivery_result.get("review_completion")
-    if delivery_contract_version == 3 and terminal_intent and not delivery_config:
-        progress_data = read_json_or_none(run_dir / "state/progress.json")
+    if delivery_contract_version in (3, 4) and terminal_intent and not delivery_config:
         review_completion = inspect_review_completion(
             run_dir.resolve(), progress_data if isinstance(progress_data, dict) else {},
             "final.md", all_review_rows, hash_file=sha256_file, resolve_path=resolve_inside
@@ -1042,9 +1045,9 @@ def main() -> int:
     parser.add_argument("--report", default="evals/runs/report.md")
     parser.add_argument("--json-report", default="evals/runs/report.json")
     parser.add_argument("--create-skeletons", action="store_true")
-    parser.add_argument("--delivery-contract-version", type=int, choices=(1, 2, 3),
-                        default=DELIVERY_CONTRACT_VERSION,
-                        help="Use 1 or 2 only for labelled historical-record diagnostics; default is current contract 3.")
+    parser.add_argument("--delivery-contract-version", type=int, choices=(1, 2, 3, 4),
+                        default=AUTO_CONTRACT,
+                        help="Use 1 or 2 only for labelled historical diagnostics. Default 3, or 4 for opted-in tasks.")
     parser.add_argument("--allow-missing-output", action="store_true")
     parser.add_argument(
         "--allow-review",

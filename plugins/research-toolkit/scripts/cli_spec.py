@@ -10,7 +10,7 @@ class Action(NamedTuple):
 
 
 ACTIONS = {
-    "start": Action(("task", "brief"), ("language", "route", "source_paths", "subject_ref")),
+    "start": Action(("task", "brief"), ("language", "route", "source_paths", "subject_ref", "review_contract")),
     "status": Action(("task",), ("language", "stage", "methods", "work", "compact", "view"),
                      short=("task", "stage", "language", "compact", "methods", "view")),
     "guide": Action(("stage",), ("language", "methods"), short=("stage", "language", "methods")),

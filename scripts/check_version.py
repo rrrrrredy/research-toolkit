@@ -61,13 +61,14 @@ def check(root: Path, write: bool = False, *, release: bool = False) -> list[str
 
 
 def check_upgrade_support(root):
+    from host_review import NATIVE_CONTRACTS
     from research_workflow import CURRENT_REVIEW_CONTRACT
     policy = json.loads((root / "release/upgrade-support.json").read_text(encoding="utf-8"))
     current_major = int((root / "VERSION").read_text().split(".")[0])
     contracts = policy["saved_contracts"]
     implemented = policy["implemented_review_contracts"]
     if (not isinstance(implemented, list) or any(type(c) is not int or c < 1 for c in implemented)
-            or len(implemented) != len(set(implemented)) or not {1, 2, 3}.issubset(implemented)):
+            or implemented != [1, 2, 3, 4] or implemented != [1, *sorted(NATIVE_CONTRACTS)]):
         return ["Invalid implemented review contracts"]
     if (policy["target_major"] != current_major or CURRENT_REVIEW_CONTRACT not in implemented
             or policy["new_full_report_contract"] != CURRENT_REVIEW_CONTRACT):
@@ -131,10 +132,10 @@ def self_test() -> None:
             shutil.copyfile(ROOT / rule["evidence"], dest)
         policy_path.write_text(json.dumps(policy), encoding="utf-8")
         assert not check_upgrade_support(trial)
-        policy["implemented_review_contracts"].append(4)
+        rule = policy["saved_contracts"].pop("4")
         policy_path.write_text(json.dumps(policy), encoding="utf-8")
         assert check_upgrade_support(trial), "Each implemented contract needs an upgrade rule"
-        policy["saved_contracts"]["4"] = dict(policy["saved_contracts"]["3"])
+        policy["saved_contracts"]["4"] = rule
         policy_path.write_text(json.dumps(policy), encoding="utf-8")
         assert not check_upgrade_support(trial)
         policy["new_full_report_contract"] = 4

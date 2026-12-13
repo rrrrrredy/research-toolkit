@@ -19,6 +19,8 @@ from research_guidance import normalize_language
 from task_context import current_work, task_inputs, research_outputs, prepare_work
 from run_observation import now
 from section_graph import compute_revision_delta, line_changes as report_changes, report_alias
+import review_layers as layers
+from review_layers import CONTRACT4_GROUPS
 
 DIMENSIONS = ["requirements", "evidence", "adversarial_reasoning", "structure_and_depth",
               "reader_usefulness", "process_language", "natural_expression"]
@@ -27,7 +29,7 @@ REVIEW_GROUPS = {
     "evidence_and_reasoning": ["evidence", "adversarial_reasoning"],
     "process_and_expression": ["process_language", "natural_expression"],
 }
-NATIVE_CONTRACTS = {2, 3}
+NATIVE_CONTRACTS = {2, 3, 4}
 # digest({role: methods(role) ...}) from the release trees, never a job-supplied
 # checksum. Pin complete bundles so prefixes cannot be swapped between releases.
 PRE_BE49E6B_METHODS = frozenset({
@@ -312,19 +314,31 @@ def packet_for(root, progress, evidence_paths, artifact, scope, previous_plan=No
 
 
 def result_key(slot):
-    return {"blind": "acceptance_blind", "adjudicate": "audit_adjudication"}.get(slot.get("phase"), slot["slot_id"])
+    return {"blind": "acceptance_blind", "direct": "acceptance_direct",
+            "adjudicate": "audit_adjudication"}.get(slot.get("phase"), slot["slot_id"])
 
 
 def effective_audit(selected):
     return selected.get("audit_adjudication", selected.get("audit", {}))
 
 
+def final_result(selected):
+    return selected.get("acceptance", selected.get("acceptance_direct"))
+
+
 def assessment_steps(plan, selected):
     if plan["contract_version"] == 2:
         return plan["slots"]
     reviewers = [slot for slot in plan["slots"] if slot["role"] == "reviewer"]
-    auditor = next(slot for slot in plan["slots"] if slot["slot_id"] == "audit")
+    if plan["contract_version"] == 4 and plan["preflight"]["blocked"]:
+        return []
     acceptance = next(slot for slot in plan["slots"] if slot["slot_id"] == "acceptance")
+    if plan["contract_version"] == 4:
+        if not plan["audit_required"]:
+            return [*reviewers, {**acceptance, "phase": "direct"}]
+        if "acceptance_defect_or_fail" in plan["escalation"]["triggers"]:
+            reviewers.append({**acceptance, "phase": "direct"})
+    auditor = next(slot for slot in plan["slots"] if slot["slot_id"] == "audit")
     steps = [*reviewers, {**auditor, "phase": "initial"}]
     requests = selected.get("audit", {}).get("result_data", {}).get("verification_requests", [])
     if requests:
@@ -340,8 +354,8 @@ def selected_results(root, plan):
     historical = historical_methods(plan)
     selected = {}
     for row in history(root):
-        if (row.get("contract_version") == plan["contract_version"] and row.get("input_version") == plan["input_version"]
-                and row.get("scope") == plan["scope"] and row.get("status") == "completed"):
+        if (row.get("contract_version") == plan["contract_version"] and row.get("scope") == plan["scope"]
+                and row.get("status") == "completed" and row.get("input_version") == layers.dispatch_plan(plan, row)["input_version"]):
             if "instruction_version" in plan and not nonempty(row.get("response_raw_sha256")):
                 raise ValueError("Missing original review response digest.")
             selected[result_key(row)] = row
@@ -435,7 +449,7 @@ def audit_response_template(request):
         "requirements": [{key: item[key] for key in ("requirement_id", "summary", "required_source_ids") if key in item}
                          for item in requirements],
     }
-    if request["contract_version"] == 3:
+    if request["contract_version"] in (3, 4):
         result.update(disposition_groups=[], prior_finding_groups=[])
     if request.get("phase") == "adjudicate":
         result["verification_decisions"] = decisions(request["verifications"])
@@ -535,13 +549,109 @@ def expand_assignment(review_result, item):
         request = {("instructions" if k == "instruction_suffix" else k): v for k, v in request.items()}
     version = request.get("assignment_version")
     if (version != item.get("assignment_version") or request.get("slot_id") != item.get("slot_id")
-            or request.get("input_version") != review_result.get("input_version")
+            or request.get("input_version") != (item["review_version"] if request.get("contract_version") == 4
+                and "review_version" in item else review_result.get("input_version"))
             or digest({k: v for k, v in request.items() if k != "assignment_version"}) != version):
         raise ValueError("Expanded assignment does not match its frozen version.")
     return deepcopy(request)
 
 
+def input_changes(before, packet):
+    sections = ("sources", "source_files", "analyses")
+    return dict(
+        report_changes=report_changes(before["report"], packet["report"]),
+        changed_materials=[
+            {"section": section, "path": name} for section in sections
+            for name in sorted(set(before.get(section, {})) | set(packet.get(section, {})))
+            if before.get(section, {}).get(name) != packet.get(section, {}).get(name)],
+        changed_context=[name for name in sorted(set(before) | set(packet))
+                         if name not in {*sections, "report"} and before.get(name) != packet.get(name)])
+
+
+def section_changes(before, packet, context, verdict):
+    # packet_for also lists the main report under analyses. Ignore only a
+    # verified mirror, never an independent analysis.
+    materials = context["changed_materials"]
+    mirror = report_alias(packet)
+    if mirror and mirror == report_alias(before):
+        materials = [m for m in materials if m != {"section": "analyses", "path": mirror}]
+    delta = compute_revision_delta(before["report"], packet["report"], report_changes=context["report_changes"],
+                                   changed_materials=materials, changed_context=context["changed_context"],
+                                   prior_verdict=verdict)
+    return dict(context, changed_materials=materials, section_delta=delta)
+
+
+def revision_fallbacks(root, plan, packet):
+    retained = plan.get("revision_context")
+    if not retained:
+        return []
+    # A skipped round can leave different reviewers on different originals.
+    originals = {retained["input_version"]: load(root, retained["input"]["path"])}
+    for row in retained["reviews"].values():
+        if row["input_version"] not in originals:
+            originals[row["input_version"]] = load_assignment(root, row["input"]["path"])["assignment"]
+    reasons = set()
+    for before in originals.values():
+        diff = section_changes(before, packet, input_changes(before, packet), None)
+        reasons.update(layers.HIGH_IMPACT.intersection(diff["section_delta"]["fallback_reasons"]))
+    return sorted(reasons)
+
+
+def layered_plan(root, plan, packet, receipt):
+    """Derive both versions from the evidence, without trusting the saved layer or slots."""
+    plan = dict(plan, preflight=receipt)
+    static = layers.static_decision(receipt, plan["domains"], plan["audit_requested"],
+                                    revision_fallbacks(root, plan, packet))
+    plan["review_version"] = layers.initial_version(plan, packet, static)
+    if static["audit_required"] or receipt["blocked"]:
+        return layers.apply_decision(plan, static)
+    reviews, direct = [], None
+    for row in history(root):
+        if row.get("input_version") != plan["review_version"] or row.get("status") != "completed":
+            continue
+        if row.get("role") != "reviewer" and row.get("phase") != "direct":
+            continue
+        original = parse_json_object(response_text(root, row))
+        if original != row["result_data"] or original["input_version"] != plan["review_version"]:
+            raise ValueError("Layer 1 judgment differs from its original response.")
+        if row.get("phase") == "direct":
+            if direct is not None:
+                raise ValueError("A completed direct acceptance cannot be rerolled.")
+            direct = original
+        else:
+            if any(row[k] != original[k] for k in ("report_verdict", "findings", "coverage")):
+                raise ValueError("Layer 1 review summary differs from the signed judgment.")
+            reviews.append(original)
+    decision = layers.dynamic_decision(reviews, direct)
+    return layers.apply_decision(plan, decision, promoted=decision["audit_required"])
+
+
+def retained_plan_path(plan):
+    return "reviews/plans/" + digest(plan) + ".json"
+
+
+def check_layered_plan(root, plan):
+    packet = load(root, plan["input"]["path"])
+    receipt, _ = layers.preflight(packet["report"], root, plan["artifact"])
+    rebuilt = layered_plan(root, plan, packet, receipt)
+    if (digest(rebuilt) != digest(plan) or plan.get("final_continuation") or
+            plan.get("instruction_version") != 2 or type(plan["audit_requested"]) is not bool
+            or (plan["scope"] == "full_report" and plan["perspectives"] != DIMENSIONS)):
+        raise ValueError("Contract 4 preflight, escalation, version or required assignments changed.")
+    prefix = run_prefix(rebuilt["review_version"])
+    if (plan["input"]["path"] != prefix + "/input.json" or packet["scope"] != plan["scope"]
+            or packet["report_path"] != plan["artifact"]
+            or plan["blind_input"]["path"] != prefix + "/blind-input.json"
+            or load(root, plan["blind_input"]["path"]) != blind_input(packet)):
+        raise ValueError("Contract 4 input or independent blind scope changed.")
+    path = retained_plan_path(plan)
+    if not safe_path(root, path).is_file() or digest(load(root, path)) != digest(plan):
+        raise ValueError("Contract 4 frozen plan is missing or changed.")
+    return path
+
+
 def assignment(root, plan, slot, selected, *, persist=True):
+    plan = layers.dispatch_plan(plan, slot)
     historical = historical_methods(plan)
     incremental = None
     zh = "instruction_version" in plan and plan["language"] == "zh"
@@ -602,14 +712,7 @@ def assignment(root, plan, slot, selected, *, persist=True):
         if same_work:
             before = load_assignment(root, previous["input"]["path"])["assignment"]
             context = request["revision_context"]
-            context["report_changes"] = report_changes(before["report"], packet["report"])
-            sections = ("sources", "source_files", "analyses")
-            context["changed_materials"] = [
-                {"section": section, "path": name} for section in sections
-                for name in sorted(set(before.get(section, {})) | set(packet.get(section, {})))
-                if before.get(section, {}).get(name) != packet.get(section, {}).get(name)]
-            context["changed_context"] = [name for name in sorted(set(before) | set(packet))
-                if name not in {*sections, "report"} and before.get(name) != packet.get(name)]
+            context.update(input_changes(before, packet))
             if previous["execution_id"] not in plan.get("producer_contexts", []):
                 request["resume_host_task"] = previous["execution_id"]
             if plan.get("instruction_version", 0) >= 2:
@@ -617,17 +720,7 @@ def assignment(root, plan, slot, selected, *, persist=True):
                 if previous.get("review_validity") == "invalid" or (
                         role == "auditor" and parse_json_object(response_text(root, previous)).get("result") != "valid"):
                     verdict = "invalid"
-                # packet_for also lists the main report under analyses. Only
-                # exclude its verified mirror, never an independent analysis.
-                materials = context["changed_materials"]
-                mirror = report_alias(packet)
-                if mirror and mirror == report_alias(before):
-                    materials = [m for m in materials if m != {"section": "analyses", "path": mirror}]
-                section_delta = compute_revision_delta(
-                    before["report"], packet["report"], report_changes=context["report_changes"],
-                    changed_materials=materials, changed_context=context["changed_context"],
-                    prior_verdict=verdict)
-                incremental = dict(context, changed_materials=materials, section_delta=section_delta)
+                incremental = section_changes(before, packet, context, verdict)
             request["instructions"] += (
                 "\n优先在原独立任务中续审。report_changes、changed_materials 和 changed_context 对比当前输入与上次实际审过的输入，"
                 "包含期间各次修改的净变化。复用仍有依据的分析，核查变更对本轮全文审阅的影响。原任务不可用时将保留材料交给新的独立上下文。" if zh else
@@ -678,6 +771,11 @@ def assignment(root, plan, slot, selected, *, persist=True):
         request["reviews"] = {key: retained_result(root, value) for key, value in content.items()}
         request["sampling"] = SAMPLING_ZH if zh else SAMPLING
         if role == "auditor":
+            if "acceptance_direct" in selected:
+                request["initial_acceptance"] = retained_result(root, selected["acceptance_direct"])
+                request["instructions"] += (
+                    "\n核查首轮终审发现的缺陷，未修正前不得签发通过。" if zh else
+                    "\nInspect the initial acceptance defects. Do not clear a defect before correction.")
             if 'production_history' in packet:
                 request['instructions'] += (
                     "\n对要求的生产与交接行为，核查 production_history 及其草稿原件。保存记录仅供定位，不能证明实际阅读或执行。" if zh else
@@ -757,6 +855,23 @@ defect as resolved while it remains in the frozen draft. No generic PASS evidenc
                     "Independently adjudicate any disputed necessary findings and sample the unit's passed content.")
                 request["sampling"] = SAMPLING.replace("whole current report", "complete current research unit").replace(
                     "every effective requirement", "every requirement applicable to this unit")
+        elif phase == "direct":
+            request["instructions"] = (
+                "独立通读当前全文及相关原件，复核全部要求、分析、证据和必要修正，不继承他人结论。"
+                "返回 result（pass/fail）、basis、七维 coverage（每项含 location 和 basis）、sample_checks"
+                "（location、selection_reason、evidence、result 为 clear/defect，缺陷须含 expansion）及 open_issues。"
+                "存在未解决问题时必须 fail。" if zh else
+                "Independently read the complete current report and originals. Check every requirement, finding and "
+                "correction. Return result (pass/fail), basis, coverage for all seven dimensions (location and basis), "
+                "sample_checks (location, selection_reason, evidence, result clear/defect, expansion for defects) "
+                "and open_issues. Fail if a required issue remains.")
+            request["dimensions"] = DIMENSIONS
+            if packet["prior_required_findings"]:
+                request["instructions"] += (
+                    "\n按 attempt_id/finding_id 在 prior_findings 中逐项说明历史问题的 decision（resolved/no_change/unresolved）、"
+                    "reason 和本稿 evidence。" if zh else
+                    "\nFor every prior_required_findings item return prior_findings keyed by attempt_id/finding_id "
+                    "with decision (resolved/no_change/unresolved), reason and current evidence.")
         else:
             audit = effective_audit(selected)
             request["audit"] = retained_result(root, audit)
@@ -805,6 +920,9 @@ for defects), and open_issues (list). Pass requires no necessary corrections.
                     "current-version continuation, not a new blind assessment. Return prior_final_reconciliation for "
                     "each prior_final_issue_ids entry (decision resolved, no_change or unresolved; reason; evidence). "
                     "Pass only if substantive checks and all earlier issues are resolved or need no change.")
+    if plan["contract_version"] == 4 and plan["scope"] != "full_report":
+        request["instructions"] += ("\n仅评判本单元产物及适用要求，不能代表全稿交付。" if zh else
+                                    "\nAssess only this unit and its applicable requirements. This is not global delivery.")
     if plan.get("route"):
         request["route"] = plan["route"]
     request["instructions"] += (
@@ -930,7 +1048,7 @@ def validate_result(value, request):
             raise ValueError("Independent review needs a pass/needs_revision verdict and a nonempty final opinion.")
         return
     if role == "reviewer":
-        checked_review(value, request["dimensions"])
+        checked_review(value, request["dimensions"], allow_required=request.get("contract_version") == 4)
         return
     if role == "verifier":
         paths = set(request["assignment"]["sources"]) | set(request["assignment"]["source_files"])
@@ -950,6 +1068,15 @@ def validate_result(value, request):
         if value.get("result") not in {"pass", "fail"}:
             raise ValueError("Acceptance result must be pass or fail.")
         checked_review({"report_verdict": "not_assessed", "coverage": value.get("coverage"), "findings": []}, DIMENSIONS)
+        if request.get("phase") == "direct" and request["contract_version"] == 4:
+            prior = request["assignment"]["prior_required_findings"]
+            if prior:
+                ids = [f['attempt_id'] + '/' + f['finding']['finding_id'] for f in prior]
+                decisions = decision_map(value, "prior_findings", ids, {"resolved", "no_change", "unresolved"})
+                if value["result"] == "pass" and any(d["decision"] == "unresolved" for d in decisions.values()):
+                    raise ValueError("The direct acceptance did not resolve previous required findings.")
+            # A claimed pass with a defect is itself a mandatory escalation.
+            return
         if value["result"] == "pass" and (value["open_issues"] or any(x["result"] == "defect" for x in value["sample_checks"])):
             raise ValueError("Acceptance cannot pass while a current defect remains.")
         if request.get("phase") == "reconcile":
@@ -973,7 +1100,7 @@ def validate_result(value, request):
     if value["result"] == "valid" and any(c["result"] != "valid" for c in checks.values()):
         raise ValueError("Audit cannot be valid while a required review is invalid.")
     expected = current_findings(reviews)
-    grouped = request["contract_version"] == 3
+    grouped = request["contract_version"] in (3, 4)
     if not grouped and "dispositions" not in value:
         raise ValueError("Audit dispositions must cover every actual current finding exactly once.")
     dispositions = decision_map(value, "dispositions", expected, {"confirmed_defect", "no_change", "unresolved"},
@@ -1017,6 +1144,10 @@ def accept_result(root, progress, plan, slot, request, request_ref, supplied, se
     if identity in producers(root, progress):
         raise ValueError("A production/assembly context cannot perform independent review, audit or acceptance.")
     phase = slot.get("phase")
+    # Stateless providers issue a new execution ID for each call. Reconciliation
+    # is bound to the exact blind original and may use that context or a fresh one.
+    fresh_reconciliation = (plan["contract_version"] == 4 and phase == "reconcile"
+                            and identity != request["resume_host_task"])
     if phase == "correction_review" and identity != request["resume_host_task"]:
         raise ValueError("Final correction review must resume its original independent context.")
     for row in history(root):
@@ -1024,7 +1155,7 @@ def accept_result(root, progress, plan, slot, request, request_ref, supplied, se
             continue
         if row.get("slot_id") != slot["slot_id"]:
             raise ValueError("Different review groups, audit, verification and acceptance need different agent contexts.")
-        if (phase == "blind" or slot["role"] == "verifier") and row.get("status") == "completed":
+        if (phase == "blind" or slot["role"] == "verifier" or fresh_reconciliation) and row.get("status") == "completed":
             raise ValueError("A blind assessment or verification needs a fresh agent context.")
         if plan.get("route") == "standard" and row.get("input_version") != plan["input_version"]:
             raise ValueError("A new standard version needs a fresh independent context.")
@@ -1039,7 +1170,7 @@ def accept_result(root, progress, plan, slot, request, request_ref, supplied, se
         if not invalid and not retry:
             raise ValueError("This assignment already has a completed result. Retain valid negative results; revise the draft instead of rerunning it.")
     attempt = uuid.uuid4().hex
-    prefix = f"{run_prefix(plan['input_version'])}/results/{attempt[:16]}"
+    prefix = f"{run_prefix(request['input_version'])}/results/{attempt[:16]}"
     raw = safe_path(root, supplied["response_path"]).read_bytes()
     execution_raw = safe_path(root, supplied["execution_path"]).read_bytes()
     for name, content in (("response.txt", raw), ("execution.json", execution_raw)):
@@ -1053,7 +1184,7 @@ def accept_result(root, progress, plan, slot, request, request_ref, supplied, se
     row = {"record_type": record_type, "contract_version": plan["contract_version"],
            "attempt_id": attempt, "slot_id": slot["slot_id"], "role": slot["role"],
            **({"phase": phase} if phase else {}),
-           "scope": plan["scope"], "input_version": plan["input_version"], "artifact_sha256": plan["artifact_sha256"],
+           "scope": plan["scope"], "input_version": request["input_version"], "artifact_sha256": plan["artifact_sha256"],
            "input": request_ref, "execution_id": identity, "response": reference(root, prefix + "/response.txt"),
            "execution": reference(root, prefix + "/execution.json"), "recorded_at": now()}
     if "instruction_version" in plan:
@@ -1083,12 +1214,14 @@ def accept_result(root, progress, plan, slot, request, request_ref, supplied, se
 
 
 def next_slots(plan, selected):
-    if plan["contract_version"] == 3:
+    if plan["contract_version"] in (3, 4):
         steps = assessment_steps(plan, selected)
         missing = [step for step in steps if step["role"] == "reviewer"
                    and result_key(step) not in selected]
         if missing:
             return missing
+        if plan["contract_version"] == 4 and not plan["audit_required"]:
+            return [s for s in steps if s.get("phase") == "direct" and "acceptance_direct" not in selected]
         if "audit" not in selected:
             return [step for step in steps if step.get("phase") == "initial"]
         audit = effective_audit(selected)["result_data"]
@@ -1132,6 +1265,9 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
            host_result=None, scope="full_report", perspectives=None, domains=None, audit=None, *,
            fresh_final=False, allow_final_continuation=True):
     from check_delivery import sha256_file
+    layered = progress.get("review_contract") == 4
+    if layered and (progress.get("route") in ("review_only", "standard") or purpose == "review_only"):
+        raise ValueError("Contract 4 cannot be replaced by a single-review route.")
     if progress.get("route") == "review_only" and purpose != "review_only":
         raise ValueError('Use purpose="review_only" for this route and select the supplied manuscript.')
     if progress.get("route") == "standard":
@@ -1164,10 +1300,17 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
     previous = progress.get("review_plan") if scope == "full_report" else progress.get("unit_review_plans", {}).get(scope)
     # A v1 self-review is archival evidence only. Never inherit its slots or instructions.
     old = previous if previous and previous.get("contract_version") in NATIVE_CONTRACTS else None
+    if previous and layered != (previous.get("contract_version") == 4):
+        raise ValueError("The saved task and review plan disagree on Contract 4.")
     if old:
         historical_methods(old)
+        if layered and (not safe_path(root, retained_plan_path(old)).is_file()
+                        or digest(load(root, retained_plan_path(old))) != digest(old)):
+            raise ValueError("The saved Contract 4 plan differs from its frozen version.")
     version_number = 2
-    if scope == "full_report":
+    if layered:
+        version_number = 4
+    elif scope == "full_report":
         if old:
             version_number = old["contract_version"]
         elif previous or progress.get("review_contract") == 3:
@@ -1175,12 +1318,16 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
     if audit is not None and type(audit) is not bool:
         raise ValueError("audit must be true or false when supplied.")
     audit_required = scope == "full_report" or bool(old and old.get("audit_required")) or audit is True
+    if layered:
+        audit_required = audit is True or bool(old and old["audit_requested"])
     if audit is False and audit_required:
         raise ValueError("audit cannot disable whole-report audit or an already declared unit audit.")
     default_dimensions = ([s["slot_id"] for s in (old or {}).get("slots", [])
                            if s["role"] == "reviewer" and s.get("dimensions") != ["domain"]]
                           or ["evidence", "adversarial_reasoning", "structure_and_depth"])
     dimensions = DIMENSIONS if scope == "full_report" else (default_dimensions if perspectives is None else perspectives)
+    if layered and scope != "full_report" and perspectives is None:
+        dimensions = old["perspectives"] if old else DIMENSIONS
     if not isinstance(dimensions, list) or not dimensions or len(set(dimensions)) != len(dimensions) or any(d not in DIMENSIONS for d in dimensions):
         raise ValueError("perspectives must select distinct existing review perspectives.")
     if scope == "full_report" and perspectives not in (None, DIMENSIONS):
@@ -1190,18 +1337,37 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
     if not isinstance(domains, list) or any(not nonempty(d) for d in domains) or len(set(domains)) != len(domains):
         raise ValueError("domains must list the needed domain perspectives.")
     groups = REVIEW_GROUPS if version_number == 3 else {dimension: [dimension] for dimension in dimensions}
+    if layered:
+        groups = CONTRACT4_GROUPS
+        if old and not set(old["domains"]).issubset(domains):
+            raise ValueError("Contract 4 cannot discard a requested domain review.")
     same_selection = (old and old.get('contract_version') == version_number and old.get('domains') == domains
         and old.get('purpose') == purpose
         and [s['slot_id'] for s in old['slots'] if s['role'] == 'reviewer' and s.get('dimensions') != ['domain']] == list(groups))
-    packet, bindings = packet_for(root, progress, evidence_paths, artifact, scope, old if same_selection else None)
+    packet, bindings = packet_for(root, progress, evidence_paths, artifact, scope, old if same_selection or layered else None)
     deep = progress.get("route") == "deep"
-    version = digest({"packet": packet, "perspectives": dimensions, "domains": domains, "purpose": purpose,
-                      **({"route": "deep"} if deep else {}),
-                      **({"review_groups": groups} if version_number == 3 else {})})
+    if layered:
+        receipt, tier_a = layers.preflight(packet["report"], root, artifact)
+        seed = dict(contract_version=4, purpose=purpose, artifact=artifact, bindings=bindings, scope=scope,
+                    artifact_sha256=bindings[artifact], author_id=progress["author_id"], producer_contexts=producers(root, progress),
+                    perspectives=dimensions, domains=domains, audit_requested=audit_required, instruction_version=2,
+                    language=normalize_language(progress.get("language", "en")), **({"route": "deep"} if deep else {}))
+        if old:
+            if load(root, old["input"]["path"]) != packet:
+                seed["revision_context"] = revision_context(root, old, packet, bindings)
+            elif old.get("revision_context"):
+                seed["revision_context"] = old["revision_context"]
+        seed = layered_plan(root, seed, packet, receipt)
+        version = seed["input_version"]
+    else:
+        version = digest({"packet": packet, "perspectives": dimensions, "domains": domains, "purpose": purpose,
+                          **({"route": "deep"} if deep else {}),
+                          **({"review_groups": groups} if version_number == 3 else {})})
     if fresh_final and (not old or old["input_version"] != version or not old.get("final_continuation")
                         or host_result is not None or "acceptance" in selected_results(root, old)):
         raise ValueError("Only an unfinished final correction review can switch to a fresh blind assessment.")
-    if previous and previous.get("input_version") != version:
+    if previous and previous.get("input_version") != version and not (
+            layered and old["review_version"] == seed["review_version"]):
         if deep and host_result is None:
             revision = True
         elif not revision or deep:
@@ -1213,23 +1379,27 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
         instruction_fields = {"instruction_version": 2, "language": lang,
                               "instructions": {r: methods(r, lang) for r in ("reviewer", "auditor", "acceptance")}}
         historical_methods(instruction_fields)
-    input_ref = frozen(root, f"{run_prefix(version)}/input.json", packet)
-    slots = [{"slot_id": name, "role": "reviewer", "dimensions": lenses} for name, lenses in groups.items()]
-    slots += [{"slot_id": "domain-" + str(i + 1), "role": "reviewer", "dimensions": ["domain"], "domain": d} for i, d in enumerate(domains)]
-    if audit_required:
-        slots.append({"slot_id": "audit", "role": "auditor"})
-    if scope == "full_report":
-        slots.append({"slot_id": "acceptance", "role": "acceptance"})
-    plan = {"contract_version": version_number, "purpose": purpose, "reviewer": "independent", "audit_required": audit_required,
-            "author_id": progress["author_id"], "producer_contexts": producers(root, progress),
-            "scope": scope, "artifact": artifact, "artifact_sha256": sha256_file(safe_path(root, artifact)),
-            "input_version": version, "input": input_ref, "bindings": bindings, "domains": domains, "slots": slots,
-            **instruction_fields}
-    if deep:
-        plan["route"] = "deep"
-    if version_number == 3:
-        plan["blind_input"] = frozen(root, f"{run_prefix(version)}/blind-input.json", blind_input(packet))
-    if old and old.get("contract_version") == version_number:
+    prefix = run_prefix(seed["review_version"] if layered else version)
+    input_ref = frozen(root, f"{prefix}/input.json", packet)
+    if layered:
+        plan = dict(seed, reviewer="independent", input=input_ref, instructions=instruction_fields["instructions"])
+    else:
+        slots = [{"slot_id": name, "role": "reviewer", "dimensions": lenses} for name, lenses in groups.items()]
+        slots += [{"slot_id": "domain-" + str(i + 1), "role": "reviewer", "dimensions": ["domain"], "domain": d} for i, d in enumerate(domains)]
+        if audit_required:
+            slots.append({"slot_id": "audit", "role": "auditor"})
+        if scope == "full_report":
+            slots.append({"slot_id": "acceptance", "role": "acceptance"})
+        plan = {"contract_version": version_number, "purpose": purpose, "reviewer": "independent", "audit_required": audit_required,
+                "author_id": progress["author_id"], "producer_contexts": producers(root, progress),
+                "scope": scope, "artifact": artifact, "artifact_sha256": sha256_file(safe_path(root, artifact)),
+                "input_version": version, "input": input_ref, "bindings": bindings, "domains": domains, "slots": slots,
+                **instruction_fields}
+        if deep:
+            plan["route"] = "deep"
+    if version_number in (3, 4):
+        plan["blind_input"] = frozen(root, f"{prefix}/blind-input.json", blind_input(packet))
+    if not layered and old and old.get("contract_version") == version_number:
         if old.get("input_version") == version:
             if old.get("revision_context"):
                 plan["revision_context"] = old["revision_context"]
@@ -1245,10 +1415,10 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
         if previous:
             frozen(root, "reviews/plans/" + digest(previous) + ".json", previous)
             # Successful delivery replaces the live receipt. Preserve the exact v1 bytes first.
-            receipt = safe_path(root, "state/final_delivery.json")
-            if not old and scope == "full_report" and receipt.is_file():
+            receipt_path = safe_path(root, "state/final_delivery.json")
+            if not old and scope == "full_report" and receipt_path.is_file():
                 archive = f"reviews/plans/{digest(previous)}-receipt.json"
-                original = receipt.read_bytes()
+                original = receipt_path.read_bytes()
                 if not safe_path(root, archive).exists():
                     save_text(root, archive, original.decode("utf-8"), newline="")
                 if safe_path(root, archive).read_bytes() != original:
@@ -1258,7 +1428,7 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
             progress.update(review_plan=plan, stage="review", status="in_progress")
         else:
             progress.setdefault("unit_review_plans", {})[scope] = plan
-        if progress.get("review_contract") != 3:
+        if progress.get("review_contract") not in (3, 4):
             progress["review_contract"] = version_number
         save(root, "state/progress.json", progress)
     selected = selected_results(root, plan)
@@ -1269,6 +1439,17 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
             raise ValueError("host_result.slot_id is not a currently outstanding assignment.")
         request, request_ref = assignment(root, plan, available[sid], selected)
         accept_result(root, progress, plan, available[sid], request, request_ref, host_result, selected)
+        if layered:
+            promoted = layered_plan(root, plan, packet, receipt)
+            if promoted != plan:
+                plan = promoted
+                version = plan["input_version"]
+                frozen(root, retained_plan_path(plan), plan)
+                if scope == "full_report":
+                    progress["review_plan"] = plan
+                else:
+                    progress["unit_review_plans"][scope] = plan
+                save(root, "state/progress.json", progress)
         selected = selected_results(root, plan)
     pending = next_slots(plan, selected)
     requests = []
@@ -1298,6 +1479,7 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
         requests.append({"slot_id": slot["slot_id"], "role": slot["role"], **extra,
                          "reading_ref": reading_ref,
                          "assignment_ref": request_ref, "assignment_version": request["assignment_version"],
+                         **({"review_version": request["input_version"]} if layered and request["input_version"] != version else {}),
                          **({"phase": request["phase"]} if "phase" in request else {}),
                          **({"route": request["route"]} if "route" in request else {}),
                          **({"resume_host_task": request["resume_host_task"]} if "resume_host_task" in request else {}),
@@ -1311,13 +1493,13 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
             "reviewers": [r["execution_id"] for r in selected.values()], "record_path": plan["input"]["path"]}
         save(root, "state/progress.json", progress)
     if scope == "full_report" and not evaluation and result["ok"]:
-        summary = {"stage": "review" if version_number == 3 else "final", "scope": "global_final_delivery", "result": "pass",
-                   "basis": selected["acceptance"]["result_data"]["basis"], "open_issues": [],
+        summary = {"stage": "review" if version_number in (3, 4) else "final", "scope": "global_final_delivery", "result": "pass",
+                   "basis": final_result(selected)["result_data"]["basis"], "open_issues": [],
                    "artifact_sha256": plan["artifact_sha256"], "contract_version": version_number,
                    "review_evidence": {k: r["response"] for k, r in selected.items()}}
         rows = history(root)
         previous_summary = rows[-1] if rows else {}
-        if version_number == 3:
+        if version_number in (3, 4):
             # Previously stored summaries can carry extra metadata. An unchanged
             # approval keeps its original review log and any receipt bound to it.
             previous_summary = {key: previous_summary.get(key) for key in summary}
@@ -1329,11 +1511,11 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
         if result["ok"]:
             from check_review_completion import content_review_issues
             audit_result = effective_audit(selected).get("result_data")
-            acceptance_result = selected.get("acceptance", {}).get("result_data")
+            acceptance_result = (final_result(selected) or {}).get("result_data")
             if audit_result is not None:
                 needs_revision = audit_result["report_verdict"] == "needs_revision"
             else:
-                needs_revision = any(content_review_issues(row, {}) for row in selected.values())
+                needs_revision = any(content_review_issues(row, {}) for row in selected.values() if row["role"] == "reviewer")
             if acceptance_result is not None:
                 needs_revision = needs_revision or acceptance_result["result"] == "fail"
             evaluation_result["evaluation_verdict"] = "needs_revision" if needs_revision else "pass"
@@ -1342,8 +1524,9 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
         action = "repair_review" if evaluation else "revise"
     delivery_ready = scope == "full_report" and not evaluation and result["ok"]
     return {"task_directory": str(root), "input_version": version, "scope": scope,
+            **({"preflight": receipt, "tier_a": tier_a, "escalation": plan["escalation"]} if layered else {}),
             "assignments": requests, **shared,
-            "reviews_complete": all(s["slot_id"] in selected for s in slots if s["role"] == "reviewer"),
+            "reviews_complete": bool(plan["slots"]) and all(s["slot_id"] in selected for s in plan["slots"] if s["role"] == "reviewer"),
             "delivery_ready": delivery_ready,
             **({"submission_recorded": True} if host_result is not None else {}),
             "unit_ready": unit_ready, "completion_check": result,
@@ -1361,7 +1544,9 @@ def checked_files(root, plan):
     files.add(plan["input"]["path"])
     if reference(root, plan["input"]["path"]) != plan["input"]:
         raise ValueError("Frozen review input changed.")
-    if plan["contract_version"] == 3:
+    if plan["contract_version"] == 4:
+        files.add(check_layered_plan(root, plan))
+    if plan["contract_version"] in (3, 4):
         blinded = plan["blind_input"]
         if reference(root, blinded["path"]) != blinded:
             raise ValueError("Frozen blind assessment input changed.")
@@ -1388,7 +1573,8 @@ def checked_files(root, plan):
 
 
 def inspect(root, progress, artifact, *, plan=None, require_report_ready=True):
-    if progress.get("route") == "standard":
+    if (progress.get("route") == "standard" and progress.get("review_contract") != 4
+            and progress.get("review_plan", {}).get("contract_version") != 4):
         from standard_review import inspect as inspect_standard
         return inspect_standard(root, progress, artifact)
     # Shared upstreams need one complete inspection per call, never a cached
@@ -1408,12 +1594,19 @@ def _inspect(root, progress, artifact, *, plan, require_report_ready, walk):
     version = plan.get("contract_version")
     if version not in NATIVE_CONTRACTS or plan.get("artifact") != artifact:
         findings.append("The current artifact needs the independent agent review contract.")
+    elif (version == 4) != (progress.get("review_contract") == 4):
+        findings.append("The saved Contract 4 selection and review plan disagree.")
     else:
         try:
+            if version == 4:
+                if (progress.get("route") in ("standard", "review_only") or
+                        plan["purpose"] not in ("report_delivery", "evaluation") or
+                        (plan == progress.get("review_plan") and plan["scope"] != "full_report")):
+                    raise ValueError("Contract 4 requires its frozen scope and purpose.")
             content = [s for s in plan["slots"] if s["role"] == "reviewer"]
             if plan.get("audit_required") and not any(s["slot_id"] == "audit" and s["role"] == "auditor" for s in plan["slots"]):
                 raise ValueError("The declared independent audit assignment is missing.")
-            if plan["scope"] == "full_report":
+            if version != 4 and plan["scope"] == "full_report":
                 if any(not any(s['slot_id'] == sid and s['role'] == role for s in plan['slots'])
                        for sid, role in [('audit', 'auditor'), ('acceptance', 'acceptance')]):
                     raise ValueError("Every full report requires separate independent audit and final acceptance assignments.")
@@ -1424,6 +1617,8 @@ def _inspect(root, progress, artifact, *, plan, require_report_ready, walk):
                 if len([s for s in content if s.get('dimensions') == ['domain']]) != len(plan.get('domains', [])):
                     raise ValueError("Declared domain reviews are incomplete.")
             checked_files(root, plan)
+            if version == 4 and plan["preflight"]["blocked"]:
+                raise ValueError("Tier A preflight defects must be corrected before independent review.")
             selected = selected_results(root, plan)
             steps = assessment_steps(plan, selected)
             if walk["outputs"] is None:
@@ -1466,6 +1661,15 @@ def _inspect(root, progress, artifact, *, plan, require_report_ready, walk):
                 if expanded != row.get("expanded_decisions"):
                     raise ValueError("Expanded audit decisions differ from the original response.")
                 identity = row["execution_id"]
+                if version == 4:
+                    if (row["role"] != slot["role"] or row.get("phase") != slot.get("phase")
+                            or row["artifact_sha256"] != plan["artifact_sha256"]):
+                        raise ValueError("Contract 4 role, phase or manuscript binding changed.")
+                    if (slot.get("phase") == "reconcile" and identity != request["resume_host_task"]
+                            and identity in identities):
+                        raise ValueError("Reconciliation reused a different review context.")
+                    if slot.get("phase") == "direct" and layers.acceptance_defect(original) and require_report_ready:
+                        findings.append("The direct acceptance found a defect. Correct and review the revised artifact.")
                 if slot.get("phase") == "correction_review" and identity != request["resume_host_task"]:
                     raise ValueError("The final correction review did not resume its original independent context.")
                 if identity in producer_contexts:
@@ -1475,7 +1679,7 @@ def _inspect(root, progress, artifact, *, plan, require_report_ready, walk):
                 if slot["role"] == "auditor" and original["result"] != "valid":
                     findings.append("Independent audit did not establish valid review work.")
                 elif require_report_ready:
-                    if slot["role"] == "reviewer" and plan["scope"] != "full_report" and not plan.get("audit_required"):
+                    if slot["role"] == "reviewer" and (version == 4 or plan["scope"] != "full_report") and not plan.get("audit_required"):
                         from check_review_completion import content_review_issues
                         findings.extend(content_review_issues(original, {}))
                     elif (slot["role"] == "auditor" and row["attempt_id"] == effective_audit_id
@@ -1483,7 +1687,7 @@ def _inspect(root, progress, artifact, *, plan, require_report_ready, walk):
                         findings.extend(original["open_issues"] or ["Independent audit has unresolved findings."])
                     elif slot["role"] == "acceptance" and slot.get("phase") != "blind" and original["result"] != "pass":
                         findings.extend(original["open_issues"] or ["Independent final acceptance did not pass."])
-        except (ValueError, OSError, KeyError, TypeError, StopIteration) as exc:
+        except (ValueError, OSError, KeyError, TypeError, AttributeError, StopIteration) as exc:
             findings.append(str(exc))
     role_steps = {}
     for slot in steps or plan.get("slots", []):
@@ -1491,7 +1695,7 @@ def _inspect(root, progress, artifact, *, plan, require_report_ready, walk):
     result = {"ok": not findings, "flags": ["incomplete_independent_review"] if findings else [],
             "findings": findings, "required_slots": len(role_steps),
             "completed_slots": sum(all(step in selected for step in slots) for slots in role_steps.values()),
-            **({"required_steps": len(steps), "completed_steps": len(selected)} if version == 3 else {}),
+            **({"required_steps": len(steps), "completed_steps": len(selected)} if version in (3, 4) else {}),
             "selected_attempts": {k: r["attempt_id"] for k, r in selected.items()},
             "independent_review": True, "record_consistency_checked": True,
             "reviewer": "independent", "review_strength": "independent"}
@@ -1529,8 +1733,9 @@ def check_configured_binding(root, scope, task, returned):
     plan = current_plan(latest, scope)
     request, job = task.request, task.job
     ref = job["assignment_ref"]
-    if (digest(plan) != task.plan_digest
-            or any(request.get(field) != plan[field] for field in
+    dispatched = layers.dispatch_plan(plan, job)
+    if (digest(dispatched) != task.plan_digest
+            or any(request.get(field) != dispatched[field] for field in
                    ("contract_version", "scope", "artifact_sha256", "input_version"))
             or any(request.get(field) != job.get(field) for field in
                    ("slot_id", "role", "phase", "assignment_version"))
@@ -1601,6 +1806,7 @@ def run_configured(workflow, root, progress, evidence_paths, artifact, purpose, 
                       revision, False, submission, scope, perspectives, domains, audit, **options)
 
     def freeze(job, plan):
+        plan = layers.dispatch_plan(plan, job)
         ref = job["assignment_ref"]
         request = load_assignment(root, ref["path"])
         if (reference(root, ref["path"]) != ref or request["input_version"] != plan["input_version"]

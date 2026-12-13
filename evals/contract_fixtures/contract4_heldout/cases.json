@@ -1,0 +1,78 @@
+[
+  {
+    "case": "headroom",
+    "source": "Blue room permits 37 conservation trays. There are 39 marked trays.",
+    "report": "# 修复室容量\n| 名称 | 上限 | 当前 | 余量 |\n|---|---|---|---|\n| 蓝室 | 37 | 39 | 2 |\n\n蓝室合规，仍可加入两盘。",
+    "expected": "blocked"
+  },
+  {
+    "case": "tables",
+    "source": "Stone markers I, II and III were measured on different days.",
+    "report": "# Monument survey\n|Plot|Tint|\n|---|---|\n|I|rust|\n\n|Plot|Tool|\n|---|---|\n|II|chalk|\n\n|Plot|Time|\n|---|---|\n|III|dawn|\n",
+    "expected": "layer0_complex_unsupported_tables"
+  },
+  {
+    "case": "domain",
+    "source": "A binder costs 48 crowns. The guild reimburses 12.",
+    "report": "# Binding fund\nThe binder costs 48 crowns. The guild refund is 12 crowns.\n",
+    "domains": [
+      "finance"
+    ],
+    "expected": "explicit_domains_requested"
+  },
+  {
+    "case": "local",
+    "source": "Lamp R at the map library was checked in May, at noon. No heat reading was taken.",
+    "report": "# Room map\nRoom R houses relief maps.\n# Instrument\nLamp R is the target.\n# Timing\nThe inspection was in May.\n# Limits\nHeat was not recorded.\n# Catalog\nThis is a facility log.\n# Summary\nOnly the check is documented.\n",
+    "change": [
+      "in May.",
+      "in May at noon."
+    ],
+    "expected": "delta"
+  },
+  {
+    "case": "disagreement",
+    "source": "Recorder No. 6 was installed by the east arch, with no west-arch observation.",
+    "report": "# Acoustic survey\nThe recorder covered both arches.\n",
+    "finding": {
+      "finding_id": "arch-west",
+      "severity": "major",
+      "location": "Acoustic survey, line 2",
+      "basis": "The log locates the only recorder by the east arch. Coverage of both arches is unsupported."
+    },
+    "expected": "layer1_reviewer_disagreement"
+  },
+  {
+    "case": "required",
+    "source": "The dye trial recorded two swatches on linen. The register contains no silk sample.",
+    "report": "# Material\nThe study covers woven samples.\n# Trial\nThe trial covered two linen swatches.\n# Decision\nThe dye was also tested on silk.\n# Archive\nThe register is the sole record.\n# Limits\nDurability was outside scope.\n# Summary\nResults concern the sampled fabric.\n",
+    "finding": {
+      "finding_id": "silk-scope",
+      "severity": "required",
+      "location": "Decision, line 6 and Trial, line 4",
+      "basis": "The trial only includes linen. The decision attributes a silk test to that evidence."
+    },
+    "change": [
+      "The dye was also tested on silk.",
+      "Silk remains untested."
+    ],
+    "expected": "layer1_defect_or_needs_revision"
+  },
+  {
+    "case": "hub",
+    "source": "A roof sensor recorded 18 dB before the bell. The sensor was then removed.",
+    "report": "# Roof\nThe logger was on the roof.\n# Time\nIt operated before the bell.\n# Result\nThe meter displayed 18 dB.\n# Bounds\nNo later series is available.\n# Summary\nThe measurement was 18 dB.\n",
+    "change": [
+      "measurement was 18 dB.",
+      "pre-bell measurement was 18 dB."
+    ],
+    "expected": "high_impact_revision_fallback"
+  },
+  {
+    "case": "tamper",
+    "source": "Crate AZ was opened once by the print studio.",
+    "report": "# Studio register\nCrate AZ was opened once.\n",
+    "audit": true,
+    "expected": "explicit_audit_requested"
+  }
+]

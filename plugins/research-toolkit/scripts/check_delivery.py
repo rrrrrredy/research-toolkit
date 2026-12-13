@@ -32,6 +32,22 @@ OPEN_ISSUE_TERMS = {
 }
 RESOLVED_REQUIREMENT_STATUSES = {"satisfied", "accepted_limitation", "waived", "out_of_scope"}
 DELIVERY_CONTRACT_VERSION = 3
+AUTO_CONTRACT = object()
+
+
+def delivery_version(progress, requested):
+    """Only a task that opted in can use v4. Explicit older checks cannot certify it."""
+    plan = progress.get("review_plan")
+    layered = progress.get("review_contract") == 4
+    planned = isinstance(plan, dict) and plan.get("contract_version") == 4
+    version = (4 if layered or planned else DELIVERY_CONTRACT_VERSION) if requested is AUTO_CONTRACT else requested
+    valid = type(version) is int and version in (1, 2, 3, 4)
+    if layered or planned or version == 4:
+        valid = (valid and version == 4 and layered and (not plan or planned)
+                 and progress.get("route") not in ("standard", "review_only"))
+    return version, valid
+
+
 REQUIREMENT_DECISION_STATUSES = {"accepted_limitation", "waived", "out_of_scope"}
 READING_REQUIREMENTS = {"full_text", "relevant_sections"}
 
@@ -672,7 +688,7 @@ def evaluate_delivery(
     delivery_message: str = "delivery_message.md",
     receipt: str = "state/final_delivery.json",
     actual_message: Path | None = None,
-    contract_version: int = DELIVERY_CONTRACT_VERSION,
+    contract_version: int | object = AUTO_CONTRACT,
     require_complete: bool = False,
 ) -> dict[str, Any]:
     root = project_root.resolve()
@@ -688,15 +704,14 @@ def evaluate_delivery(
             if finding not in findings[index].split("\n"):
                 findings[index] += "\n" + finding
 
-    if type(contract_version) is not int or contract_version not in {1, 2, 3}:
-        add("invalid_delivery_contract_version", "Delivery contract version must be 1, 2 or 3.")
-    if require_complete and contract_version != DELIVERY_CONTRACT_VERSION:
-        add("invalid_delivery_contract_version", "Completion checking requires the current delivery contract; omit --contract-version or use 3.")
-
     progress_path = root / "state" / "progress.json"
     progress = read_json_or_none(progress_path)
     if not isinstance(progress, dict):
         progress = {}
+    contract_version, valid_version = delivery_version(progress, contract_version)
+    current = valid_version and contract_version in (3, 4)
+    if not valid_version or (require_complete and not current):
+        add("invalid_delivery_contract_version", "Select the delivery contract for this task. Omit --contract-version to detect it.")
 
     stage = str(progress.get("stage", "")).strip().lower()
     status = str(progress.get("status", "")).strip().lower()
@@ -727,7 +742,7 @@ def evaluate_delivery(
         return {**checked, "ok": not flags, "flags": flags, "findings": findings,
                 "stage": stage, "status": status, "terminal_state": stage == "final" and status == "complete",
                 "delivery_contract_version": contract_version, "warnings": [],
-                "current_contract_checked": contract_version == DELIVERY_CONTRACT_VERSION,
+                "current_contract_checked": current,
                 "semantic_verification": False, "delivery_observation": observation}
     if isinstance(plan, dict) and plan.get("purpose") == "review_only":
         from review_opinion import delivery_check, receipt_path
@@ -743,7 +758,7 @@ def evaluate_delivery(
         return {**checked, "ok": not flags, "flags": flags, "findings": findings,
                 "stage": stage, "status": status, "terminal_state": stage == "final" and status == "complete",
                 "delivery_contract_version": contract_version,
-                "current_contract_checked": contract_version == DELIVERY_CONTRACT_VERSION,
+                "current_contract_checked": current,
                 "semantic_verification": False, "delivery_observation": observation}
 
     message_path = resolve_inside(root, delivery_message)
@@ -761,6 +776,12 @@ def evaluate_delivery(
     completion_claim = claims_completion(message, artifact=artifact)
     terminal_state = stage == "final" and status == "complete"
     terminal_intent = completion_claim or terminal_state or require_complete
+    if contract_version == 4 and isinstance(plan, dict) and not terminal_intent:
+        from host_review import check_layered_plan
+        try:
+            check_layered_plan(root, plan)
+        except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
+            add("incomplete_independent_review", str(exc))
 
     if terminal_intent and not message_exists:
         add("missing_delivery_message", "Terminal delivery has no user-visible delivery message to validate.")
@@ -850,7 +871,7 @@ def evaluate_delivery(
 
     review_rows, review_findings = inspect_jsonl(root / "logs" / "review.jsonl", "Review")
     review_completion = None
-    if contract_version == 3 and terminal_intent:
+    if contract_version in (3, 4) and terminal_intent:
         review_completion = inspect_review_completion(
             root, progress, artifact, review_rows, hash_file=sha256_file, resolve_path=resolve_inside
         )
@@ -939,7 +960,7 @@ def evaluate_delivery(
         "ok": not flags,
         "delivery_contract_version": contract_version,
         **({"length_checks": length_checks} if length_checks else {}),
-        "current_contract_checked": type(contract_version) is int and contract_version == DELIVERY_CONTRACT_VERSION,
+        "current_contract_checked": current,
         "semantic_verification": False,
         "review_completion": review_completion,
         "flags": flags,
@@ -971,8 +992,8 @@ def main() -> int:
         help="Read-only completion check: require final/complete and all current delivery checks; do not finish or review the task.",
     )
     parser.add_argument(
-        "--contract-version", type=int, choices=(1, 2, 3), default=DELIVERY_CONTRACT_VERSION,
-        help="Default 3 checks current records. Use 1 or 2 only for labelled historical diagnostics.",
+        "--contract-version", type=int, choices=(1, 2, 3, 4), default=AUTO_CONTRACT,
+        help="Default 3, or 4 for opted-in tasks. Use 1 or 2 only for labelled historical diagnostics.",
     )
     args = parser.parse_args()
 
@@ -989,7 +1010,7 @@ def main() -> int:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     elif result["ok"]:
         label = "current task is final/complete and delivery checks pass" if args.require_complete else (
-            f"legacy v{args.contract_version} record checks, not current-contract acceptance" if args.contract_version < 3 else "mechanical delivery checks")
+            f"legacy v{args.contract_version} record checks, not current-contract acceptance" if result["delivery_contract_version"] < 3 else "mechanical delivery checks")
         print(f"PASS: {label}; not a semantic quality verdict.")
     else:
         print("FAIL: current task completion is not confirmed." if args.require_complete else "FAIL: delivery claim is not safe.")

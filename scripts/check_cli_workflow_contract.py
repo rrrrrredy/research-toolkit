@@ -560,7 +560,7 @@ def units_and_evaluations(workspace, first_report, corrected):
 def public_fields(workspace):
     # Independent inventory. Both the minimal and complete request must bind to the public handler.
     expected = {
-        "start": ("start", "task brief", "language route source_paths subject_ref"),
+        "start": ("start", "task brief", "language route source_paths subject_ref review_contract"),
         "status": ("status", "task", "language stage methods work compact view"),
         "guide": ("guidance", "stage", "language methods"),
         "review": ("review", "task evidence_paths", "artifact purpose revision reviewer self_review "

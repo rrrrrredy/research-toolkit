@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 
 from cli_spec import ACTIONS
-from host_review import DIMENSIONS, REVIEW_GROUPS
+from host_review import CONTRACT4_GROUPS, DIMENSIONS, REVIEW_GROUPS
 from research_routes import ROUTES
 from research_workflow import CURRENT_REVIEW_CONTRACT
 
@@ -19,6 +19,8 @@ def check(write=False):
     claims = json.loads((ROOT/'docs/claims.json').read_text(encoding='utf-8'))
     flattened = [name for group in REVIEW_GROUPS.values() for name in group]
     actual = (CURRENT_REVIEW_CONTRACT, len(REVIEW_GROUPS), len(DIMENSIONS), len(ACTIONS))
+    if CURRENT_REVIEW_CONTRACT != 3 or sorted(sum(CONTRACT4_GROUPS.values(), [])) != sorted(DIMENSIONS):
+        raise ValueError('Layered review must remain opt-in and cover all seven perspectives')
     if tuple(claims[k] for k in ('review_contract','review_groups','perspectives','cli_actions')) != actual or sorted(flattened) != sorted(DIMENSIONS):
         raise ValueError('Published figures differ from the runtime review groups or CLI actions')
     if claims['entries'] != ['Skill','Plugin','CLI']:
