@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import os
 from pathlib import Path
 import threading
+from task_snapshot import _snapshot_scope
 from task_storage import file_io_path
 
 _held = threading.local()
@@ -29,8 +30,14 @@ def lock_windows_reader(stream):
 
 @contextmanager
 def task_lock(root: Path, *, read_only=False):
-    # Reentrant only for this thread/process (start may read its own status).
     root = file_io_path(root)
+    with _acquire(root, read_only), _snapshot_scope(root):
+        yield
+
+
+@contextmanager
+def _acquire(root, read_only):
+    # Reentrant only for this thread/process (start may read its own status).
     identity = (os.getpid(), str(root.resolve()))
     held = getattr(_held, "paths", set())
     if identity in held:

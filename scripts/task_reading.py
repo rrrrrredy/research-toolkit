@@ -8,7 +8,7 @@ import posixpath
 import re
 from urllib.parse import quote
 
-from task_storage import safe_path
+from task_storage import safe_path, write_bytes
 
 
 def reading_view(root, value):
@@ -30,7 +30,7 @@ def reading_view(root, value):
                 raise ValueError('Retained reading view changed: ' + name)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(data)
+            write_bytes(root, path, data)
         return {'path': name, 'sha256': checksum}
 
     def link(ref, label):

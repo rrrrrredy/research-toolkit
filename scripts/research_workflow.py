@@ -9,11 +9,13 @@ from pathlib import Path
 import re
 import shutil
 import tempfile
+from contextlib import ExitStack
 from functools import wraps
 
 import cli_spec
 from draft_prose import PRIVATE_CITATION, prose_lines, repeated_paragraphs, without_inline_code
 from task_lock import task_lock
+from task_snapshot import read_text
 from run_observation import now, record_event
 from task_context import (current_work, runtime_identity, require_current_artifact,
                           task_inputs, source_inputs, prepare_work)
@@ -75,7 +77,7 @@ def rows_for(root):
 
 
 def registry_rows(root, name, fields):
-    rows, errors = inspect_csv_text(safe_path(root, name).read_text(encoding="utf-8"),
+    rows, errors = inspect_csv_text(read_text(safe_path(root, name)),
                                     name, fields, fields[0])
     if errors or not rows:
         raise ValueError("; ".join(errors) if errors else f"{name}: add substantive records before advancing.")
@@ -628,9 +630,11 @@ def finish_recorded(workspace, task, message, artifact):
         raise ValueError("Provide the intended user-visible delivery message.")
     # Validate a temporary candidate; persistent state is never marked final on a failed check.
     candidate_parent = str(file_io_path(workspace))
-    with tempfile.TemporaryDirectory(prefix="research-delivery-", dir=candidate_parent) as tmp:
+    with tempfile.TemporaryDirectory(prefix="research-delivery-", dir=candidate_parent) as tmp, ExitStack() as locks:
         candidate = Path(tmp)/"task"
         shutil.copytree(root, candidate, symlinks=True)
+        # The copy has different inodes. Validate it under its own independent lock.
+        locks.enter_context(task_lock(candidate))
         requirement_name = "state/requirements.jsonl"
         requirement_hash = sha256_file(safe_path(candidate, requirement_name)) if measure else None
         measured_requirements = None

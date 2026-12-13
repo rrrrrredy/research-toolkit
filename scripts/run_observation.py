@@ -61,11 +61,15 @@ def capture_usage(capture):
 
 
 def record_event(root, event):
+    from task_snapshot import invalidate_path
     from task_storage import safe_path
     path = safe_path(root, "logs/activity.jsonl")
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as stream:
-        stream.write(json.dumps(event, ensure_ascii=False) + "\n")
+    try:
+        with path.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(event, ensure_ascii=False) + "\n")
+    finally:
+        invalidate_path(root, path)
 
 
 def _activity_summary(root):

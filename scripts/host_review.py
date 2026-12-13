@@ -5,6 +5,7 @@ source reader, storage and review log; it never starts a second agent runtime.
 """
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import re
@@ -14,7 +15,8 @@ from contextlib import nullcontext
 from copy import deepcopy
 from pathlib import Path
 
-from task_storage import digest, load, nonempty, parse_json_object, raw_sha256, safe_path, save, save_text
+from task_snapshot import current_snapshot
+from task_storage import digest, load, nonempty, parse_json_object, raw_sha256, safe_path, save, save_text, write_bytes
 from research_guidance import normalize_language
 from task_context import current_work, task_inputs, research_outputs, prepare_work
 from run_observation import now
@@ -351,6 +353,41 @@ def assessment_steps(plan, selected):
 
 
 def selected_results(root, plan):
+    return _plan_check(root, plan, _selected_results)
+
+
+def _plan_check(root, plan, check):
+    snapshot = current_snapshot(root)
+    if snapshot is None:
+        return check(root, plan)
+
+    def validate():
+        # safe_path records every file reached by the actual checks, including
+        # retained jobs, shared inputs and Contract 4 calculation materials.
+        result = check(root, plan)
+        try:
+            safe_path(root, "state/progress.json")
+            if check is _selected_results:
+                # A reviewer can be selected before its originals are opened by
+                # checked_files. Invalidate even that selection on any change.
+                from record_changes import input_path
+                for name in plan.get("bindings", {}):
+                    input_path(root, name)
+                for ref in (plan.get("input"), plan.get("blind_input")):
+                    if ref:
+                        safe_path(root, ref["path"])
+                for row in result.values():
+                    for field in ("input", "response", "execution"):
+                        safe_path(root, row[field]["path"])
+        except (KeyError, TypeError, ValueError, OSError):
+            # Auxiliary tracking must not add acceptance criteria to selection.
+            snapshot.uncacheable()
+        return result
+
+    return snapshot.validated((check, digest(plan), csv.field_size_limit()), validate)
+
+
+def _selected_results(root, plan):
     historical = historical_methods(plan)
     selected = {}
     for row in history(root):
@@ -1176,7 +1213,7 @@ def accept_result(root, progress, plan, slot, request, request_ref, supplied, se
     for name, content in (("response.txt", raw), ("execution.json", execution_raw)):
         target = safe_path(root, prefix + "/" + name)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(content)
+        write_bytes(root, target, content)
     record_type = {"reviewer": "model_review", "auditor": "review_audit", "acceptance": "final_acceptance",
                    "verifier": "blind_verification"}[slot["role"]]
     if phase == "blind":
@@ -1534,6 +1571,10 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
 
 
 def checked_files(root, plan):
+    return _plan_check(root, plan, _checked_files)
+
+
+def _checked_files(root, plan):
     from record_changes import input_digest
     files = {name for name in plan["bindings"] if not name.startswith("record:")}
     for name, expected in plan["bindings"].items():

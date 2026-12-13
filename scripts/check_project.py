@@ -38,6 +38,7 @@ CHECKS = (
     'scripts/check_task_continuity.py',
     'scripts/check_release_updates.py',
     'scripts/check_task_lock.py',
+    'scripts/check_task_snapshot.py',
     'scripts/check_profiles_reviewers.py',
     'scripts/check_host_execution.py',
     'scripts/check_reasoning_guard.py',

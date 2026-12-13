@@ -1,8 +1,10 @@
 """Advisory record differences and reading locations, reusing the activity log."""
 from __future__ import annotations
+import csv
 import json
 import re
 from check_delivery import inspect_csv_text, inspect_jsonl_text, reading_evidence_target, sha256_file
+from task_snapshot import current_snapshot, file_value, read_bytes, read_text
 
 REGISTRIES = {"sources": ("data/source_registry.csv", "source_id"),
               "claims": ("data/claims_registry.csv", "claim_id"),
@@ -12,7 +14,19 @@ SCOPE = ("Latest successful record-save batch; report locations are literal sour
          "No changes to review or delivery checks.")
 
 
-def rows_from(content, kind):
+def rows_from(content, kind, *, only=None):
+    snapshot = current_snapshot()
+    if snapshot is None:
+        rows = _rows_from(content, kind)
+        if only is None:
+            return rows
+        return {only: rows[only]} if only in rows else {}
+    suffix = ".jsonl" if kind == "requirements" else ".csv"
+    key = (suffix, "index", kind, bytes(content or b""), csv.field_size_limit())
+    return snapshot.index(key, lambda: _rows_from(content, kind), only)
+
+
+def _rows_from(content, kind):
     name, identity = REGISTRIES[kind]
     text = (content or b"").decode("utf-8-sig")
     if kind == "requirements":
@@ -40,19 +54,32 @@ def requirements_for_units(rows, unit_ids=None):
     return result
 
 
-def input_digest(root, name):
-    """Bind selected records without invalidating work on unrelated registry edits."""
-    from task_storage import digest, safe_path
+def input_path(root, name):
+    from task_storage import safe_path
     if not isinstance(name, str):
         raise ValueError('Input reference must be a task-relative path or record:collection:ID.')
     if not name.startswith('record:'):
-        return sha256_file(safe_path(root, name))
+        return safe_path(root, name)
     parts = name.split(':', 2)
     if len(parts) != 3 or parts[1] not in REGISTRIES or not parts[2]:
         raise ValueError(f'{name}: use record:sources:S1, record:claims:C1 or record:requirements:effective.')
-    kind, identity = parts[1:]
-    path = safe_path(root, REGISTRIES[kind][0])
-    rows = rows_from(path.read_bytes() if path.exists() else b'', kind)
+    return safe_path(root, REGISTRIES[parts[1]][0])
+
+
+def input_digest(root, name):
+    """Bind selected records without invalidating work on unrelated registry edits."""
+    path = input_path(root, name)
+    key = ("input_digest", name, csv.field_size_limit())
+    return file_value(path, key, lambda: _input_digest(path, name))
+
+
+def _input_digest(path, name):
+    from task_storage import digest
+    if not name.startswith('record:'):
+        return sha256_file(path)
+    _, kind, identity = name.split(':', 2)
+    only = None if kind == "requirements" and (identity == "effective" or identity.startswith("effective@")) else identity
+    rows = rows_from(read_bytes(path) if path.exists() else b'', kind, only=only)
     if kind == 'requirements':
         # Fulfilment is not applicability. A completed comparison or audience
         # requirement remains binding; retiring/replacing it changes this input.
@@ -82,7 +109,7 @@ def history(root, *, outcome="saved"):
     path = safe_path(root, "logs/activity.jsonl")
     events = []
     if path.exists():
-        rows, errors = inspect_jsonl_text(path.read_text(encoding="utf-8"), "logs/activity.jsonl")
+        rows, errors = inspect_jsonl_text(read_text(path), "logs/activity.jsonl")
         if errors:
             raise ValueError("; ".join(errors) + " Preserve the original log and recover the damaged records before resuming from it.")
         events = [row for row in rows if outcome is None or row.get("outcome") == outcome]
@@ -211,8 +238,8 @@ def impact_view(root, summary, artifact):
     records = summary.get("records", {})
     source_ids = _changed_ids(summary, "sources")
     claim_ids = _changed_ids(summary, "claims")
-    sources = rows_from(safe_path(root, REGISTRIES["sources"][0]).read_bytes(), "sources")
-    claims = rows_from(safe_path(root, REGISTRIES["claims"][0]).read_bytes(), "claims")
+    sources = rows_from(read_bytes(safe_path(root, REGISTRIES["sources"][0])), "sources")
+    claims = rows_from(read_bytes(safe_path(root, REGISTRIES["claims"][0])), "claims")
     lines = safe_path(root, artifact).read_text(encoding="utf-8").splitlines() if artifact else []
     locations = []
     heading = ""

@@ -8,7 +8,7 @@ import host_review as native
 from research_guidance import normalize_language
 from research_routes import brief_missing, material_path, protected_material, standard_paths
 from task_reading import reading_view
-from task_storage import digest, load, nonempty, parse_json_object, raw_sha256, safe_path, save, save_text
+from task_storage import digest, load, nonempty, parse_json_object, raw_sha256, safe_path, save, save_text, write_bytes
 
 
 SLOT = {"slot_id": "standard-exit", "role": "reviewer", "dimensions": []}
@@ -178,7 +178,7 @@ def snapshot(root, progress, artifact, evidence_paths):
             target_path = safe_path(root, frozen_path)
             if not target_path.exists():
                 target_path.parent.mkdir(parents=True, exist_ok=True)
-                target_path.write_bytes(data)
+                write_bytes(root, target_path, data)
             if raw_sha256(target_path) != bindings[name]:
                 raise ValueError(f"Frozen original changed: {name}.")
             originals[name] = {"path": frozen_path, "sha256": bindings[name]}

@@ -6,13 +6,14 @@ import json
 from check_delivery import (inspect_jsonl_text, inspect_csv_text, sha256_file,
                             reading_evidence_target, resolve_inside)
 from task_storage import safe_path, nonempty, digest
+from task_snapshot import read_bytes, read_text
 
 
 def task_inputs(root):
     """One input reader for work preparation and version-bound review packets."""
-    spec = safe_path(root, 'state/task_spec.md').read_text(encoding='utf-8')
+    spec = read_text(safe_path(root, 'state/task_spec.md'))
     path = safe_path(root, 'state/requirements.jsonl')
-    text = path.read_text(encoding='utf-8') if path.exists() else ''
+    text = read_text(path) if path.exists() else ''
     rows, errors = inspect_jsonl_text(text, 'Requirement')
     if errors:
         raise ValueError('; '.join(errors))
@@ -75,7 +76,7 @@ def research_outputs(root, warnings, progress=None):
     current_hashes = {}
     try:
         path = safe_path(root, 'logs/activity.jsonl')
-        text = path.read_text(encoding='utf-8') if path.exists() else ''
+        text = read_text(path) if path.exists() else ''
     except (OSError, ValueError):
         warnings.append('Analysis observations unreadable; original activity log retained.')
         return []
@@ -270,7 +271,7 @@ def prepare_work(root, progress, work, *, resume_prepared=False):
     def registry(name, kind):
         # Match the record binding: an unrelated row can add CSV columns whose
         # empty cells do not change this unit's selected evidence.
-        return list(rows_from(safe_path(root, name).read_bytes(), kind).values())
+        return list(rows_from(read_bytes(safe_path(root, name)), kind).values())
     requirements = select(supplied['rows'], 'requirement_id', record_ids['requirement_ids'], 'requirement_ids')
     claims = select(registry('data/claims_registry.csv', 'claims'), 'claim_id', record_ids['claim_ids'], 'claim_ids')
     sources = registry('data/source_registry.csv', 'sources')
@@ -341,7 +342,7 @@ def current_work(root, progress):
     try:
         path = safe_path(root, result["requirements"])
         if path.exists():
-            rows, errors = inspect_jsonl_text(path.read_text(encoding="utf-8"), result["requirements"])
+            rows, errors = inspect_jsonl_text(read_text(path), result["requirements"])
             result["warnings"].extend(errors)
             for row in rows:
                 status = row.get("status")

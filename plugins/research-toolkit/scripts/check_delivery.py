@@ -14,6 +14,14 @@ from typing import Any
 
 from check_review_completion import content_review_rows, inspect_review_completion
 
+try:
+    import task_snapshot
+except ModuleNotFoundError as exc:
+    # The standalone offline checker is also distributed as a two-script pair.
+    if exc.name != "task_snapshot":
+        raise
+    task_snapshot = None
+
 
 CANONICAL_STAGES = {"brief", "collect", "analyze", "draft", "review", "revise", "final"}
 PROGRESS_STATUSES = {"in_progress", "paused", "blocked", "complete"}
@@ -119,6 +127,8 @@ REVIEW_ISSUE_KEYS = {
 def read_text(path: Path) -> str:
     if not path.exists():
         return ""
+    if task_snapshot:
+        return task_snapshot.read_text(path)
     return path.read_text(encoding="utf-8")
 
 
@@ -140,6 +150,13 @@ def inspect_jsonl(path: Path, label: str) -> tuple[list[dict[str, Any]], list[st
 
 
 def inspect_jsonl_text(content: str, label: str) -> tuple[list[dict[str, Any]], list[str]]:
+    snapshot = task_snapshot and task_snapshot.current_snapshot()
+    if snapshot is None:
+        return _parse_jsonl(content, label)
+    return snapshot.parsed((".jsonl", content, label), lambda: _parse_jsonl(content, label))
+
+
+def _parse_jsonl(content, label):
     rows: list[dict[str, Any]] = []
     findings: list[str] = []
     for line_number, line in enumerate(content.splitlines(), start=1):
@@ -163,6 +180,14 @@ def inspect_csv_text(
     unique_id: str | None = None,
 ) -> tuple[list[dict[str, str]], list[str]]:
     """Parse logical CSV records and retain structural errors."""
+    snapshot = task_snapshot and task_snapshot.current_snapshot()
+    if snapshot is None:
+        return _parse_csv(content, label, required_columns, unique_id)
+    policy = (label, tuple(required_columns), unique_id)
+    return snapshot.parsed((".csv", content, *policy, csv.field_size_limit()), lambda: _parse_csv(content, *policy))
+
+
+def _parse_csv(content, label, required_columns, unique_id):
     rows: list[dict[str, str]] = []
     findings: list[str] = []
     reader = csv.DictReader(io.StringIO(content, newline=""), strict=True)
@@ -533,7 +558,12 @@ def collect_accepted_limitations(data: Any) -> list[str]:
 
 def sha256_file(path: Path) -> str:
     """Hash binary files byte-for-byte and text files with canonical LF newlines."""
+    if task_snapshot:
+        return task_snapshot.file_value(path, "lf_sha256", lambda: _sha256_file(path))
+    return _sha256_file(path)
 
+
+def _sha256_file(path):
     digest = hashlib.sha256()
     canonical_text = path.suffix.lower() in CANONICAL_TEXT_HASH_SUFFIXES
     pending_cr = b""

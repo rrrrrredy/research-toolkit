@@ -11,6 +11,8 @@ import shutil
 from check_delivery import (inspect_csv_text, inspect_jsonl_text, length_constraint_errors, sha256_file,
                             has_evidence, REQUIREMENT_DECISION_STATUSES, READING_REQUIREMENTS)
 from run_observation import now, record_event
+from task_snapshot import invalidate_path, read_bytes
+from task_storage import write_bytes
 
 SCHEMAS = {
     "sources": ("data/source_registry.csv", "source_id", "S", "url",
@@ -42,7 +44,7 @@ def merge_records(root, kind, incoming, replace):
     from task_storage import safe_path
     name, identity, prefix, natural_key, defaults = SCHEMAS[kind]
     path = safe_path(root, name)
-    original = path.read_bytes() if path.exists() else None
+    original = read_bytes(path) if path.exists() else None
     if not isinstance(incoming, list) or any(not isinstance(row, dict) for row in incoming):
         raise ValueError(f"{kind}: provide a list of objects, not CSV text.")
     columns, rows = list(defaults), []
@@ -397,6 +399,7 @@ def save_records(root, sources=None, claims=None, requirements=None, draft=None,
             path, original, _ = committed[i]
             os.replace(temp, path)
             committed[i] = (path, original, True)
+            invalidate_path(root, path)
         if draft is not None:
             event["artifact_sha256"] = sha256_file(safe_path(root, draft["path"]))
         event["outcome"] = "saved"
@@ -415,8 +418,9 @@ def save_records(root, sources=None, claims=None, requirements=None, draft=None,
             if changed:
                 if original is None:
                     path.unlink(missing_ok=True)
+                    invalidate_path(root, path)
                 else:
-                    path.write_bytes(original)
+                    write_bytes(root, path, original)
         event.update(outcome="error", error=str(exc))
         if isinstance(exc, OSError):
             next_action = ("The save failed; prior records were retained. Resolve access or file-use restrictions at the reported path, "
