@@ -59,10 +59,12 @@ def task_operation(function):
 
 
 def append_row(root, row):
+    # Keep snapshots parseable even if interrupted during a configured commit.
     path = safe_path(root, "logs/review.jsonl")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(row, ensure_ascii=False)+"\n")
+    previous = path.read_bytes().decode("utf-8") if path.exists() else ""
+    if previous and not previous.endswith("\n"):
+        previous += "\n"
+    save_text(root, "logs/review.jsonl", previous + json.dumps(row, ensure_ascii=False) + "\n", newline="")
 
 
 def rows_for(root):
@@ -419,9 +421,6 @@ def review(workspace: Path, task: str, evidence_paths: list[str], artifact="fina
             return host_review.review(sys_module(), root, progress, evidence_paths, artifact, purpose,
                 revision, include_assignment, host_result, scope, perspectives, domains, audit)
         trusted = validate_review_config(config) if config is not None else load_review_config()
-        if progress.get("route") is None:
-            return host_review.run_configured(sys_module(), root, progress, evidence_paths, artifact, purpose,
-                revision, include_assignment, host_result, scope, perspectives, domains, trusted, runner, audit)
     return host_review.run_configured(sys_module(), root, progress, evidence_paths, artifact, purpose,
         revision, include_assignment, host_result, scope, perspectives, domains, trusted, runner, audit,
         access=lambda: task_lock(root), budget=budget)

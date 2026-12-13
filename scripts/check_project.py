@@ -41,6 +41,7 @@ CHECKS = (
     'scripts/check_profiles_reviewers.py',
     'scripts/check_host_execution.py',
     'scripts/check_reasoning_guard.py',
+    'scripts/check_review_concurrency.py',
     'scripts/build_plugin.py --check',
     'scripts/check_plugin_build.py',
     'scripts/check_stdlib_runtime.py',

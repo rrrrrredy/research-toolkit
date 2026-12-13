@@ -202,6 +202,10 @@ CLI 可用 `review --summary`，查看进度数量和下一步。`submission_rec
 
 ### 可选的自配执行方式
 
+在受信任的评审配置顶层设置 `max_concurrency`，可选 1 到 4 的整数，默认 1。同一阶段内，独立审阅员或盲核验员可以并发工作。审计和最终验收会等待所需结果齐备。默认开启 `cold_start_warmup`，同一供应商和模型下共享输入的首位真实审阅员先完成，其余成员再并发执行。可用 `provider_concurrency` 限制供应商下各模型的并发数，例如 `{"api.deepseek.com": 2, "command": 1}`。单独设置的 `主机名/模型名` 优先于主机默认值。
+
+并发 HTTP 审阅优先使用调用方传入的共享额度，覆盖每次请求。未传入时采用配置中最小的 `total_tokens` 作为本轮共享上限。串行审阅未指定共享额度时仍按单个核查窗计费。传输层仅对明确未计费的 HTTP 429 重试，最多两次。遇到计费不明的请求，包括派发后中断的请求，会保留整笔预留额，硬预算下停止继续派发。续做时请保留原请求收据。
+
 显式选档任务的通用评审后端可在受信任的评审配置中开启 `reasoning_guard`。`total_tokens` 可选，用于核查窗总额。`read_max_tokens`、`final_max_tokens` 分别限制读算请求和意见请求，默认 16,384 和 32,768。`max_steps` 限制请求次数。受支持的常规档端点可用 `tools: true` 开启对冻结材料的分段读取和本地 SQL。文本 API 核查使用 UTF-8 材料，原生宿主可从核查包读取已冻结的二进制原件。
 
 护栏在发送前校验端点和字段。DeepSeek、GLM（智谱或 Z.ai）、LongCat 用 `max_tokens`，Kimi 和 OpenAI 用 `max_completion_tokens`。可用 `context_limit` 收紧模型窗口。上下文采用双语估算，硬预算单独按 UTF-8 字节预留。一次工具读取最多 160 个完整行、16,384 字节。单行超过 8,192 字节时不计入覆盖。每次执行的工具输出合计不超过 131,072 字节。LongCat 的固定思考预算沿用服务端设置。纯推理阶段截断时，在有预算的前提下最多聚焦重试一次，保留全文覆盖和规定格式。推理用量计入输出一次。单元冒烟中作者与独立核查共用预算。[DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/) · [Z.ai](https://docs.z.ai/api-reference/llm/chat-completion) · [Kimi](https://platform.kimi.com/docs/api/chat) · [LongCat](https://longcat.chat/platform/docs/api/model-params)

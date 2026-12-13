@@ -80,6 +80,8 @@ def load_review_config(*, require_audit=False) -> dict:
 def validate_review_config(config: dict) -> dict:
     if not isinstance(config, dict):
         raise ValueError("Review configuration must be an object.")
+    from review_concurrency import validate_concurrency
+    validate_concurrency(config)
     reviewers = config.get("reviewers")
     if not isinstance(reviewers, list) or not reviewers:
         raise ValueError("Review configuration needs reviewer entries.")
@@ -245,8 +247,12 @@ def exchange_chat(config, body):
             raw = raw_bytes.decode("utf-8")
             request_id = response.headers.get("x-request-id")
     except error.HTTPError as exc:
+        fields = {"status": "http_error", "http_status": exc.code}
+        header = (exc.headers or {}).get("Retry-After")
+        if isinstance(header, str) and re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]+)?", header.strip()):
+            fields["retry_after"] = float(header)
         raise ReviewFailure(f"Reviewer endpoint returned HTTP {exc.code}; check its URL, model and credential environment.",
-                            {"status": "http_error", "http_status": exc.code}) from None
+                            fields) from None
     except (OSError, error.URLError, UnicodeError, HTTPException) as exc:
         raise ReviewFailure("Reviewer endpoint could not return a complete response; check connectivity and timeout.",
                             {"status": "transport_failure", "error_type": type(exc).__name__, "http_status": status,
@@ -254,50 +260,125 @@ def exchange_chat(config, body):
     return raw, request_id, status
 
 
-def recorded_exchange(config, body, exchange, journal, number):
-    """Persist HTTP receipt and usage before the caller interprets the opinion."""
-    from reasoning_guard import counts
-
+def recorded_exchange(series, body, ticket, retry):
+    """Write the durable uncertainty marker before authorizing a single HTTP attempt."""
+    config, journal, number = series.config, series.journal, series.number
+    budget, control = series.budget, series.control
     name = f"{number:04d}.json"
     receipt = {"request_number": number, "state": "in_flight", "started_at": now(),
-               "requested_model": config["model"],
+               "requested_model": config["model"], "reserved_prompt_tokens": ticket.reserved_prompt,
+               "reserved_tokens": ticket.tokens, "budget_limit": budget.limit,
                "max_output_tokens": body.get("max_tokens", body.get("max_completion_tokens")),
                "http_status": None, "prompt_tokens": None, "completion_tokens": None,
                "reasoning_tokens": None, "total_tokens": None, "unknown_billing": True}
-    if journal is not None:
-        if (journal / name).exists():
-            raise ValueError(f"Refusing to replace an existing API request receipt: {name}.")
-        save(journal, name, receipt)
-    try:
-        returned = exchange(config, body)
-    except ReviewFailure as exc:
-        status = exc.capture.get("http_status")
-        rejected = exc.capture.get("status") == "http_error" and type(status) is int and 300 <= status < 500
-        receipt.update(state="failed", finished_at=now(), http_status=status, stop_reason=exc.capture.get("status"),
-                       unknown_billing=not rejected, total_tokens=0 if rejected else None)
+
+    def record(**fields):
+        receipt.update(fields)
         if journal is not None:
             save(journal, name, receipt)
+
+    if journal is not None and (journal / name).exists():
+        raise ValueError(f"Refusing to replace an existing API request receipt: {name}.")
+    record()
+    try:
+        budget.in_flight(ticket, cancel=control.cancel)
+    except ValueError:
+        record(state="cancelled", finished_at=now(), unknown_billing=False, total_tokens=0)
+        raise
+    try:
+        returned = series.exchange(config, body)
+        if len(returned) == 3 and returned[2] != 200:
+            raise ReviewFailure("Unexpected HTTP response.", {"status": "http_error", "http_status": returned[2]})
+    except ReviewFailure as exc:
+        status = exc.capture.get("http_status")
+        rejected = (exc.capture.get("status") == "http_error" and type(status) is int
+                    and status in (400, 401, 403, 429) and not exc.capture.get("unknown_billing"))
+        if rejected:
+            if status == 429:
+                # Publish the cooldown before releasing waiting reservations.
+                control.cool(series.gate, retry, exc.capture.get("retry_after"))
+            budget.release(ticket, http_status=status)
+        else:
+            budget.settle(ticket, None)
         exc.capture["unknown_billing"] = not rejected
+        record(state="failed", finished_at=now(), http_status=status, stop_reason=exc.capture.get("status"),
+               unknown_billing=not rejected, total_tokens=0 if rejected else None,
+               **({"retry_after": exc.capture["retry_after"]} if "retry_after" in exc.capture else {}))
         raise
     raw, request_id = returned[:2]
-    status = returned[2] if len(returned) == 3 else 200
     try:
         envelope = json.loads(raw.removeprefix("\ufeff"))
     except ValueError:
         envelope = None
     if not isinstance(envelope, dict):
         envelope = {}
-    prompt, completion, reasoning = counts(envelope.get("usage"))
+    prompt, completion, reasoning = budget.settle(ticket, envelope.get("usage"))
     choices = envelope.get("choices")
     choice = choices[0] if isinstance(choices, list) and choices and isinstance(choices[0], dict) else {}
-    receipt.update(state="received", finished_at=now(), http_status=status,
-                   response_id=envelope.get("id") or request_id, model_returned=envelope.get("model"),
-                   stop_reason=choice.get("finish_reason"), prompt_tokens=prompt, completion_tokens=completion,
-                   reasoning_tokens=reasoning, total_tokens=None if prompt is None else prompt + completion,
-                   unknown_billing=prompt is None, response=raw)
-    if journal is not None:
-        save(journal, name, receipt)
-    return raw, request_id, envelope
+    record(state="received", finished_at=now(), http_status=200,
+           response_id=envelope.get("id") or request_id, model_returned=envelope.get("model"),
+           stop_reason=choice.get("finish_reason"), prompt_tokens=prompt, completion_tokens=completion,
+           reasoning_tokens=reasoning, total_tokens=None if prompt is None else prompt + completion,
+           unknown_billing=prompt is None, response=raw)
+    return raw, request_id, envelope, (prompt, completion, reasoning)
+
+
+class RequestSeries:
+    """One slot's tool, formatting and retry attempts share a monotonic receipt sequence."""
+
+    def __init__(self, config, exchange, journal, budget, concurrency, endpoint):
+        from review_concurrency import ReviewConcurrency
+        self.config, self.exchange, self.journal = config, exchange, journal
+        self.control = concurrency or ReviewConcurrency({}, budget)
+        if self.control.budget is not budget:
+            raise ValueError("A request series must use its coordinator's shared allowance.")
+        self.budget = budget
+        self.gate = self.control.gate((parse.urlsplit(endpoint).hostname, config["model"]))
+        self.number = 0
+
+    def send(self, body, reserved, output_field, *, minimum=None):
+        from reasoning_guard import BudgetError
+        maximum = body.get(output_field, 0)
+        if type(maximum) is not int or maximum < 0 or (not maximum and self.budget.limit is not None):
+            raise ReviewFailure("A hard allowance needs a bounded output.", {"status": "budget"})
+        control = self.control
+        retry = 0
+        while True:
+            try:
+                with control.permit(self.gate):
+                    ticket = self.budget.reserve(reserved, maximum, min_output=minimum, cancel=control.cancel,
+                                                 timeout=self.config.get("http_timeout_seconds", 1800))
+                    try:
+                        # A sibling may have received a 429 during the budget wait.
+                        with self.gate.lock:
+                            if self.gate.until > control.clock():
+                                continue
+                        if maximum:
+                            body[output_field] = ticket.max_output
+                        self.number += 1
+                        return recorded_exchange(self, body, ticket, retry)
+                    except ReviewFailure as exc:
+                        if (ticket.state != "RELEASED" or exc.capture.get("status") != "http_error"
+                                or exc.capture.get("http_status") != 429):
+                            raise
+                        if retry >= control.retries:
+                            raise
+                        retry += 1
+                    finally:
+                        # Includes interrupted sockets, malformed returns, and receipt write failures.
+                        if ticket.state == "RESERVED":
+                            self.budget.release(ticket)
+                        elif ticket.state == "IN_FLIGHT":
+                            self.budget.settle(ticket, None)
+                        if ticket.state == "UNKNOWN" and self.budget.limit is not None:
+                            control.stop()
+            except BudgetError as exc:
+                control.stop()
+                raise ReviewFailure(str(exc), {"status": "budget", "unknown_billing": False}) from exc
+            except (OSError, HTTPException) as exc:
+                raise ReviewFailure("Reviewer transport or receipt failed.",
+                                    {"status": "transport_failure", "error_type": type(exc).__name__,
+                                     "unknown_billing": True}) from exc
 
 
 def build_review_messages(request, *, tools=False, assignment_override=None):
@@ -336,17 +417,23 @@ def build_review_messages(request, *, tools=False, assignment_override=None):
             {"role": "user", "content": encode(tail)}]
 
 
-def run_generic(config, request, *, budget=None, journal=None, response_check=None, task_root=None):
+def run_generic(config, request, *, budget=None, journal=None, response_check=None, task_root=None, concurrency=None):
     guard = config.get("reasoning_guard")
     guarded = request.get("route") in {"review_only", "standard", "deep"} and guard is not None and guard is not False
     body = {"model": config["model"], "stream": False}
     if guarded:
         from reasoning_guard import execute
         return execute(config, request, body, exchange_chat, endpoint_url(config), budget=budget,
-                       journal=journal, response_check=response_check, task_root=task_root)
+                       journal=journal, response_check=response_check, task_root=task_root, concurrency=concurrency)
     body.update(config.get("parameters", {}))
     body["messages"] = build_review_messages(request)
-    raw, request_id, envelope = recorded_exchange(config, body, exchange_chat, journal, 1)
+    from reasoning_guard import TokenBudget, reserve_prompt_tokens
+    budget = budget or (concurrency.budget if concurrency else TokenBudget())
+    series = RequestSeries(config, exchange_chat, journal, budget, concurrency, endpoint_url(config))
+    field = "max_completion_tokens" if "max_completion_tokens" in body else "max_tokens"
+    raw, request_id, envelope, usage = series.send(body, reserve_prompt_tokens(body), field)
+    if usage[0] is None and (budget.limit is not None or series.control.limit > 1):
+        raise ReviewFailure("Unverifiable usage.", {"status": "usage_unknown", "budget": budget.report()})
     capture = {"backend": "generic", "requested_model": config["model"], "response": raw}
     try:
         choice = envelope["choices"][0]
@@ -377,12 +464,13 @@ def output_capture(stdout, stderr):
     return capture
 
 
-def run_reviewer(config: dict, request: dict, cwd: Path, *, budget=None, response_check=None, task_root=None) -> dict:
+def run_reviewer(config: dict, request: dict, cwd: Path, *, budget=None, response_check=None,
+                 task_root=None, concurrency=None) -> dict:
     """Commands come from trusted startup configuration, never tool arguments."""
     backend = backend_kind(config)
     if backend == "generic":
         return run_generic(config, request, budget=budget, journal=cwd/"requests", response_check=response_check,
-                           task_root=task_root)
+                           task_root=task_root, concurrency=concurrency)
     kind = response_format(config)
     command = config.get("command")
     if command is None:

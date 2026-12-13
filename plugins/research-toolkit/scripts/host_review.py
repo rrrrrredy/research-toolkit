@@ -9,6 +9,7 @@ import hashlib
 import json
 import re
 import uuid
+from dataclasses import dataclass
 from difflib import SequenceMatcher
 from contextlib import nullcontext
 from copy import deepcopy
@@ -1494,28 +1495,66 @@ def retain_backend_result(root, prefix, returned, request):
             "response_path": response_path, "execution_path": execution_path}
 
 
-def configured_response_check(root, prefix, request, job, scope, access):
-    """Confirm current bindings and retain any invalid completed response before correction."""
+@dataclass(frozen=True, eq=False)
+class ConfiguredJob:
+    job: dict
+    request: dict
+    plan_digest: str
+    entry: dict
+    provider: tuple
+    group: tuple
+    prefix: str
+
+
+def current_plan(progress, scope):
+    return progress["review_plan"] if scope == "full_report" else progress["unit_review_plans"][scope]
+
+
+def check_configured_binding(root, scope, task, returned):
+    """Read-only, repeated under the coordinator's task lock before any submission."""
+    latest = load(root, "state/progress.json")
+    plan = current_plan(latest, scope)
+    request, job = task.request, task.job
+    ref = job["assignment_ref"]
+    if (digest(plan) != task.plan_digest
+            or any(request.get(field) != plan[field] for field in
+                   ("contract_version", "scope", "artifact_sha256", "input_version"))
+            or any(request.get(field) != job.get(field) for field in
+                   ("slot_id", "role", "phase", "assignment_version"))
+            or reference(root, ref["path"]) != ref
+            or load_assignment(root, ref["path"]) != request
+            or digest({k: v for k, v in request.items() if k != "assignment_version"}) != job["assignment_version"]):
+        raise ValueError("The frozen review assignment changed.")
+    identity = returned.get("execution_id")
+    if (not nonempty(identity) or identity in plan.get("producer_contexts", ())
+            or identity in producers(root, latest)
+            or any(returned["capture"].get(key, identity) != identity for key in ("execution_id", "host_task"))):
+        raise ValueError("Missing, conflicting or non-independent execution identity.")
+    checked_files(root, plan)
+    return latest, plan
+
+
+def configured_response_check(root, task, scope, access, *, concurrent):
+    """A pool thread may retain a bad answer locally, never in the task review log."""
     from review_runner import ReviewFailure
 
     def check(returned):
-        with access():
-            latest = load(root, "state/progress.json")
-            plan = latest["review_plan"] if scope == "full_report" else latest["unit_review_plans"][scope]
-            ref = job["assignment_ref"]
+        with nullcontext() if concurrent else access():
             try:
-                if plan["input_version"] != request["input_version"] or reference(root, ref["path"]) != ref:
-                    raise ValueError("The frozen review assignment changed.")
-                checked_files(root, plan)
-            except (OSError, ValueError) as exc:
+                latest, plan = check_configured_binding(root, scope, task, returned)
+            except (KeyError, TypeError, OSError, ValueError) as exc:
                 raise ReviewFailure(str(exc), {**returned["capture"], "status": "stale_review_input"}) from exc
             try:
-                validate_result(parse_json_object(returned["content"]), request)
+                validate_result(parse_json_object(returned["content"]), task.request)
             except (ValueError, TypeError, AttributeError) as exc:
                 number = len(returned["capture"]["attempts"])
-                submission = retain_backend_result(root, f"{prefix}/format-{number:04d}", returned, request)
+                submission = retain_backend_result(root, f"{task.prefix}/format-{number:04d}", returned, task.request)
+                if concurrent:
+                    return str(exc)
+                # Preserve serial workflows' existing incomplete-attempt audit trail.
                 try:
-                    accept_result(root, latest, plan, job, request, ref, submission, selected_results(root, plan))
+                    accept_result(root, latest, plan, task.job, task.request, task.job["assignment_ref"],
+                                  submission, selected_results(root, plan))
                 except InvalidReviewResponse:
                     return str(exc)
                 raise RuntimeError("The invalid response unexpectedly passed the retained result check.")
@@ -1527,49 +1566,124 @@ def configured_response_check(root, prefix, request, job, scope, access):
 def run_configured(workflow, root, progress, evidence_paths, artifact, purpose, revision,
                    include_assignment, host_result, scope, perspectives, domains, config, runner, audit=None, *,
                    access=nullcontext, budget=None):
-    """Optional existing backend bridge; the same assignments and completion contract apply."""
+    """Freeze one dependency layer, run isolated I/O, then commit on the caller."""
+    from reasoning_guard import BudgetError, TokenBudget
+    from review_concurrency import ReviewConcurrency, provider_key
     from review_runner import backend_kind, ReviewFailure, run_reviewer
     if any(backend_kind(c) == "self" for c in config["reviewers"]):
         raise ValueError("Author self-review cannot satisfy independent assignments. Use native agents.")
-    def prepare(revision, submission, **options):
-        with access():
-            return review(workflow, root, load(root, "state/progress.json"), evidence_paths, artifact, purpose,
-                revision, False, submission, scope, perspectives, domains, audit, **options)
+    # Legacy serial configurations apply total_tokens to one review window.
+    # Explicit shared budgets cover every window, including serial execution.
+    per_window = budget is None and config.get("max_concurrency", 1) == 1
+    if budget is None:
+        entries = config["reviewers"] + [config[k] for k in ("auditor", "acceptance") if k in config]
+        limits = [c["reasoning_guard"].get("total_tokens") for c in entries
+                  if backend_kind(c) == "generic" and isinstance(c.get("reasoning_guard"), dict)]
+        budget = TokenBudget(min((n for n in limits if n is not None), default=None))
+    control = ReviewConcurrency(config, budget)
+    concurrent = control.limit > 1
 
-    result = prepare(revision, host_result, allow_final_continuation=False)
+    def prepare(revision, submission, **options):
+        return review(workflow, root, load(root, "state/progress.json"), evidence_paths, artifact, purpose,
+                      revision, False, submission, scope, perspectives, domains, audit, **options)
+
+    def freeze(job, plan):
+        ref = job["assignment_ref"]
+        request = load_assignment(root, ref["path"])
+        if (reference(root, ref["path"]) != ref or request["input_version"] != plan["input_version"]
+                or request["assignment_version"] != job["assignment_version"]
+                or digest({k: v for k, v in request.items() if k != "assignment_version"}) != job["assignment_version"]):
+            raise ValueError("Frozen assignment changed before dispatch.")
+        default = config["reviewers"][0]
+        role = job["role"]
+        entry = (config.get(role, default) if role in ("auditor", "acceptance") else
+                 next((c for c in config["reviewers"] if c["id"] == job["slot_id"]), default))
+        key = provider_key(entry)
+        group = (key, request["input_version"], role, request.get("phase"), digest(request["assignment"]))
+        prefix = f"{run_prefix(request['input_version'])}/backend/{uuid.uuid4().hex[:16]}"
+        return ConfiguredJob(job, request, digest(plan), entry, key, group, prefix)
+
+    def perform(task):
+        cwd = safe_path(root, task.prefix)
+        cwd.mkdir(parents=True, exist_ok=False)
+        try:
+            if runner is run_reviewer and backend_kind(task.entry) == "generic":
+                check = configured_response_check(root, task, scope, access, concurrent=concurrent)
+                return runner(task.entry, task.request, cwd, budget=None if per_window else budget,
+                              concurrency=None if per_window else control,
+                              response_check=check, task_root=root)
+            with control.permit(control.gate(task.provider)):
+                return runner(task.entry, task.request, cwd)
+        except ReviewFailure as exc:
+            control.stop()
+            exc.retained_execution = task.prefix + "/execution.json"
+            save(root, exc.retained_execution, exc.capture)
+            raise
+
+    def commit(task, returned):
+        nonlocal result
+        with access():
+            _, plan = check_configured_binding(root, scope, task, returned)
+            selected = selected_results(root, plan)
+            # Standard permits a new attempt after an inconclusive answer.
+            slots = plan["slots"] if plan.get("route") == "standard" else next_slots(plan, selected)
+            slot = next((s for s in slots if all(s.get(k) == task.job.get(k)
+                         for k in ("slot_id", "role", "phase"))), None)
+            if slot is None or assignment(root, plan, slot, selected, persist=False) != (
+                    task.request, task.job["assignment_ref"]):
+                raise ValueError("This review is no longer an outstanding assignment.")
+            value = parse_json_object(returned["content"])
+            # A backend need not echo the whole envelope, but cannot contradict it.
+            expected = {k: task.request.get(k) for k in ("contract_version", "scope", "artifact_sha256",
+                        "input_version", "slot_id", "role", "phase", "assignment_version")}
+            expected["execution_id"] = returned["execution_id"]
+            if any(k in source and source[k] != v for source in (value, returned, returned["capture"])
+                   for k, v in expected.items()):
+                raise ValueError("The returned review identity conflicts with this assignment.")
+            validate_result(value, task.request)
+            submission = retain_backend_result(root, task.prefix, returned, task.request)
+            result = prepare(False, submission)
+
+    with access():
+        result = prepare(revision, host_result, allow_final_continuation=False)
+    if result["assignments"] and budget.limit is not None:
+        # A killed process cannot run finally. Its durable in-flight marker
+        # remains uncertain for this input, even in a new interpreter.
+        backend = safe_path(root, run_prefix(result["input_version"]) + "/backend")
+        receipts = (load(root, path.relative_to(root).as_posix())
+                    for path in backend.glob("*/requests/*.json"))
+        budget.recover_unknown([r.get("reserved_tokens") for r in receipts
+                                if r.get("budget_limit") is not None
+                                and (r.get("state") == "in_flight" or r.get("unknown_billing"))])
+        if budget.unknown:
+            control.stop()
+            result.update(failure="Unresolved billing under the hard review allowance.", budget=budget.report())
+            return result
     while result["assignments"]:
-        if any(job.get("phase") == "correction_review" for job in result["assignments"]):
-            result = prepare(False, None, fresh_final=True)
-        for job in result["assignments"]:
-            request = load_assignment(root, job["assignment_ref"]["path"])
-            role = job["role"]
-            default = config["reviewers"][0]
-            selected = (config.get("auditor", default) if role == "auditor" else
-                        config.get("acceptance", default) if role == "acceptance" else
-                        next((c for c in config["reviewers"] if c["id"] == job["slot_id"]), default))
-            prefix = f"{run_prefix(result['input_version'])}/backend/{uuid.uuid4().hex[:16]}"
-            cwd = safe_path(root, prefix)
-            cwd.mkdir(parents=True, exist_ok=True)
-            guard = selected.get("reasoning_guard")
-            options = {}
-            if runner is run_reviewer and backend_kind(selected) == "generic" and request.get("route") and guard is not None and guard is not False:
-                options = {"budget": budget, "task_root": root,
-                           "response_check": configured_response_check(root, prefix, request, job, scope, access)}
-            try:
-                returned = runner(selected, request, cwd, **options)
-            except ReviewFailure as exc:
-                save(root, prefix + "/execution.json", exc.capture)
-                result.update(failure=str(exc), retained_execution=prefix + "/execution.json")
-                if result.get("route") == "standard":
-                    result["verdict"] = "inconclusive"
-                return result
-            result = prepare(False, retain_backend_result(root, prefix, returned, request))
-            if result.get("route") == "standard" and result["verdict"] == "inconclusive":
-                return result
-            if role == 'auditor' and any(item['role'] == 'reviewer' for item in result['assignments']):
-                result['action_required'] = 'repair_review'
-                result['recovery'] = 'The audit identified incomplete or invalid review work. Repair that assignment before continuing; its original result is retained.'
-                return result
+        with access():
+            if any(job.get("phase") == "correction_review" for job in result["assignments"]):
+                result = prepare(False, None, fresh_final=True)
+            plan = current_plan(load(root, "state/progress.json"), scope)
+            if plan["input_version"] != result["input_version"]:
+                raise ValueError("The review plan changed before dispatch.")
+            checked_files(root, plan)
+            wave = [freeze(job, plan) for job in result["assignments"]]
+        try:
+            control.wave(wave, perform, commit)
+        except (ReviewFailure, BudgetError) as exc:
+            result.update(failure=str(exc))
+            if hasattr(exc, "retained_execution"):
+                result["retained_execution"] = exc.retained_execution
+            if result.get("route") == "standard":
+                result["verdict"] = "inconclusive"
+            return result
+        if result.get("route") == "standard" and result["verdict"] == "inconclusive":
+            return result
+        if wave[0].job["role"] == "auditor" and any(item["role"] == "reviewer" for item in result["assignments"]):
+            result["action_required"] = "repair_review"
+            result["recovery"] = ("The audit identified incomplete or invalid review work. Repair that assignment "
+                                  "before continuing; its original result is retained.")
+            return result
         # A completed negative assessment ends here. No automatic reroll for a pass.
         if result.get("action_required") != "host_agents":
             break

@@ -6,6 +6,7 @@ from collections import Counter
 from dataclasses import dataclass
 import json
 from math import ceil
+from threading import Condition, Event, Lock
 from time import monotonic
 
 from task_storage import nonempty, parse_json_object
@@ -138,6 +139,7 @@ def counts(value):
     details = value.get("completion_tokens_details")
     thinking = details.get("reasoning_tokens") if isinstance(details, dict) else None
     if (any(type(v) is not int or v < 0 for v in (prompt, completion))
+            or details is not None and not isinstance(details, dict)
             or "total_tokens" in value and (type(value["total_tokens"]) is not int
                                             or value["total_tokens"] != prompt + completion)
             or thinking is not None and (type(thinking) is not int or not 0 <= thinking <= completion)):
@@ -145,32 +147,175 @@ def counts(value):
     return prompt, completion, thinking
 
 
+class BudgetError(ValueError):
+    """No new billable request may start."""
+
+
+class BudgetCancellation(Event):
+    """One signal interrupts both cooldown sleeps and allowance waits."""
+
+    def __init__(self, condition):
+        super().__init__()
+        self.condition = condition
+
+    def set(self):
+        with self.condition:
+            super().set()
+            self.condition.notify_all()
+
+
+@dataclass(frozen=True, eq=False)
+class Reservation:
+    reserved_prompt: int
+    max_output: int
+    state: str = "RESERVED"
+
+    @property
+    def tokens(self):
+        return self.reserved_prompt + self.max_output
+
+
 class TokenBudget:
-    """One optional hard allowance shared by an author and all review attempts."""
+    """One shared allowance. A handle is valid only in its owning ledger, exactly once."""
 
     def __init__(self, limit=None):
+        if limit is not None and (type(limit) is not int or limit < 0):
+            raise ValueError("The token allowance must be a nonnegative integer.")
         self.limit = limit
         self.prompt = self.completion = self.reasoning = self.unknown = 0
+        self._reserved = self._uncertain = 0
+        self._condition = Condition(Lock())
+        self._active = set()
+        self._states = dict.fromkeys(("RESERVED", "IN_FLIGHT", "SETTLED", "RELEASED", "UNKNOWN"), 0)
+
+    def _available(self):
+        if self.limit is not None:
+            return self.limit - self.prompt - self.completion - self._reserved - self._uncertain
 
     @property
     def remaining(self):
-        return None if self.limit is None else self.limit - self.prompt - self.completion
+        with self._condition:
+            return self._available()
 
-    def charge(self, usage):
+    def cancellation(self):
+        return BudgetCancellation(self._condition)
+
+    def recover_unknown(self, amounts):
+        """Carry durable, unresolved attempts into a fresh hard allowance on resume."""
+        with self._condition:
+            if self.unknown or not amounts:
+                return
+            if any(type(n) is not int or n <= 0 for n in amounts):
+                raise BudgetError("Invalid unresolved request reservation.")
+            if self.limit is not None and sum(amounts) > self._available():
+                raise BudgetError("Unresolved requests exceed the available allowance.")
+            self._uncertain += sum(amounts)
+            self.unknown = len(amounts)
+            self._states["UNKNOWN"] += len(amounts)
+            self._condition.notify_all()
+
+    def reserve(self, reserved_prompt, max_output=0, *, min_output=None, timeout=1800, cancel=None):
+        # Only shrink the output ceiling for permanent spend. Temporary contention
+        # waits for settlement instead of prematurely truncating sibling requests.
+        minimum = max_output if min_output is None else min_output
+        if (any(type(n) is not int or n < 0 for n in (reserved_prompt, max_output, minimum))
+                or minimum > max_output or not reserved_prompt + max_output):
+            raise ValueError("Invalid token reservation.")
+        deadline = monotonic() + timeout
+
+        def ready():
+            available = self._available()
+            return (available is None or self.unknown or (cancel is not None and cancel.is_set())
+                    or available + self._reserved < reserved_prompt + minimum
+                    or available >= reserved_prompt + max_output or not self._reserved)
+
+        with self._condition:
+            while not ready():
+                left = deadline - monotonic()
+                if left <= 0:
+                    raise BudgetError("Timed out waiting for the shared token allowance.")
+                # The scheduler's event wakes the condition directly. Only an
+                # unrelated caller-supplied threading.Event lacks that notification.
+                if cancel is not None and not isinstance(cancel, BudgetCancellation):
+                    left = min(left, 0.1)
+                self._condition.wait_for(ready, timeout=left)
+            if cancel is not None and cancel.is_set():
+                raise BudgetError("Review cancelled before dispatch.")
+            available = self._available()
+            if available is not None:
+                if self.unknown or available < reserved_prompt + minimum:
+                    raise BudgetError("Insufficient verifiable input and output allowance for this request.")
+                max_output = min(max_output, available - reserved_prompt)
+            ticket = Reservation(reserved_prompt, max_output)
+            self._active.add(ticket)
+            self._reserved += ticket.tokens
+            self._states["RESERVED"] += 1
+            return ticket
+
+    def _move(self, ticket, expected, state):
+        if ticket not in self._active or ticket.state != expected:
+            raise ValueError("Invalid token reservation or state transition.")
+        self._states[expected] -= 1
+        self._states[state] += 1
+        object.__setattr__(ticket, "state", state)
+        if state != "IN_FLIGHT":
+            self._reserved -= ticket.tokens
+            self._active.remove(ticket)
+            self._condition.notify_all()
+
+    def in_flight(self, ticket, *, cancel=None):
+        with self._condition:
+            if (self.limit is not None and self.unknown) or (cancel is not None and cancel.is_set()):
+                self._move(ticket, "RESERVED", "RELEASED")
+                raise BudgetError("Review stopped before dispatch.")
+            self._move(ticket, "RESERVED", "IN_FLIGHT")
+
+    def release(self, ticket, *, http_status=None):
+        with self._condition:
+            if http_status is None:
+                self._move(ticket, "RESERVED", "RELEASED")
+            elif type(http_status) is int and http_status in (400, 401, 403, 429):
+                self._move(ticket, "IN_FLIGHT", "RELEASED")
+            else:
+                raise ValueError("Cannot refund an ambiguous request.")
+
+    def _account(self, usage, ticket=None):
         prompt, completion, reasoning = counts(usage)
-        if prompt is None:
-            self.unknown += 1
+        amount = ticket.tokens if ticket else 0
+        available = self._available()
+        # An impossible receipt cannot create a negative allowance. Keep the
+        # entire reservation quarantined and the raw usage in its receipt.
+        known = prompt is not None and (available is None or prompt + completion <= amount + available)
+        state = "SETTLED" if known else "UNKNOWN"
+        if ticket is not None:
+            self._move(ticket, "IN_FLIGHT", state)
         else:
-            self.prompt += prompt
-            self.completion += completion
-            if reasoning is not None:
-                self.reasoning += reasoning
+            self._states[state] += 1
+            self._condition.notify_all()
+        if not known:
+            self.unknown += 1
+            self._uncertain += amount
+            return None, None, None
+        self.prompt += prompt
+        self.completion += completion
+        self.reasoning += reasoning or 0
         return prompt, completion, reasoning
 
+    def settle(self, ticket, usage):
+        with self._condition:
+            return self._account(usage, ticket)
+
+    def charge(self, usage):
+        with self._condition:
+            return self._account(usage)
+
     def report(self):
-        return {"limit": self.limit, "prompt_tokens": self.prompt, "completion_tokens": self.completion,
-                "known_reasoning_tokens": self.reasoning, "total_tokens": self.prompt + self.completion,
-                "remaining_tokens": self.remaining, "unknown_billing_attempts": self.unknown}
+        with self._condition:
+            return {"limit": self.limit, "prompt_tokens": self.prompt, "completion_tokens": self.completion,
+                    "known_reasoning_tokens": self.reasoning, "total_tokens": self.prompt + self.completion,
+                    "remaining_tokens": self._available(), "unknown_billing_attempts": self.unknown,
+                    "reserved_in_flight": self._reserved, "unknown_reserved_tokens": self._uncertain,
+                    "state_counts": self._states.copy()}
 
 
 def tool(name, description, properties, required):
@@ -339,11 +484,12 @@ def same_findings(original, corrected):
 
 
 def execute(config, request, base_body, exchange, endpoint, *, budget=None, journal=None, response_check=None,
-            task_root=None):
-    from review_runner import ReviewFailure, build_review_messages, recorded_exchange
+            task_root=None, concurrency=None):
+    from review_runner import RequestSeries, ReviewFailure, build_review_messages
     from standard_review import coverage_gaps
     profile, limits, parameters = options(config, endpoint)
-    budget = TokenBudget(limits["total_tokens"]) if budget is None else budget
+    budget = budget or (concurrency.budget if concurrency else TokenBudget(limits["total_tokens"]))
+    series = RequestSeries(config, exchange, journal, budget, concurrency, endpoint)
     use_tools = limits["tools"] and request.get("route") == "standard" and "targets" in request.get("assignment", {})
     packet = request.get("assignment", {})
     if packet.get("source_files"):
@@ -379,22 +525,18 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None, jour
         stage_cap = limits["read_max_tokens"] if read_step else limits["final_max_tokens"]
         bound = parameters.get(profile.output_field, profile.output_limit)
         cap = min(stage_cap, bound, limits["context_limit"] - ceil(expected * 1.15))
-        remaining = budget.remaining
-        if remaining is not None:
-            cap = min(cap, remaining - reserved)
-        if cap < MIN_OUTPUT or budget.limit is not None and budget.unknown:
+        if cap < MIN_OUTPUT:
             raise failure("budget", "Insufficient verifiable input and output allowance for this request.")
         body[profile.output_field] = cap
         if format_original is not None:
             format_retries = 1
         try:
-            raw, request_id, envelope = recorded_exchange(config, body, exchange, journal, step + 1)
+            raw, request_id, envelope, usage = series.send(body, reserved, profile.output_field, minimum=MIN_OUTPUT)
         except ReviewFailure as exc:
-            if exc.capture["unknown_billing"]:
-                budget.charge(None)
             raise ReviewFailure(str(exc), {**capture(exc.capture.get("status", "transport_failure")),
                                            **exc.capture}) from exc
-        prompt, completion, reasoning = budget.charge(envelope.get("usage"))
+        cap = body[profile.output_field]
+        prompt, completion, reasoning = usage
         estimate = {"max_output_tokens": cap, "estimated_prompt_tokens": expected,
                     "expected_prompt_tokens": expected, "reserved_prompt_tokens": reserved,
                     "cached_prompt_tokens": cached_prompt_tokens(envelope.get("usage"))}
@@ -413,10 +555,8 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None, jour
                          "prompt_tokens": prompt, "completion_tokens": completion, "reasoning_tokens": reasoning,
                          "has_text": nonempty(message.get("content")), "has_tool_calls": valid_calls(message.get("tool_calls")),
                          "remaining_tokens": budget.remaining, "response": raw})
-        if budget.limit is not None and budget.unknown:
-            raise failure("usage_unknown", "Usage was missing or inconsistent under a hard shared allowance.")
-        if budget.remaining is not None and budget.remaining < 0:
-            raise failure("budget", "Reported usage exceeded the shared allowance.")
+        if prompt is None:
+            raise failure("usage_unknown", "Usage was missing or inconsistent for this guarded request.")
         if status == "completed":
             identity = envelope.get("id") or request_id
             if not nonempty(identity):
