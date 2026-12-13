@@ -12,7 +12,7 @@ PLUGIN = ROOT/"plugins/research-toolkit"
 RUNTIME = ["task_storage.py", "research_guidance.py", "check_delivery.py", "check_review_completion.py", "research_workflow.py", "research_records.py", "record_changes.py", "release_updates.py", "extract_source_text.py", "run_observation.py", "review_runner.py", "review_process.py", "task_lock.py", "task_context.py", "task_reading.py", "host_review.py", "codex_session.py", "agent_session.py", "cli_agent_session.py", "research_host.py"]
 RUNTIME += ["material_calculation.py", "calc_ledger.py", "review_opinion.py", "cli_spec.py"]
 RUNTIME += ["research_routes.py", "standard_review.py", "reasoning_guard.py", "review_concurrency.py"]
-RUNTIME += ["draft_prose.py", "anchor_diagnostics.py", "verify_draft.py"]
+RUNTIME += ["draft_prose.py", "anchor_diagnostics.py", "verify_draft.py", "section_graph.py"]
 MANIFEST = ".generated-files.json"
 DISCOVERY_SKILL = "skills/research-toolkit/SKILL.md"
 # These paths were valid in the 3.x manifest but are outside today's managed tree.

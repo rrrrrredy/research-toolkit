@@ -10,7 +10,6 @@ import json
 import re
 import uuid
 from dataclasses import dataclass
-from difflib import SequenceMatcher
 from contextlib import nullcontext
 from copy import deepcopy
 from pathlib import Path
@@ -19,6 +18,7 @@ from task_storage import digest, load, nonempty, parse_json_object, raw_sha256, 
 from research_guidance import normalize_language
 from task_context import current_work, task_inputs, research_outputs, prepare_work
 from run_observation import now
+from section_graph import compute_revision_delta, line_changes as report_changes, report_alias
 
 DIMENSIONS = ["requirements", "evidence", "adversarial_reasoning", "structure_and_depth",
               "reader_usefulness", "process_language", "natural_expression"]
@@ -129,16 +129,6 @@ def required_findings(row):
         findings.append({'finding_id': 'basis', 'severity': 'required', 'location': 'basis',
             'basis': value['basis'], 'original_location': row['response']['path'] + '#/basis'})
     return findings
-
-
-def report_changes(previous, current):
-    before, after = previous.splitlines(), current.splitlines()
-    return [{"change": kind,
-             "previous_lines": [i + 1, j] if j > i else None,
-             "current_lines": [k + 1, n] if n > k else None,
-             "previous_text": "\n".join(before[i:j]), "current_text": "\n".join(after[k:n])}
-            for kind, i, j, k, n in SequenceMatcher(None, before, after, autojunk=False).get_opcodes()
-            if kind != "equal"]
 
 
 def revision_context(root, previous_plan, packet, bindings):
@@ -553,6 +543,7 @@ def expand_assignment(review_result, item):
 
 def assignment(root, plan, slot, selected, *, persist=True):
     historical = historical_methods(plan)
+    incremental = None
     zh = "instruction_version" in plan and plan["language"] == "zh"
     phase = slot.get("phase")
     input_ref = plan["blind_input"] if phase == "blind" else plan["input"]
@@ -621,6 +612,22 @@ def assignment(root, plan, slot, selected, *, persist=True):
                 if name not in {*sections, "report"} and before.get(name) != packet.get(name)]
             if previous["execution_id"] not in plan.get("producer_contexts", []):
                 request["resume_host_task"] = previous["execution_id"]
+            if plan.get("instruction_version", 0) >= 2:
+                verdict = previous.get("report_verdict")
+                if previous.get("review_validity") == "invalid" or (
+                        role == "auditor" and parse_json_object(response_text(root, previous)).get("result") != "valid"):
+                    verdict = "invalid"
+                # packet_for also lists the main report under analyses. Only
+                # exclude its verified mirror, never an independent analysis.
+                materials = context["changed_materials"]
+                mirror = report_alias(packet)
+                if mirror and mirror == report_alias(before):
+                    materials = [m for m in materials if m != {"section": "analyses", "path": mirror}]
+                section_delta = compute_revision_delta(
+                    before["report"], packet["report"], report_changes=context["report_changes"],
+                    changed_materials=materials, changed_context=context["changed_context"],
+                    prior_verdict=verdict)
+                incremental = dict(context, changed_materials=materials, section_delta=section_delta)
             request["instructions"] += (
                 "\n优先在原独立任务中续审。report_changes、changed_materials 和 changed_context 对比当前输入与上次实际审过的输入，"
                 "包含期间各次修改的净变化。复用仍有依据的分析，核查变更对本轮全文审阅的影响。原任务不可用时将保留材料交给新的独立上下文。" if zh else
@@ -803,8 +810,14 @@ for defects), and open_issues (list). Pass requires no necessary corrections.
     request["instructions"] += (
         "\n随评估字段原样返回 input_version 和 assignment_version。" if zh else
         "\nReturn input_version and assignment_version exactly as supplied, alongside the requested assessment fields.")
+    base = f"{run_prefix(plan['input_version'])}/jobs/{slot['slot_id']}-"
+    if incremental is not None:
+        # A versioned job frozen before section graphs existed must still pass
+        # the exact original path, request, shared input and digest checks below.
+        if not safe_path(root, base + digest(request)[:16] + ".json").is_file():
+            request["revision_context"] = incremental
     request["assignment_version"] = digest(request)
-    name = f"{run_prefix(plan['input_version'])}/jobs/{slot['slot_id']}-{request['assignment_version'][:16]}.json"
+    name = base + request["assignment_version"][:16] + ".json"
     path = safe_path(root, name)
     if role == "reviewer":
         # Derive the only permissible name from the rebuilt request. Never pick a
