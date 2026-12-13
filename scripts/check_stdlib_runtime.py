@@ -72,8 +72,18 @@ def check_keys(obj):
 # also disabled by -S so a machine-wide package cannot satisfy a missing import.
 BOOT = """
 import runpy, sys
-scripts, entry, *args = sys.argv[1:]
+scripts, entry, first, *args = sys.argv[1:]
 sys.path.insert(0, scripts)
+if first:
+    module = __import__(first)
+    import host_review, review_assignment
+    if host_review.assignment is not review_assignment.assignment:
+        raise ValueError("Review assignment lost its profiling identity")
+    if first != "legacy_contract_v1":
+        for name, value in vars(module).items():
+            if name.isupper() or getattr(value, "__module__", None) == first:
+                if getattr(host_review, name) is not value:
+                    raise ValueError(f"Facade changed {first}.{name}")
 from run_observation import activity_summary, timed_capture, capture_usage
 from check_delivery import evaluate_delivery
 from review_runner import run_reviewer
@@ -83,15 +93,15 @@ if args:
 """
 
 
-def isolated(root, cwd, *args):
+def isolated(root, cwd, *args, first=""):
     scripts = root / "scripts"
     env = {k: os.environ[k] for k in ("SystemRoot", "PATH", "TMP", "TEMP", "TMPDIR") if k in os.environ}
     env.update(HOME=cwd, USERPROFILE=cwd, RESEARCH_TOOLKIT_WORKSPACE=cwd)
     result = subprocess.run([sys.executable, "-I", "-B", "-S", "-X", "utf8", "-c", BOOT,
-                             str(scripts), str(scripts / "research_workflow.py"), *args],
+                             str(scripts), str(scripts / "research_workflow.py"), first, *args],
                             cwd=cwd, env=env, input=b"", capture_output=True, timeout=30)
     if result.returncode:
-        raise ValueError(f"Isolated runtime failed {args}: {result.stderr.decode(errors='replace')}")
+        raise ValueError(f"Isolated runtime failed {first} {args}: {result.stderr.decode(errors='replace')}")
     if args:
         return json.loads(result.stdout)
 
@@ -102,12 +112,18 @@ def main():
         json.loads((PLUGIN / name).read_bytes(), object_hook=check_keys)
     with tempfile.TemporaryDirectory() as tmp:
         isolated(ROOT, tmp)
+        # Start each module in a fresh interpreter so import order cannot mask a cycle.
+        for root in (ROOT, PLUGIN):
+            for first in ("review_plan", "review_assignment", "review_validation", "review_execution",
+                          "legacy_contract_v1"):
+                isolated(root, tmp, first=first)
         guide = isolated(PLUGIN, tmp, "guide", "--stage", "brief")
         reviewer = isolated(PLUGIN, tmp, "check-reviewer")
         if guide.get("stage") != "brief" or not guide.get("guidance") or reviewer.get("status") != "host_native":
             raise ValueError("Unexpected isolated CLI response")
     print(f"PASS: Python 3.10 syntax and stdlib imports ({counts[0]} repository, {counts[1]} plugin).")
     print("PASS: retired paths and manifest keys absent. Local evidence and Claude isolation retained.")
+    print("PASS: independent review imports and facade identity in both isolated trees.")
     print("PASS: isolated plugin CLI (-I -B -S): guide --stage brief, check-reviewer.")
 
 

@@ -14,6 +14,8 @@ RUNTIME += ["material_calculation.py", "calc_ledger.py", "review_opinion.py", "c
 RUNTIME += ["research_routes.py", "standard_review.py", "reasoning_guard.py", "review_concurrency.py"]
 RUNTIME += ["draft_prose.py", "anchor_diagnostics.py", "verify_draft.py", "section_graph.py", "review_layers.py"]
 RUNTIME += ["task_snapshot.py", "delivery_overlay.py"]
+RUNTIME += ["review_plan.py", "review_assignment.py", "review_validation.py", "review_execution.py",
+            "legacy_contract_v1.py"]
 MANIFEST = ".generated-files.json"
 DISCOVERY_SKILL = "skills/research-toolkit/SKILL.md"
 # These paths were valid in the 3.x manifest but are outside today's managed tree.

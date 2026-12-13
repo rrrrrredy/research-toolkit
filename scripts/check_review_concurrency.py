@@ -332,8 +332,9 @@ class ConfiguredTests(unittest.TestCase):
                     return returned
 
                 with patch.object(workflow, "task_lock", access), patch.object(workflow, "append_row", write(append)), \
-                        patch.object(host, "accept_result", write(accept)):
+                        patch.object(host, "accept_result", wraps=write(accept)) as submit:
                     result = self.run_review(root, width, warm=False, runner=perform)
+                self.assertEqual(submit.call_count, len(expected))
                 self.assertTrue(result["delivery_ready"], result)
                 self.assertEqual(self.check_rows(root), expected)
                 self.assertEqual(peak, width)

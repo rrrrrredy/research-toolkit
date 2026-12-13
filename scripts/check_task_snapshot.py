@@ -334,16 +334,22 @@ class SnapshotTests(unittest.TestCase):
     def test_fixture_b_fewer_operations(self):
         before = {"save": (160, 69), "review.False": (244, 190), "review.True": (244, 192),
                   "review.completed": (244, 234), "finish": (160, 550)}  # 6d58ca8, unchanged profiler
+        # P4.1b (1e3fce2), including calls observed via host_review.assignment.__code__.
+        expected = {"save": (2, 36, 0), "review.False": (5, 88, 3), "review.True": (5, 90, 3),
+                    "review.completed": (5, 120, 9), "finish": (2, 328, 21)}
         report = json.loads(subprocess.check_output([
             sys.executable, str(Path(__file__).with_name("check_context_budgets.py")), "--report"]))
         self.assertEqual(report["violations"], [])
+        self.assertEqual(report["metrics"]["operations"].keys(), expected.keys())
         for name, (csv, hashes) in before.items():
             counts = report["metrics"]["operations"][name]
             self.assertTrue(0 < counts["csv_parses"] < csv, name)
             self.assertTrue(0 < counts["sha256_file"] < hashes, name)
-            print(f"B.{name} csv_parses={counts['csv_parses']} sha256_file={counts['sha256_file']}")
-        for key in ("copytree_roots", "copytree", "copied_bytes"):
-            self.assertEqual(report["metrics"]["operations"]["finish"][key], 0, key)
+            self.assertEqual((counts["csv_parses"], counts["sha256_file"], counts["assignment"]), expected[name], name)
+            for key in ("copytree_roots", "copytree", "copied_bytes"):
+                self.assertEqual(counts[key], 0, (name, key))
+            print(f"B.{name} csv_parses={counts['csv_parses']} sha256_file={counts['sha256_file']} "
+                  f"assignment={counts['assignment']}")
         print(f"Fixture B finish_ms={report['finish_ms']} (time is diagnostic only)")
 
 
