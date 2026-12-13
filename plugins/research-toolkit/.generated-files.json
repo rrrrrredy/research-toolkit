@@ -62,7 +62,7 @@
     "scripts/task_lock.py": "cd28bc16359143beefbca55dcbb94c8e5fd80649b053ddf4d9d7a6128b19ed30",
     "scripts/task_reading.py": "b80af024a2d4952df8d7e776f6c8886657b54ae64abb0b1781b8bbb67f64727b",
     "scripts/task_storage.py": "7098d7307bd41298a0e86e6521e99d467eae49e7b2a6cb7b70ea439bf09c3933",
-    "scripts/verify_draft.py": "3718bbf74ca361be48b1d95fa2a465e7e7bf5b2be827af3a6491dd8b5345eef8",
+    "scripts/verify_draft.py": "60262a429c35f833ad934345c18ce35a3a2d4bb14eb77f6a184f67b1ced72f66",
     "skills/research-toolkit/SKILL.md": "fda83691d3d2a7904d339b657678b4988efb86aeeb14c7962fd537487a2fa4cb"
   }
 }

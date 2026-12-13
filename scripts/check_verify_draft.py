@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline observations with known answers. Never run a reviewer or change a saved task."""
 import json
+from hashlib import sha256
 import math
 import os
 from pathlib import Path
@@ -263,6 +264,19 @@ class ObserverTests(unittest.TestCase):
 
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = "b88f513860b339c596ca1dafa0b3fe3917a6aa3e"
+STATIONS = table("站点|缺失率变化（百分点）|完整率变化（百分点）|缺失率相对变化",
+                 "东站|+2.00|-2.00|+20.00%", "西站|+1.00|-1.00|+50.00%", "合并|-3.60|+3.60|-42.86%")
+SITES = table("Site|Missing rate change|Completeness change",
+              "East|+2.00pp|-2.00pp", "West|+1.00pp|-1.00pp", "Combined|-3.60pp|+3.60pp")
+# Public minimal pairs. Local full drafts are optional, read-only and identified by their text digests.
+P2_DRAFTS = (
+    ("unit_1_1_0_write", 63, "ee6cc2226b8f3d5b872cd26f6832473b7054a2e2c91740f83af9db4a2a780fbc",
+     "- 在上期权重下，分站缺失率恶化对应合并率由8.40%升至10.20%，即 **+1.80个百分点**；"),
+    ("unit_1_1_1_write", 48, "14cbb938d63aff0fa25b6bd4262aa8741f5a92e60bf173b30b99c6add778a1dd",
+     "- **东站：**缺失数由80单减少至24单，但应交数同时由800单缩减至200单，分母收缩得更快，因此缺失率反而由10.00%升至12.00%。"),
+    ("unit_3_1_0_write", 51, "06734f8f9067e9dc8f3d732a2d89e9dbaedf4cd71f5a853b7f08b1b91b291d4b",
+     "东站缺失数从 80 单降至 24 单，但应交数从 800 单降至 200 单，分母下降得更快，因此缺失率反而从 10.00% 升至 12.00%。"),
+)
 
 
 def prose_pairs():
@@ -360,6 +374,90 @@ class PreflightGate(unittest.TestCase):
         self.assertEqual(report["tier_a"], [])
         return report
 
+    def test_p2_direction_regressions(self):
+        replayed = 0
+        for name, line, digest, sentence in P2_DRAFTS:
+            with self.subTest(unit=name):
+                data = re.sub(r"-(?=\d)", "−", STATIONS) if name.startswith("unit_3_") else STATIONS.replace("站点", "组别")
+                report = self.check_clean(data + "\n" + sentence)
+                self.assertEqual(len(report["structure"]["tables"]), 1)
+                if "权重" in sentence:
+                    self.assertIn("scenario_or_counterfactual", report["counts"]["unsupported_reasons"])
+                path = ROOT / "evals/runs/p2-dev-slice/calls" / (name + ".json")
+                if not path.is_file():
+                    continue
+                receipt = json.loads(path.read_bytes())
+                text = receipt["response"]["choices"][0]["message"]["content"]
+                self.assertEqual(sha256(text.encode()).hexdigest(), digest)
+                self.assertIn(sentence, text.splitlines()[line-1])
+                self.check_clean(text)
+                replayed += 1
+                print(f"P2 {name} L{line}: blocked=False, tier_a=[]")
+        print(f"P2 direction: 3 minimal controls, {replayed}/3 local full drafts available and checked")
+
+    def test_local_rate_binding(self):
+        clean = (
+            (STATIONS, "东站缺失率上升，西站缺失率也上升，然而合并缺失率下降。"),
+            (STATIONS, "东站分子减少而分母收缩更快，所以缺失率反而升至12.00%。"),
+            (STATIONS, "合并样本量增加，但缺失率由8.40%降至4.80%，完整率由91.60%升至95.20%。"),
+            (STATIONS, "西站数量增加，完整率从98%降至97%，因此缺失率升至3%。"),
+            (SITES, "East missing rate rose, West missing rate rose, but Combined missing rate fell."),
+            (SITES, "East count fell while the missing rate rose from 10.00% to 12.00%."),
+            (SITES, "West volume increased, however its completeness fell from 98% to 97%."),
+            (SITES, "Combined numerator increased whereas the missing rate fell from 8.4% to 4.8%."),
+        )
+        for data, sentence in clean:
+            with self.subTest(sentence=sentence):
+                report = self.check_clean(data + "\n" + sentence)
+                self.assertNotIn("ambiguous_claim", report["counts"]["unsupported_reasons"])
+        for noun in ("缺失数", "应交数", "样本", "单量", "数量", "分子", "分母"):
+            report = self.check_clean(STATIONS + f"\n东站缺失率与{noun}下降。")
+            self.assertIn("ambiguous_claim", report["counts"]["unsupported_reasons"])
+        for noun in ("count", "volume", "denominator", "numerator"):
+            report = self.check_clean(SITES + f"\nEast missing rate and {noun} fell.")
+            self.assertIn("ambiguous_claim", report["counts"]["unsupported_reasons"])
+        for data, sentence in ((STATIONS.replace("+20.00%", "-20.00%"), "东站缺失率下降。"),
+                               (SITES, "East missing rate rose from 12% to 10%."),
+                               (SITES, "East missing rate did not fall."),
+                               (STATIONS, "东站缺失率没有降至9%。")):
+            self.check_clean(data + "\n" + sentence)
+        print(f"Rate binding: {len(clean)} clean compound claims, 11 ambiguous claims, 0 false blocks")
+
+    def test_scenario_scope(self):
+        markers = ("上期权重", "固定权重", "同权重", "按历史样本权重", "反事实", "模拟", "情景", "假定")
+        sentences = [(STATIONS, f"在{m}下，合并缺失率升至10.20%。") for m in markers]
+        for marker in ("counterfactual", "fixed-weight", "prior weights", "constant-weight",
+                       "weighted scenario", "holding the mix constant"):
+            sentences.append((SITES, f"{marker}, Combined missing rate rose from 8.40% to 10.20%."))
+        for data, sentence in sentences:
+            with self.subTest(sentence=sentence):
+                report = self.check_clean(data + "\n" + sentence)
+                self.assertEqual(report["counts"]["unsupported_reasons"]["scenario_or_counterfactual"], 1)
+        # Scenario-specific thresholds must not establish the actual equality rule.
+        report = self.check_clean(CAPS + "\n假定预算规则为当前不超过上限。乙站超限。")
+        self.assertIn("unclear_boundary", report["counts"]["unsupported_reasons"])
+        print(f"Scenario isolation: {len(sentences)} clean counterfactuals, 0 false blocks")
+
+    def test_direct_reversals_after_splitting(self):
+        cases = (
+            (STATIONS, "东站分母减少，因此缺失率由12.00%降至10.00%。"),
+            (STATIONS, "东站缺失数下降，然而完整率反而由88%升至90%。"),
+            (STATIONS, "东站缺失率上升，而西站缺失率降至1%。"),
+            (STATIONS, "固定权重下合并缺失率升至10.20%。合并缺失率从4.80%升至8.40%。"),
+            (STATIONS, "西站缺失率从3%到2%。"),
+            (SITES, "East volume fell, but its missing rate fell from 12% to 10%."),
+            (SITES, "West completeness rose from 97.00% to 98.00%."),
+            (SITES, "East missing rate rose, whereas Combined missing rate rose."),
+            (SITES, "Combined missing rate went from 4.80% to 8.40%."),
+            (CAPS, "甲站余量为2,000，但超限。"),
+        )
+        for data, sentence in cases:
+            with self.subTest(sentence=sentence):
+                result = verify_draft(data + "\n" + sentence, mode="enforce")
+                self.assertTrue(result["blocked"])
+                self.assertEqual([x["rule"] for x in result["tier_a"]], ["direction_conflict"])
+        print(f"Direct reversals: {len(cases)}/{len(cases)} caught")
+
     def test_mutations(self):
         scores = {f"M{i}": [] for i in range(1, 8)}
 
@@ -423,11 +521,11 @@ class PreflightGate(unittest.TestCase):
         all_cases = [hit for rows in scores.values() for hit in rows]
         for group, rows in [*scores.items(), ("Total", all_cases)]:
             print(f"{group}: {sum(rows)}/{len(rows)} ({sum(rows)/len(rows):.1%})")
-        self.assertGreaterEqual(len(all_cases), 70)
+        self.assertGreaterEqual(len(all_cases), 84)
         self.assertGreaterEqual(100 * sum(all_cases), 95 * len(all_cases))
         for group, hits in scores.items():
-            self.assertGreaterEqual(len(hits), 10)
-            threshold = 100 if group in {"M1", "M4", "M5", "M6"} else 90
+            self.assertGreaterEqual(len(hits), 12)
+            threshold = 100 if group in {"M1", "M2", "M3", "M4", "M5", "M6"} else 90
             self.assertGreaterEqual(100 * sum(hits), threshold * len(hits), group)
 
     def test_archive(self):

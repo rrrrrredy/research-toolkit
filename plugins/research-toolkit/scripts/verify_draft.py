@@ -29,12 +29,12 @@ REFERENCE = re.compile(r"\[((?:S|CP)\d+)\](?!\(|:)")
 TOTAL = {"合计", "总计", "total", "sum"}
 NON_ADDITIVE = re.compile(r"率|比例|占比|均值|平均|人均|增速|增长|同比|环比|单价|指数|倍数|年份|编号|中位数|"
                           r"\b(?:rate|ratio|mean|average|avg|growth|percent\w*|index|per|price|median|year|id)\b")
-UNITS = r"个百分点|百分點|percentage points?|pp|%|亿美元|万美元|美元|亿元|万元|元|万人|人|件|台|吨|kg|usd|cny|万|亿"
+UNITS = r"个百分点|百分点|百分點|percentage points?|pp|%|亿美元|万美元|美元|亿元|万元|元|万人|人|件|台|吨|kg|usd|cny|万|亿"
 HEADER_UNIT = re.compile(rf"(?:\s*\(|\s+|(?<=[\u4e00-\u9fff])|(?=%))({UNITS})\)?$")
 NUMBER = re.compile(rf"([+$¥-]{{0,2}})((?:[0-9]{{1,3}}(?:,[0-9]{{3}})+|[0-9]+)(?:\.[0-9]+)?)\s*({UNITS})?")
 RANGE = re.compile(r"\d\s*(?:%|万元|亿元|元)?\s*(?:[-–—~至到]|\.\.)\s*[+-]?\d")
 APPROX = re.compile(r"^(?:大?约|近|[~≈<>≤≥]|about\b|approx\b)")
-UNIT_NAMES = {"个百分点": "pp", "百分點": "pp", "percentage points": "pp", "percentage point": "pp",
+UNIT_NAMES = {"个百分点": "pp", "百分点": "pp", "百分點": "pp", "percentage points": "pp", "percentage point": "pp",
               "$": "usd", "美元": "usd", "¥": "元", "cny": "元"}
 METRIC = re.compile(r"缺失率|完整率|missing(?:ness)? rate|completeness(?: rate)?|completion rate")
 CAP = {"cap", "limit", "budget", "budget cap", "上限", "预算上限", "限额", "预算"}
@@ -57,7 +57,7 @@ def normalize(text):
 
 def heading(raw):
     name = normalize(raw)
-    if name in {"pp", "%", "个百分点"}:
+    if name in {"pp", "%", "个百分点", "百分点", "百分點"}:
         unit = UNIT_NAMES.get(name, name)
         return unit, unit
     match = HEADER_UNIT.search(name)
@@ -306,12 +306,22 @@ LIMIT_VERDICT = re.compile(
     r"|(?P<over>超限|超出上限|超过上限|超标|超预算|超出预算|(?:余量|差额|额度|预算|资金)不足|"
     r"[不非]合规|(?:未|不|没有)通过|"
     r"\b(?:over (?:budget|the cap)|exceeds? (?:the )?(?:cap|limit|budget)|insufficient headroom|fails?)\b)")
-DIRECTIONS = re.compile(r"上升|增加|升高|提高|上涨|下降|降低|减少|下跌|改善|好转|恶化|"
+DIRECTIONS = re.compile(r"上升|增加|升高|提高|上涨|升至|增至|下降|降低|减少|下跌|降至|减至|改善|好转|恶化|"
                         r"\b(?:rose|fell|increased|decreased|improved|worsened)\b")
+QUANTITY = re.compile(r"缺失数|应交数|分母|分子|样本|单量|数量|件数|人数|总数|"
+                      r"\b(?:counts?|denominators?|numerators?|volumes?|samples?)\b")
+SCENARIO = re.compile(r"(?:上期|固定|同|不变)\s*权重|按[^按]*权重|反事实|模拟|情景|假定|假设|"
+                      r"\b(?:counterfactual|(?:fixed|prior|constant)[- ]weights?|(?:weighted )?scenarios?|"
+                      r"holding\b.*?\bconstant|assuming|simulated)\b")
+RATE_STEP = re.compile(r"(?:由|从|(?:went\s+)?from\b)\s*(\d+(?:\.\d+)?)\s*%\s*"
+                       r"(?:(?:上升|下降|增加|减少|升|降|增|减)?(?:至|到)|to\b)\s*(\d+(?:\.\d+)?)\s*%")
+RATE_PREFIX = re.compile(r"^(?:(?:反而|也|则|已|均|却|仍|实际|仅|also\b|instead\b|actually\b)\s*)*")
 INCLUSIVE = re.compile(r"<=|≤|不超过|不得超过|至多|含等号|含上限|\b(?:at most|no more than|inclusive)\b")
 UNCERTAIN = re.compile(r"假设|如果|可能|或许|若|预计|能否|是否|不能|并非|未必|一旦|[?？]|"
                        r"\b(?:if|may|might|would|could|not|unless|possibly)\b")
-CLAUSES = re.compile(r"[。；;！!\n]|(?<!\d)\.|\.(?!\d)")
+SENTENCES = re.compile(r"[。；;！!\n]|(?<!\d)\.|\.(?!\d)")
+# normalize() folds the full-width comma. Keep thousands separators and the adverb 反而 intact.
+CLAUSES = re.compile(r"(?<!\d),|,(?!\d{3}(?!\d))|但|然而|(?<!反)而|因此|所以|\b(?:whereas|while|but|however)\b")
 
 
 def verdict(clause, subject, obj):
@@ -323,11 +333,25 @@ def verdict(clause, subject, obj):
         if obj and clause.replace(obj, "").strip(" :") in ("不足", "仍不足"):
             directions.add(-1)
     else:
-        for word in DIRECTIONS.findall(clause):
+        mentions = list(METRIC.finditer(clause))
+        if len(mentions) != 1 or QUANTITY.search(clause):
+            return None
+        # Read only a predicate attached to this rate, never a verb elsewhere in the sentence.
+        tail = RATE_PREFIX.sub("", clause[mentions[0].end():].strip(" :*"))
+        verb = DIRECTIONS.match(tail)
+        transition = RATE_STEP.match(tail[verb.end():].lstrip() if verb else tail)
+        if not verb and not transition:
+            return None
+        if transition:
+            before, after = map(Decimal, transition.groups())
+            if before == after:
+                return None
+            directions.add(1 if after > before else -1)
+        for word in DIRECTIONS.findall(tail):
             if word in ("改善", "好转", "improved", "恶化", "worsened"):
                 up = (subject == "complete") == (word in ("改善", "好转", "improved"))
             else:
-                up = word in ("上升", "增加", "升高", "提高", "上涨", "rose", "increased")
+                up = word in ("上升", "增加", "升高", "提高", "上涨", "升至", "增至", "rose", "increased")
             directions.add(1 if up else -1)
     return directions.pop() if len(directions) == 1 else None
 
@@ -337,30 +361,75 @@ def direction_checks(prose, facts, findings, skipped):
         return
     objects = {obj: re.compile(r"(?<![a-z0-9_])" + re.escape(obj) + r"(?![a-z0-9_])")
                for obj, _ in facts if obj}
-    clauses = [(line, clause) for line, raw in enumerate(prose, 1)
-               if "|" not in raw and not raw.lstrip().startswith("#")
-               for clause in CLAUSES.split(normalize(raw)) if clause]
+    has_limits = any(subject == "headroom" for _, subject in facts)
 
-    def named_objects(clause):
-        return {obj for obj, pattern in objects.items() if pattern.search(clause)}
+    def named_objects(text):
+        return {obj for obj, pattern in objects.items() if pattern.search(text)}
 
-    inclusive = [named_objects(clause) for _, clause in clauses
-                 if INCLUSIVE.search(clause) and not METRIC.search(clause) and not UNCERTAIN.search(clause)
-                 and re.search(r"上限|预算|限额|规则|cap\b|budget|limit|rule", clause)]
-    for line, clause in clauses:
-        if not (LIMIT_VERDICT.search(clause) or DIRECTIONS.search(clause) or "不足" in clause):
+    inclusive, claims = [], []
+    for line, raw in enumerate(prose, 1):
+        if not raw or "|" in raw or raw.lstrip().startswith("#"):
             continue
-        named = named_objects(clause)
-        subjects = {metric(m) for m in METRIC.findall(clause)} or {"headroom"}
-        for subject in subjects:
-            candidates = [entry for obj in named or {""} for entry in facts.get((obj, subject), ())]
+        for sentence in SENTENCES.split(normalize(raw)):
+            if not sentence:
+                continue
+            # Qualifiers can precede the subject by a comma or follow the claim.
+            if SCENARIO.search(sentence):
+                scope = named_objects(sentence)
+                tables = {entry["table_index"] for (obj, _), rows in facts.items()
+                          if not scope or obj in scope for entry in rows}
+                for index in sorted(tables):
+                    skipped.append(dict(reason="scenario_or_counterfactual", table_index=index, line=line))
+                continue
+            # Only resolve objects and split clauses for a claim the tables can address.
+            rate = METRIC.search(sentence)
+            threshold = has_limits and INCLUSIVE.search(sentence)
+            if not (rate or threshold or (has_limits and (
+                    "不足" in sentence or "通过" in sentence or "合规" in sentence or LIMIT_VERDICT.search(sentence)))):
+                continue
+            uncertain = bool(UNCERTAIN.search(sentence))
+            if (threshold and not uncertain and not rate
+                    and re.search(r"上限|预算|限额|规则|cap\b|budget|limit|rule", sentence)):
+                inclusive.append(named_objects(sentence))
+
+            owners = set()
+            for part in CLAUSES.split(sentence):
+                clause = part.strip(" *:")
+                if not clause:
+                    continue
+                named = named_objects(clause)
+                if named:
+                    owners = named
+                elif owners:
+                    # Carry an omitted subject only for an explicit continuation within this sentence.
+                    rest = re.sub(r"^(?:其|该站|本站|the\b|its\b)\s*", "", clause)
+                    if METRIC.match(rest) or LIMIT_VERDICT.match(rest):
+                        named = owners
+                subjects = {metric(m) for m in METRIC.findall(clause)}
+                if subjects:
+                    if not (DIRECTIONS.search(clause) or RATE_STEP.search(clause)):
+                        continue
+                elif has_limits and (LIMIT_VERDICT.search(clause) or "不足" in clause):
+                    subjects = {"headroom"}
+                else:
+                    continue
+                claims.append((line, clause, named, subjects, uncertain))
+
+    for line, clause, named, subjects, uncertain in claims:
+        for subject in sorted(subjects):
+            candidates = [entry for obj in sorted(named or {""}) for entry in facts.get((obj, subject), ())]
             if not candidates:
                 continue
             entry = candidates[0]
             obj = normalize(entry["object"])
             decision = verdict(clause, subject, obj)
-            if (len(candidates) != 1 or len(subjects) != 1 or len(named) > 1 or decision is None
-                    or UNCERTAIN.search(clause) or re.search(r"(?:未|不|没有)(?:下降|上升|改善|提高|恶化)", clause)):
+            # Percentage points and relative change can describe the same row. Compare signs only.
+            if subject != "headroom" and len(candidates) > 1:
+                evidence = {(c["table_index"], c["table_line"], Decimal(c["observed"]).compare(0))
+                            for c in candidates}
+                if len(evidence) == 1:
+                    candidates = [entry]
+            if len(candidates) != 1 or len(subjects) != 1 or len(named) > 1 or decision is None or uncertain:
                 skipped.append(dict(reason="ambiguous_claim", table_index=entry["table_index"], line=line))
                 continue
             value = Decimal(entry["observed"])
