@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 
 import host_review as native
+from delivery_overlay import delivery_target
 from research_guidance import normalize_language
 from research_routes import brief_missing, material_path, protected_material, standard_paths
 from task_reading import reading_view
@@ -430,17 +431,29 @@ def finish(root, progress, artifact, message):
     plan = progress["review_plan"]
     archive = receipt_path(plan)
     archived_message = native.run_prefix(plan["input_version"]) + "/delivery-message.md"
-    if safe_path(root, archive).exists() and load(root, archive) != receipt:
+    original = delivery_target(root, archived_message)
+    if ((original.exists() and original.read_bytes() != message.encode("utf-8"))
+            or (delivery_target(root, archive).exists() and load(root, archive) != receipt)):
         raise ValueError("This version is already sealed with its original delivery message.")
+    for name in ("delivery_message.md", "state/final_delivery.json", "state/progress.json"):
+        delivery_target(root, name)
     native.checked_files(root, plan)
     terminal = {**progress, "stage": "final", "status": "complete", "next_action": "Delivered.", "open_issues": []}
     # The archive above binds the requested message. Revalidate a sealed replay in place.
-    result = delivery_check(root, progress, artifact) if progress == terminal else None
-    if not result or not result["ok"]:
-        save_text(root, archived_message, message, newline="")
+    if progress.get("stage") == "final" and progress.get("status") == "complete":
+        result = delivery_check(root, progress, artifact)
+    else:
+        if not original.exists():
+            save_text(root, archived_message, message, newline="")
         native.frozen(root, archive, receipt)
         save_text(root, "delivery_message.md", message, newline="")
         save(root, "state/final_delivery.json", receipt)
+        # Verify the complete durable candidate while its public state is still nonterminal.
+        result = delivery_check(root, terminal, artifact)
+        if not result["ok"]:
+            return {"completed": False, "delivery_check": result}
+        if load(root, "state/progress.json") != progress:
+            raise ValueError("Task state changed during standard delivery.")
         save(root, "state/progress.json", terminal)
         result = delivery_check(root, load(root, "state/progress.json"), artifact)
     return {"completed": result["ok"], "artifact": str(safe_path(root, artifact)),

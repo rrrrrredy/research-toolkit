@@ -4,7 +4,7 @@ import csv
 import json
 import re
 from check_delivery import inspect_csv_text, inspect_jsonl_text, reading_evidence_target, sha256_file
-from task_snapshot import current_snapshot, file_value, read_bytes, read_text
+from task_snapshot import current_snapshot, exists, file_value, read_bytes, read_text
 
 REGISTRIES = {"sources": ("data/source_registry.csv", "source_id"),
               "claims": ("data/claims_registry.csv", "claim_id"),
@@ -79,7 +79,7 @@ def _input_digest(path, name):
         return sha256_file(path)
     _, kind, identity = name.split(':', 2)
     only = None if kind == "requirements" and (identity == "effective" or identity.startswith("effective@")) else identity
-    rows = rows_from(read_bytes(path) if path.exists() else b'', kind, only=only)
+    rows = rows_from(read_bytes(path) if exists(path) else b'', kind, only=only)
     if kind == 'requirements':
         # Fulfilment is not applicability. A completed comparison or audience
         # requirement remains binding; retiring/replacing it changes this input.

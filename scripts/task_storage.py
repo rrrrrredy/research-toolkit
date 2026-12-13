@@ -10,7 +10,7 @@ import re
 import shutil
 import tempfile
 
-from task_snapshot import current_snapshot, file_value, invalidate_path
+from task_snapshot import current_snapshot, file_value, invalidate_path, open_binary, read_text, require_writable
 
 
 def nonempty(value):
@@ -59,7 +59,7 @@ def raw_sha256(path):
 
 def _raw_sha256(path):
     checksum = hashlib.sha256()
-    with path.open("rb") as stream:
+    with open_binary(path) as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             checksum.update(chunk)
     return checksum.hexdigest()
@@ -98,7 +98,7 @@ def load(root, name):
 
 def _load(path, name):
     try:
-        value = json.loads(path.read_text(encoding='utf-8'))
+        value = json.loads(read_text(path))
     except json.JSONDecodeError as exc:
         raise ValueError(f'{name}: invalid JSON at line {exc.lineno}, column {exc.colno}. Preserve the file and recover its saved version.') from None
     if name == 'state/progress.json':
@@ -128,6 +128,7 @@ def save(root, name, data):
 
 
 def write_bytes(root, path, data):
+    require_writable(root)
     try:
         path.write_bytes(data)
     finally:
@@ -135,6 +136,7 @@ def write_bytes(root, path, data):
 
 
 def save_text(root, name, content, *, newline=None):
+    require_writable(root)
     path = safe_path(root, name)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = None

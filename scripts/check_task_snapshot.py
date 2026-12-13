@@ -342,7 +342,8 @@ class SnapshotTests(unittest.TestCase):
             self.assertTrue(0 < counts["csv_parses"] < csv, name)
             self.assertTrue(0 < counts["sha256_file"] < hashes, name)
             print(f"B.{name} csv_parses={counts['csv_parses']} sha256_file={counts['sha256_file']}")
-        self.assertEqual(report["metrics"]["operations"]["finish"]["copytree_roots"], 1)
+        for key in ("copytree_roots", "copytree", "copied_bytes"):
+            self.assertEqual(report["metrics"]["operations"]["finish"][key], 0, key)
         print(f"Fixture B finish_ms={report['finish_ms']} (time is diagnostic only)")
 
 

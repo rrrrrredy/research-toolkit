@@ -11,7 +11,7 @@ import shutil
 from check_delivery import (inspect_csv_text, inspect_jsonl_text, length_constraint_errors, sha256_file,
                             has_evidence, REQUIREMENT_DECISION_STATUSES, READING_REQUIREMENTS)
 from run_observation import now, record_event
-from task_snapshot import invalidate_path, read_bytes
+from task_snapshot import invalidate_path, read_bytes, require_writable
 from task_storage import write_bytes
 
 SCHEMAS = {
@@ -158,6 +158,7 @@ def merge_records(root, kind, incoming, replace):
 def save_records(root, sources=None, claims=None, requirements=None, draft=None, replace=None, brief=None):
     from task_storage import safe_path, load
     from research_guidance import BRIEF_FIELDS
+    require_writable(root)
     draft_only = draft is not None and all(value is None for value in (sources, claims, requirements, replace, brief))
     stamp, operation_id = now(), uuid.uuid4().hex
     event = {"operation": "save", "operation_id": operation_id, "started_at": stamp}

@@ -7,19 +7,17 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
-import tempfile
-from contextlib import ExitStack
 from functools import wraps
 
 import cli_spec
+from delivery_overlay import delivery_target, json_bytes, original_hashes, overlay_context, text_bytes
 from draft_prose import PRIVATE_CITATION, prose_lines, repeated_paragraphs, without_inline_code
 from task_lock import task_lock
 from task_snapshot import read_text
 from run_observation import now, record_event
 from task_context import (current_work, runtime_identity, require_current_artifact,
                           task_inputs, source_inputs, prepare_work)
-from task_storage import nonempty, safe_path, load, save, save_text, task_root, file_io_path
+from task_storage import nonempty, safe_path, load, save, save_text, task_root
 from research_guidance import BRIEF_FIELDS, BRIEF_FIELDS_ZH, STAGE_FILES, normalize_language, guidance, method_index
 from research_routes import brief_missing, routing_view, select_route, standard_work
 
@@ -60,13 +58,17 @@ def task_operation(function):
     return locked
 
 
-def append_row(root, row):
+def _appended_review(root, row):
     # Keep snapshots parseable even if interrupted during a configured commit.
     path = safe_path(root, "logs/review.jsonl")
     previous = path.read_bytes().decode("utf-8") if path.exists() else ""
     if previous and not previous.endswith("\n"):
         previous += "\n"
-    save_text(root, "logs/review.jsonl", previous + json.dumps(row, ensure_ascii=False) + "\n", newline="")
+    return previous + json.dumps(row, ensure_ascii=False) + "\n"
+
+
+def append_row(root, row):
+    save_text(root, "logs/review.jsonl", _appended_review(root, row), newline="")
 
 
 def rows_for(root):
@@ -615,102 +617,104 @@ def finish_recorded(workspace, task, message, artifact):
     require_current_artifact(progress, artifact)
     if progress.get("review_plan", {}).get("purpose") != "report_delivery":
         raise ValueError("Report delivery needs report_delivery reviews. Evaluations end with their review result.")
+    if not nonempty(message):
+        raise ValueError("Provide the intended user-visible delivery message.")
+
+    try:
+        result, pending = _prepare_delivery(root, progress, artifact, message)
+    except (ValueError, OSError, KeyError, TypeError) as exc:
+        return {"completed": False, "error": str(exc)}
+    if not pending:
+        return result
+    # Each replacement is atomic. Only the last one makes the candidate terminal.
+    for name, data in pending.items():
+        save_text(root, name, data.decode("utf-8"), newline="")
+    return result
+
+
+def _prepare_delivery(root, progress, artifact, message):
     measure = progress.get("route") == "deep"
     length_checks, length_errors = inspect_length_constraints(root, artifact, measure_pending=measure)
     if length_errors:
-        return {"completed": False, "errors": length_errors, "length_checks": length_checks}
-    try:
-        reviewed_files = checked_review_files(root, progress, artifact)
-    except (ValueError, OSError, UnicodeError) as exc:
-        return {"completed": False, "error": str(exc)}
+        return {"completed": False, "errors": length_errors, "length_checks": length_checks}, None
+    reviewed_files = checked_review_files(root, progress, artifact)
     outcome = completion(root, progress, artifact)
     if not outcome["ok"]:
-        return {"completed": False, "review_check": outcome}
-    if not nonempty(message):
-        raise ValueError("Provide the intended user-visible delivery message.")
-    # Validate a temporary candidate; persistent state is never marked final on a failed check.
-    candidate_parent = str(file_io_path(workspace))
-    with tempfile.TemporaryDirectory(prefix="research-delivery-", dir=candidate_parent) as tmp, ExitStack() as locks:
-        candidate = Path(tmp)/"task"
-        shutil.copytree(root, candidate, symlinks=True)
-        # The copy has different inodes. Validate it under its own independent lock.
-        locks.enter_context(task_lock(candidate))
-        requirement_name = "state/requirements.jsonl"
-        requirement_hash = sha256_file(safe_path(candidate, requirement_name)) if measure else None
-        measured_requirements = None
-        measured = {row["requirement_id"]: row for row in length_checks if measure and row["bounds_met"]
-                    and row["status"] in {"pending", "open", "in_progress"}}
+        return {"completed": False, "review_check": outcome}, None
+
+    required = list(dict.fromkeys([artifact, *REQUIRED_HASH_INPUTS, *sorted(reviewed_files)]))
+    before = original_hashes(root, [*required, *OPTIONAL_HASH_INPUTS, "state/final_delivery.json",
+                                   "logs/activity.jsonl"])
+    required.extend(name for name in OPTIONAL_HASH_INPUTS if before[name] is not None and name not in required)
+    requirement_name = "state/requirements.jsonl"
+    if measure and before[requirement_name] is None:
+        return {"completed": False, "error": "The deep delivery requirements file is missing."}, None
+    measured = {row["requirement_id"]: row for row in length_checks if measure and row["bounds_met"]
+                and row["status"] in {"pending", "open", "in_progress"}}
+    terminal = {**progress, "stage": "final", "status": "complete", "next_action": "Delivered.", "open_issues": []}
+    with overlay_context(root, {}) as view:
         if measured:
-            requirements, errors = inspect_jsonl(safe_path(candidate, requirement_name), "Requirement")
+            requirements, errors = inspect_jsonl(safe_path(root, requirement_name), "Requirement")
             if errors:
-                return {"completed": False, "errors": errors}
+                return {"completed": False, "errors": errors}, None
             for row in requirements:
                 check = measured.get(row.get("requirement_id", row.get("id")))
                 if check is not None:
                     row.update(status="satisfied",
                                evidence=f"{artifact}: {check['actual']} {check['unit']} over whole_artifact.")
-            measured_requirements = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in requirements)
-            save_text(candidate, requirement_name, measured_requirements)
-            length_checks, length_errors = inspect_length_constraints(candidate, artifact)
+            view.stage(requirement_name, text_bytes("".join(json.dumps(row, ensure_ascii=False) + "\n"
+                                                           for row in requirements)))
+            length_checks, length_errors = inspect_length_constraints(root, artifact)
             if length_errors:
-                return {"completed": False, "errors": length_errors, "length_checks": length_checks}
-        try:
-            checked_review_files(candidate, progress, artifact)
-        except (ValueError, OSError, UnicodeError) as exc:
-            return {"completed": False, "error": str(exc)}
-        review_log_hash = sha256_file(safe_path(candidate, "logs/review.jsonl"))
-        if progress["review_plan"].get("audit_required") is False and progress["review_plan"].get("contract_version") != 4:
-            history = rows_for(candidate)
+                return {"completed": False, "errors": length_errors, "length_checks": length_checks}, None
+
+        checked_review_files(root, progress, artifact)
+        plan = progress["review_plan"]
+        if plan.get("audit_required") is False and plan.get("contract_version") != 4:
+            history = rows_for(root)
             attempts = {r.get("attempt_id"): r for r in history if r.get("record_type") == "model_review"}
             selected = {sid: attempts[aid] for sid, aid in outcome["selected_attempts"].items()}
-            original_summary = content_review_summary(selected, [], progress["review_plan"]["artifact_sha256"])
+            original_summary = content_review_summary(selected, [], plan["artifact_sha256"])
             latest_global = next((r for r in reversed(history) if r.get("scope") == "global_final_delivery"), None)
             # Only reconcile this executor's own raw-review summary. Never clear an unrelated later blocker.
             if latest_global == original_summary:
-                summary = content_review_summary(selected, history, progress["review_plan"]["artifact_sha256"])
+                summary = content_review_summary(selected, history, plan["artifact_sha256"])
                 if summary != original_summary:
                     summary["basis"] = "Content reviews with evidenced no-change decisions; original verdicts retained."
-                    append_row(candidate, summary)
-        terminal = {**progress, "stage": "final", "status": "complete", "next_action": "Delivered.", "open_issues": []}
-        save(candidate, "state/progress.json", terminal)
-        save_text(candidate, "delivery_message.md", message)
-        required = list(dict.fromkeys([artifact, *REQUIRED_HASH_INPUTS, *sorted(reviewed_files),
-                                      *[p for p in OPTIONAL_HASH_INPUTS if safe_path(candidate, p).exists()]]))
+                    view.stage("logs/review.jsonl", _appended_review(root, summary).encode("utf-8"))
+
+        view.stage("state/progress.json", json_bytes(terminal))
+        view.stage("delivery_message.md", text_bytes(message))
         receipt = {"schema_version": 1, "status": "pass", "scope": "global_final_delivery",
                    **({"length_checks": length_checks} if length_checks else {}),
                    "artifact": artifact, "open_issues": [],
                    "accepted_limitations": progress.get("accepted_limitations", []),
-                   "reviewer": progress["review_plan"].get("reviewer", "independent"),
-                   "review_strength": progress["review_plan"].get("review_strength", "independent"),
-                   "artifacts": {p: sha256_file(safe_path(candidate, p)) for p in required}}
-        save(candidate, "state/final_delivery.json", receipt)
-        result = evaluate_delivery(candidate, artifact=artifact)
+                   "reviewer": plan.get("reviewer", "independent"),
+                   "review_strength": plan.get("review_strength", "independent"),
+                   "artifacts": {p: sha256_file(safe_path(root, p)) for p in required}}
+        view.stage("state/final_delivery.json", json_bytes(receipt))
+        result = evaluate_delivery(root, artifact=artifact)
         if not result["ok"]:
-            return {"completed": False, "delivery_check": result}
-        # Do not publish a candidate after concurrent changes to its inputs.
-        for p in required:
-            if p in {"state/progress.json", "delivery_message.md"}:
-                continue
-            expected = (review_log_hash if p == "logs/review.jsonl" else requirement_hash
-                        if p == requirement_name and measured_requirements is not None else receipt["artifacts"][p])
-            if sha256_file(safe_path(root, p)) != expected:
-                return {"completed": False, "error": "Task inputs changed during delivery verification."}
-        if load(root, "state/progress.json") != progress:
-            return {"completed": False, "error": "Task state changed during delivery verification."}
-        if receipt["artifacts"]["logs/review.jsonl"] != review_log_hash:
-            save_text(root, "logs/review.jsonl", safe_path(candidate, "logs/review.jsonl").read_text(encoding="utf-8"))
-        if measured_requirements is not None:
-            save_text(root, requirement_name, measured_requirements)
-        # A replay of an already sealed delivery must not replace the original files.
-        # Compare only after all candidate and concurrent-change checks have passed.
-        if progress != terminal or not all(
-                safe_path(root, name).is_file() and safe_path(root, name).read_bytes() == (candidate / name).read_bytes()
-                for name in ("delivery_message.md", "state/final_delivery.json", "state/progress.json")):
-            save_text(root, "delivery_message.md", message)
-            save(root, "state/final_delivery.json", receipt)
-            save(root, "state/progress.json", terminal)
+            return {"completed": False, "delivery_check": result}, None
+        pending = view.pending()
+
+    # Check the real originals again outside the overlay. Raw hashes also catch
+    # changes masked by LF normalization, including inputs the candidate replaces.
+    if load(root, "state/progress.json") != progress:
+        return {"completed": False, "error": "Task state changed during delivery verification."}, None
+    if original_hashes(root, before) != before or any(
+            sha256_file(safe_path(root, p)) != receipt["artifacts"][p] for p in required if p not in pending):
+        return {"completed": False, "error": "Task inputs changed during delivery verification."}, None
+    # Recheck transitive dependencies such as Contract 4 calculation materials.
+    if checked_review_files(root, progress, artifact) != reviewed_files:
+        return {"completed": False, "error": "Reviewed files changed during delivery verification."}, None
+    targets = {name: delivery_target(root, name) for name in pending}
+    if progress.get("stage") == "final" and progress.get("status") == "complete":
+        if not all(path.is_file() and path.read_bytes() == pending[name] for name, path in targets.items()):
+            return {"completed": False, "error": "The sealed delivery differs from the requested candidate."}, None
+        pending = None
     return {"completed": True, "artifact": str(safe_path(root, artifact)),
-            "delivery_check": result, "message": message}
+            "delivery_check": result, "message": message}, pending
 
 
 def workspace_default() -> Path:

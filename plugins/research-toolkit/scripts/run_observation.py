@@ -61,8 +61,9 @@ def capture_usage(capture):
 
 
 def record_event(root, event):
-    from task_snapshot import invalidate_path
+    from task_snapshot import invalidate_path, require_writable
     from task_storage import safe_path
+    require_writable(root)
     path = safe_path(root, "logs/activity.jsonl")
     path.parent.mkdir(parents=True, exist_ok=True)
     try:

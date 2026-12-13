@@ -6,6 +6,7 @@ import hashlib
 import json
 
 import host_review as native
+from delivery_overlay import delivery_target
 from research_guidance import normalize_language
 from task_reading import reading_view
 from task_storage import digest, load, nonempty, parse_json_object, raw_sha256, safe_path, save, save_text
@@ -152,8 +153,17 @@ def review_opinion(root, progress, evidence_paths, artifact, revision, include_a
     if host_result is not None:
         if not isinstance(host_result, dict) or host_result.get("slot_id") != SLOT["slot_id"]:
             raise ValueError("host_result.slot_id must identify the independent opinion assignment.")
-        native.accept_result(root, progress, plan, SLOT, request, ref, host_result, selected)
-        selected = native.selected_results(root, plan)
+        previous = selected.get(SLOT["slot_id"])
+        if previous:
+            # A crash can follow result ingestion. Resume only the very same
+            # execution and original bytes, never admit a replacement judgment.
+            if (previous["execution_id"] != host_result.get("host_task") or any(
+                    safe_path(root, host_result.get(key + "_path")).read_bytes()
+                    != safe_path(root, previous[key]["path"]).read_bytes() for key in ("response", "execution"))):
+                raise ValueError("The completed independent opinion cannot be replaced.")
+        else:
+            native.accept_result(root, progress, plan, SLOT, request, ref, host_result, selected)
+            selected = native.selected_results(root, plan)
     result = {"task_directory": str(root), "scope": "review_only", "input_version": version,
               "completed": False, "delivery_ready": False, "reviews_complete": bool(selected)}
     if not selected:
@@ -164,19 +174,26 @@ def review_opinion(root, progress, evidence_paths, artifact, revision, include_a
 
     text, receipt = checked_opinion(root, progress, plan)
     name = opinion_path(plan)
-    target = safe_path(root, name)
+    target = delivery_target(root, name)
+    archive = delivery_target(root, receipt_path(plan))
+    delivery_target(root, "state/progress.json")
+    if archive.exists() and load(root, receipt_path(plan)) != receipt:
+        raise ValueError("The sealed independent opinion receipt changed.")
+    sealed = progress.get("stage") == "final" and progress.get("status") == "complete"
     if target.exists():
         if raw_sha256(target) != receipt["opinion"]["sha256"]:
             raise ValueError("The sealed independent opinion changed. Restore its original bytes.")
-    else:
+    elif not sealed:
         save_text(root, name, text, newline="")
-    native.frozen(root, receipt_path(plan), receipt)
-    native.checked_files(root, plan)
-    terminal = {**progress, "stage": "final", "status": "complete", "open_issues": [],
-                "next_action": "Deliver the sealed independent opinion verbatim."}
-    if terminal != progress:
+    if not sealed:
+        terminal = {**progress, "stage": "final", "status": "complete", "open_issues": [],
+                    "next_action": "Deliver the sealed independent opinion verbatim."}
+        native.frozen(root, receipt_path(plan), receipt)
+        candidate = delivery_check(root, terminal)
+        if not candidate["ok"] or load(root, "state/progress.json") != progress:
+            raise ValueError("Independent opinion or task inputs changed during publication.")
         save(root, "state/progress.json", terminal)
-    check = delivery_check(root, terminal)
+    check = delivery_check(root, load(root, "state/progress.json"))
     return {**result, "completed": check["ok"], "action_required": None, "assignments": [],
             **({k: check[k] for k in ("artifact", "opinion_ref", "verdict", "receipt")} if check["ok"] else {}),
             "delivery_check": check, **({"submission_recorded": True} if host_result is not None else {})}

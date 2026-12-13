@@ -1042,12 +1042,15 @@ class WorkflowTests(unittest.TestCase):
 
     def test_source_changed_while_preparing_delivery_is_not_sealed(self):
         self.review(SyntheticRunner())
-        copytree = workflow.shutil.copytree
-        def changing_copy(source, target, *args, **kwargs):
+        evaluate = workflow.evaluate_delivery
+        def changing_candidate(*args, **kwargs):
+            result = evaluate(*args, **kwargs)
+            self.assertTrue(result["ok"], result)
             (self.root/"source.md").write_text("Changed while preparing the snapshot.", encoding="utf-8")
-            return copytree(source, target, *args, **kwargs)
-        with patch.object(workflow.shutil, "copytree", side_effect=changing_copy):
+            return result
+        with patch.object(workflow, "evaluate_delivery", side_effect=changing_candidate) as candidate:
             result = legacy_finish(self.workspace, "case", "The final report is complete.")
+        candidate.assert_called_once()
         self.assertFalse(result["completed"], result)
         self.assertFalse((self.root/"state/final_delivery.json").exists())
 

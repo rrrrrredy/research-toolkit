@@ -16,11 +16,16 @@ from check_review_completion import content_review_rows, inspect_review_completi
 
 try:
     import task_snapshot
+    from task_snapshot import exists, is_file, open_binary
 except ModuleNotFoundError as exc:
     # The standalone offline checker is also distributed as a two-script pair.
     if exc.name != "task_snapshot":
         raise
     task_snapshot = None
+    exists, is_file = Path.exists, Path.is_file
+
+    def open_binary(path):
+        return path.open("rb")
 
 
 CANONICAL_STAGES = {"brief", "collect", "analyze", "draft", "review", "revise", "final"}
@@ -125,7 +130,7 @@ REVIEW_ISSUE_KEYS = {
 
 
 def read_text(path: Path) -> str:
-    if not path.exists():
+    if not exists(path):
         return ""
     if task_snapshot:
         return task_snapshot.read_text(path)
@@ -133,10 +138,10 @@ def read_text(path: Path) -> str:
 
 
 def read_json_or_none(path: Path) -> Any | None:
-    if not path.exists():
+    if not exists(path):
         return None
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(read_text(path))
     except (json.JSONDecodeError, OSError, UnicodeError):
         return None
 
@@ -260,10 +265,10 @@ def inspect_reading_evidence(root: Path, value: Any, *, local_path=False) -> lis
     if target is None:
         return []
     path = resolve_inside(root, target.replace("\\", "/"))
-    if path is None or not path.is_file():
+    if path is None or not is_file(path):
         return [f"Local reading evidence is missing, not a file, or outside the task: {target}"]
     try:
-        with path.open("rb") as stream:
+        with open_binary(path) as stream:
             populated = any(chunk.strip() for chunk in iter(lambda: stream.read(65536), b""))
     except OSError:
         return [f"Local reading evidence is unreadable: {target}"]
@@ -328,7 +333,7 @@ def inspect_requirements(
 
     findings: list[str] = []
     accepted_limitations: list[str] = []
-    if not path.exists():
+    if not exists(path):
         return findings, accepted_limitations
 
     rows, parse_findings = parsed_records if parsed_records is not None else inspect_jsonl(path, "Requirement")
@@ -403,9 +408,9 @@ def inspect_length_constraints(root: Path, artifact: str, *, parsed_records=None
         return [], errors
     path = resolve_inside(root, artifact)
     try:
-        if path is None or not path.is_file():
+        if path is None or not is_file(path):
             raise ValueError("Report path must name a file inside the task.")
-        report = path.read_text(encoding="utf-8")
+        report = read_text(path)
     except (OSError, ValueError) as exc:
         return [], [*errors, f"Cannot measure report length: {exc}"]
     counts = {"whitespace_words": len(report.split()),
@@ -567,7 +572,7 @@ def _sha256_file(path):
     digest = hashlib.sha256()
     canonical_text = path.suffix.lower() in CANONICAL_TEXT_HASH_SUFFIXES
     pending_cr = b""
-    with path.open("rb") as f:
+    with open_binary(path) as f:
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
             if not canonical_text:
                 digest.update(chunk)
@@ -797,7 +802,7 @@ def evaluate_delivery(
     for label, path in (("delivery message", message_path), ("receipt", receipt_path), ("artifact", artifact_path)):
         if path is None:
             add("invalid_delivery_path", f"The {label} path must stay inside the task directory.")
-    message_exists = message_path is not None and message_path.is_file()
+    message_exists = message_path is not None and is_file(message_path)
     try:
         message = read_text(message_path) if message_exists else ""
     except (OSError, UnicodeError):
@@ -840,7 +845,7 @@ def evaluate_delivery(
         for finding in requirement_findings:
             add("unresolved_required_corrections", finding)
 
-    receipt_exists = receipt_path is not None and receipt_path.is_file()
+    receipt_exists = receipt_path is not None and is_file(receipt_path)
     receipt_data = read_json_or_none(receipt_path) if receipt_exists else None
     if terminal_intent and not receipt_exists:
         add("missing_delivery_receipt", "Terminal delivery is missing state/final_delivery.json.")
@@ -875,7 +880,7 @@ def evaluate_delivery(
             artifact, *[path for path in REQUIRED_HASH_INPUTS if path != "delivery_message.md"],
             delivery_message,
         ]
-        expected_inputs.extend(path for path in OPTIONAL_HASH_INPUTS if (root / path).exists())
+        expected_inputs.extend(path for path in OPTIONAL_HASH_INPUTS if exists(root / path))
         hashes = receipt_data.get("artifacts")
         if not isinstance(hashes, dict):
             add("incomplete_delivery_receipt", "The delivery receipt has no artifact hash map.")
@@ -884,7 +889,7 @@ def evaluate_delivery(
             expected_inputs = list(dict.fromkeys([*expected_inputs, *hashes]))
             for relative in expected_inputs:
                 path = resolve_inside(root, relative)
-                if path is None or not path.is_file():
+                if path is None or not is_file(path):
                     add("missing_delivery_inputs", f"Required delivery input is missing or outside the project: {relative}.")
                     continue
                 recorded_hash = str(hashes.get(relative, "")).strip().lower()
@@ -940,7 +945,7 @@ def evaluate_delivery(
                 elif not review_passes(latest):
                     add("failed_required_review", f"The latest review for required scope {scope!r} is not a clean PASS.")
 
-        if type(contract_version) is int and contract_version >= 2 and artifact_path is not None and artifact_path.is_file():
+        if type(contract_version) is int and contract_version >= 2 and artifact_path is not None and is_file(artifact_path):
             latest_by_scope = {scope_key(str(row.get("scope", ""))): row for row in review_rows}
             scopes_to_bind = {"__global__"}
             if valid_scopes:

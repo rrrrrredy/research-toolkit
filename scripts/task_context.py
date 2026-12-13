@@ -6,14 +6,14 @@ import json
 from check_delivery import (inspect_jsonl_text, inspect_csv_text, sha256_file,
                             reading_evidence_target, resolve_inside)
 from task_storage import safe_path, nonempty, digest
-from task_snapshot import read_bytes, read_text
+from task_snapshot import exists, read_bytes, read_text
 
 
 def task_inputs(root):
     """One input reader for work preparation and version-bound review packets."""
     spec = read_text(safe_path(root, 'state/task_spec.md'))
     path = safe_path(root, 'state/requirements.jsonl')
-    text = read_text(path) if path.exists() else ''
+    text = read_text(path) if exists(path) else ''
     rows, errors = inspect_jsonl_text(text, 'Requirement')
     if errors:
         raise ValueError('; '.join(errors))
@@ -341,7 +341,7 @@ def current_work(root, progress):
             result["warnings"].append("Current artifact is missing or invalid; inspect the registered path.")
     try:
         path = safe_path(root, result["requirements"])
-        if path.exists():
+        if exists(path):
             rows, errors = inspect_jsonl_text(read_text(path), result["requirements"])
             result["warnings"].extend(errors)
             for row in rows:

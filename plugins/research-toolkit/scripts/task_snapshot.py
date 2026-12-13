@@ -1,6 +1,7 @@
 """Private, thread-local read reuse for one outer task lock."""
 from contextlib import contextmanager
 from copy import deepcopy
+import io
 import os
 from pathlib import Path
 import threading
@@ -20,6 +21,8 @@ def _fingerprint(path, *, follow=True):
 
 
 class TaskSnapshot:
+    overlay = None
+
     def __init__(self, root):
         self.root = root
         self.lf_sha256 = {}
@@ -157,10 +160,11 @@ def current_snapshot(root=None):
 
 
 @contextmanager
-def _snapshot_scope(root):
+def _snapshot_scope(root, *, snapshot=None):
     """Called only after task_lock has obtained ownership, including archived reads."""
     stack = _active()
-    snapshot = current_snapshot(root)
+    if snapshot is None:
+        snapshot = current_snapshot(root)
     if snapshot is None:
         snapshot = TaskSnapshot(root)
     stack.append(snapshot)
@@ -172,25 +176,62 @@ def _snapshot_scope(root):
             snapshot.invalidate()
 
 
+def require_writable(root):
+    snapshot = current_snapshot(root)
+    if snapshot is not None and snapshot.overlay is not None:
+        raise ValueError("The delivery candidate is read-only.")
+
+
 def invalidate_path(root, path=None):
     snapshot = current_snapshot(root)
     if snapshot is not None:
         snapshot.invalidate(None if path is None else (snapshot.root / path).resolve())
 
 
-def file_value(path, kind, compute):
+def _owner(path):
     stack = _active()
     if stack:
         path = path.absolute()
         for snapshot in reversed(stack):
             if path.is_relative_to(snapshot.root) and ".." not in path.parts:
-                return snapshot.read(path, kind, compute)
-    return compute()
+                return snapshot
+    return None
+
+
+def file_value(path, kind, compute):
+    owner = _owner(path)
+    return owner.read(path.absolute(), kind, compute) if owner else compute()
+
+
+def _staged(path):
+    owner = _owner(path)
+    if owner and owner.overlay is not None:
+        return owner.overlay.get(path.absolute())
+    return None
+
+
+def exists(path):
+    return _staged(path) is not None or path.exists()
+
+
+def is_file(path):
+    return _staged(path) is not None or path.is_file()
+
+
+def open_binary(path):
+    data = _staged(path)
+    return io.BytesIO(data) if data is not None else path.open("rb")
 
 
 def read_bytes(path):
+    data = _staged(path)
+    if data is not None:
+        return data
     return file_value(path, "bytes", path.read_bytes)
 
 
 def read_text(path):
+    data = _staged(path)
+    if data is not None:
+        return data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
     return file_value(path, "utf-8", lambda: path.read_text(encoding="utf-8"))
