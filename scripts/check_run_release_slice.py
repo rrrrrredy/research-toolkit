@@ -55,7 +55,8 @@ class ReleaseTests(unittest.TestCase):
         stack.enter_context(patch.dict(os.environ, env))
         stack.enter_context(patch.object(r, "RUN", self.root))
         stack.enter_context(patch.object(r, "V1", self.folder / "empty"))
-        stack.enter_context(patch.object(r, "verified_v1", return_value=None))
+        stack.enter_context(patch.object(r, "V2", self.folder / "no-v2"))
+        self.carry = stack.enter_context(patch.object(r, "verified_v2", return_value=None))
         stack.enter_context(patch.object(r, "SUMMARY", self.output))
         stack.enter_context(patch.object(r.p2, "source_commit", return_value=r.BASE))
         self.mock_history = stack.enter_context(patch.object(r, "history", return_value=self.prior))
@@ -90,7 +91,9 @@ class ReleaseTests(unittest.TestCase):
             if job.get("route") == "standard":
                 value = exit_response(job)
             else:
-                if self.barrier is not None and job["role"] == "reviewer" and job["contract_version"] == 4:
+                # Contract 3 has two siblings after the first warm-up slot. Contract 4 has just one.
+                if (self.barrier is not None and job["contract_version"] == 3
+                        and job["slot_id"] in list(r.host_review.REVIEW_GROUPS)[1:]):
                     self.barrier.wait(10)
                 value = SyntheticRunner().current_contract(job)
                 if job.get("phase") == "direct":
@@ -143,6 +146,8 @@ class ReleaseTests(unittest.TestCase):
         self.assertTrue(all(u["delivered"] for u in report["units"]))
         for row in report["contract_ab"]:
             self.assertTrue(row["delivery_ready"], row)
+            self.assertTrue(row["cold_start_warmup"])
+            self.assertEqual(row["peak_concurrency"], 2 if row["contract"] == 3 else 1)
             self.assertEqual(row["attempts"], 6 if row["contract"] == 3 else 3)
             self.assertEqual(row["attempts"], row["slot_count"])
             self.assertAlmostEqual(row["cache_hit_rate"], 3/13)
@@ -230,6 +235,27 @@ class ReleaseTests(unittest.TestCase):
                 self.book().call("wrong", r.ASTRA, [], 100)
         self.assertEqual(self.send.call_count, 1)
 
+    def test_deep_limits_and_author_pool_boundary(self):
+        book = self.book()
+        self.send.side_effect = lambda *_: envelope(r.DEEP, "ok")
+        unit = "ab_0_0_3"
+        self.assertEqual(r.LIMITS["unit_tokens"], 120000)
+        self.assertEqual(r.DEEP_UNIT_LIMIT, 200000)
+        with self.assertRaisesRegex(r.UnitLimit, "unit_budget"):
+            book.call("too_big", r.DEEP, [], 200000, unit=unit)
+        with self.assertRaisesRegex(r.UnitLimit, "unit_budget"):
+            book.call("regular", r.DEEP, [], 120000, unit="unit_0_0_0")
+        book.call("deep", r.DEEP, [], 120000, unit=unit)
+        # At equality the next reservation would consume every remaining author token.
+        reserved = len(r.canonical(dict(model=r.DEEP, messages=[], max_tokens=100)).encode()) + 512 + 100
+        book.rows["prior"] = dict(pool="author", unit="previous", billing="known",
+                                  tokens=3500000 - reserved - 20)
+        self.assertEqual(book.budget()["author"]["remaining"], reserved)
+        with self.assertRaisesRegex(r.Halt, "author_budget"):
+            book.call("boundary", r.DEEP, [], 100, unit=unit)
+        self.assertEqual(r.read(self.root / "status.json")["halt"], "author_budget")
+        self.assertEqual(self.send.call_count, 1)
+
     def test_limits_and_simultaneous_reservation(self):
         for pool, cap in (("judge", 624273), ("author", 3500000)):
             with self.subTest(pool=pool):
@@ -277,12 +303,89 @@ class ReleaseTests(unittest.TestCase):
 
 
 class LedgerHistory(unittest.TestCase):
+    def test_stage_d_only_from_judge_halt_if_present(self):
+        if not (r.V2 / "status.json").is_file():
+            self.skipTest("Private release receipts are not distributed")
+        old = r.read(r.V2 / "status.json")
+        before = [r.snapshot_digest(root) for root in (r.V1, r.V2)]
+        barrier = Barrier(2)
+
+        def route(model):
+            if model == r.DEEP:
+                return "https://api.deepseek.com/v1/chat/completions", "max_tokens"
+            self.assertEqual(model, r.ASTRA)
+            return "https://api.openai.com/v1/chat/completions", "max_completion_tokens"
+
+        def only_deep(profile, body, timeout):
+            payload = r.strict(body.decode())
+            job = decode_review(payload)
+            self.assertIn(job["contract_version"], (3, 4))
+            self.assertNotEqual(job.get("route"), "standard")
+            if job["slot_id"] in list(r.host_review.REVIEW_GROUPS)[1:]:
+                barrier.wait(10)
+            answer = SyntheticRunner().current_contract(job)
+            if job.get("phase") == "direct":
+                answer["prior_findings"] = {}
+            return envelope(payload["model"], r.canonical(answer))
+
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            base = Path(tmp).resolve()
+            stack.enter_context(patch.object(r, "RUN", base / "v3"))
+            stack.enter_context(patch.object(r, "SUMMARY", base / "summary.json"))
+            stack.enter_context(patch.object(r.p2, "source_commit", return_value=r.BASE))
+            stack.enter_context(patch.object(r, "history", return_value=r.read(r.p2.P2_SUMMARY)["budget"]))
+            stack.enter_context(patch.object(r.p2, "route", side_effect=route))
+            send = stack.enter_context(patch.object(tx, "post", side_effect=only_deep))
+            for fn in ("calibrate", "author", "compare"):
+                stack.enter_context(patch.object(r, fn, side_effect=AssertionError("Unexpected replay")))
+            with patch.object(r, "V2_SHA256", "bad"), self.assertRaisesRegex(r.Halt, "v2_snapshot_drift"):
+                r.stage("contract-ab")
+            for name, count in (("calibrate", None), ("authors", 1), ("judge", 1)):
+                with self.assertRaisesRegex(r.Halt, "stage_d_only"):
+                    r.stage(name, count)
+            with self.assertRaisesRegex(r.Halt, "contract_ab_required"):
+                r.stage("summarize")
+            send.assert_not_called()
+            status = r.stage("contract-ab")
+            self.assertEqual((status["units"], status["pairs"], status["abs"]), (150, 32, 8))
+            self.assertEqual(status["judge_stage_halted"], "judge_budget")
+            self.assertEqual(status["budget"]["judge"], old["budget"]["judge"])
+            self.assertEqual(status["budget"]["author"]["remaining"], 450337 - send.call_count * 20)
+            paid = send.call_count
+            r.stage("contract-ab")
+            r.stage("summarize")
+            self.assertEqual(send.call_count, paid)
+            self.assertTrue(old["calls"].items() <= r.read(r.RUN / "status.json")["calls"].items())
+            report = r.read(r.SUMMARY)
+            self.assertFalse(report["complete"])
+            self.assertEqual(report["halt"], "judge_budget")
+            self.assertEqual(report["release_decision"], "HOLD")
+            c = report["stage_c"]
+            self.assertEqual((c["halt"], c["complete"], c["settled_pairs"]), ("judge_budget", False, 32))
+            self.assertEqual(c["unpaired_vote"]["tokens"], 3943)
+            self.assertEqual(c["usage"]["attempts"], 63)
+            self.assertEqual(c["matched"]["core"]["V4_vs"]["Native"]["OSWR_ITT"], .46875)
+            self.assertEqual(c["five_model_upper_bounds"]["Google Method"]["OSWR_ITT"], .475)
+            self.assertIsNone(report["metrics"]["overall"]["core"]["V4_vs"]["Native"]["SCR"])
+            self.assertIsNone(report["metrics"]["overall"]["core"]["V4"]["NDER_fatal_planned"])
+            self.assertEqual(report["gates"]["core_OSWR_ITT_Native"]["outcome"], "FAIL")
+            self.assertEqual(report["stage_d"]["usage"]["attempts"], paid)
+            self.assertEqual(len(report["stage_d"]["comparisons"]), 4)
+            for row in report["contract_ab"]:
+                self.assertTrue(row["cold_start_warmup"])
+                self.assertEqual(row["peak_concurrency"], 2 if row["contract"] == 3 else 1)
+                self.assertAlmostEqual(row["cache_hit_rate"], 3/13)
+            self.assertTrue(all(p.name.startswith("ab_") for p in (r.RUN / "calls").glob("*.json")))
+            self.assertEqual(before, [r.snapshot_digest(root) for root in (r.V1, r.V2)])
+            print("PASS sealed 150 units + 32/40 pairs, 8 prewarmed deep runs, zero new A/B/C calls")
+
     def test_readonly_halted_release_resume_if_present(self):
         if not (r.V1 / "status.json").is_file():
             self.skipTest("Private release receipts are not distributed")
         before = {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in r.V1.rglob("*") if p.is_file()}
         old = r.read(r.V1 / "status.json")
         with tempfile.TemporaryDirectory() as tmp, patch.object(r, "RUN", Path(tmp).resolve() / "v2"), \
+                patch.object(r, "verified_v2", r.verified_v1), \
                 patch.object(r.p2, "source_commit", return_value=r.BASE), \
                 patch.object(r.p2, "route", return_value=("https://api.deepseek.com/v1/chat/completions", "max_tokens")), \
                 patch.object(tx, "post", side_effect=AssertionError("Paid replay")) as send:

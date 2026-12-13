@@ -32,7 +32,10 @@ BASE = "71d45f9f555bcfb0c2bbc688d597f9a306a2abef"
 V1 = p0.EVAL / "runs/v4-release-slice"
 V1_SHA256 = "ac97ba1e902d189c4450612296dd383d11d30609e46d37c93613058fd011c31e"
 UNFINISHED = "unit_0_5_0"
-RUN = p0.EVAL / "runs/v4-release-slice-v2"
+V2 = p0.EVAL / "runs/v4-release-slice-v2"
+V2_SHA256 = "9f4470843d1b46c3cb343959aaba27cb384cc6ba801f9696f4bca5cbb07c87af"
+RUN = p0.EVAL / "runs/v4-release-slice-v3"
+DEEP_UNIT_LIMIT = 200_000
 SUMMARY = p0.EVAL / "v4_release_slice_summary.json"
 MODELS = p2.P2_MODELS
 ASTRA, DEEP = p2.ASTRA, MODELS[0]
@@ -48,6 +51,7 @@ EXTRA = ("contract_fixtures/legacy-cases/ai_agent_market_landscape_zh.json",
 PACKETS = "90961445ff05d6e95a131bd67cce953b7312567d46926d37277374cd3aea6b44"
 STAGES = ("calibrate", "authors", "judge", "contract-ab", "summarize")
 AB = [(m, c) for m in (3, 0) for c in (0, 1)]
+AB_MODELS = {f"ab_{m}_{c}_{version}": MODELS[m] for m, c in AB for version in (3, 4)}
 
 
 def inputs():
@@ -135,11 +139,15 @@ def authorized(pool, used, prior):
             "reserved_unknown": used["reserved_or_used"] - used["known_tokens"]}
 
 
+def snapshot_digest(root):
+    files = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+             for p in root.rglob("*") if p.is_file() and p != root / ".research-toolkit.lock"}
+    return sha(canonical(files))
+
+
 def verified_v1(spec, prior):
     """Pin the exact halted snapshot, including the byte digests of every receipt and record."""
-    files = {p.relative_to(V1).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-             for p in V1.rglob("*.json")}
-    if sha(canonical(files)) != V1_SHA256:
+    if snapshot_digest(V1) != V1_SHA256:
         raise Halt("v1_snapshot_drift")
     old = read(V1 / "protocol.json")
     state = read(V1 / "status.json")
@@ -170,6 +178,32 @@ def verified_v1(spec, prior):
     return source, state
 
 
+def verified_v2(spec, prior):
+    """Import both generations once. The unmatched paid vote belongs to the frozen judge pool."""
+    if snapshot_digest(V2) != V2_SHA256:
+        raise Halt("v2_snapshot_drift")
+    old, state = read(V2 / "protocol.json"), read(V2 / "status.json")
+    if (sha(canonical(old)) != state["protocol_sha256"] or state.get("halt") != "judge_budget"
+            or state["stage"] != "judge" or canonical({**old, "evaluator": spec["evaluator"]}) != canonical(spec)):
+        raise Halt("v2_protocol_drift")
+    first, v1 = verified_v1(old, prior)
+    source = tx.Ledger(V2, state["protocol_sha256"])
+    if source.rows.keys() & first.rows.keys():
+        raise Halt("duplicate_v1_call")
+    source.rows.update(first.rows)
+    expected = ({"calibration"} | {f"unit_{m}_{c}_{i}" for m in range(5) for c in range(10) for i in range(3)}
+                | {f"pair_{m}_{c}_{i}" for m in range(4) for c in range(4) for i in (1, 2)})
+    if (set(state["records"]) != expected or not v1["records"].items() <= state["records"].items()
+            or (state["units"], state["pairs"], state["abs"]) != (150, 32, 0)
+            or any(read(V1 / name) != read(V2 / name) for name in ("calibration.json", "calibration-audit.json"))
+            or {k: r["record_sha256"] for k, r in source.rows.items()} != state["calls"]
+            or {k: authorized(k, totals(source.pool(k)), prior[k]) for k in CAPS} != state["budget"]
+            or len(source.pool("author")) != 205 or len(source.pool("judge")) != 99
+            or "pair_4_0_1_0" not in source.rows or "pair_4_0_1_1" in source.rows):
+        raise Halt("v2_ledger_drift")
+    return source, {**state, "v1": v1}
+
+
 class ReleaseLedger(tx.Ledger):
     """Reserve under one lock before TLS. Never hold the accounting lock while waiting for I/O."""
     def __init__(self, root, spec, prior, carry=None):
@@ -185,12 +219,17 @@ class ReleaseLedger(tx.Ledger):
         self.carried = {}
         if carry:
             source, self.carried = carry
+            if self.carried.get("halt") == "judge_budget":
+                self.state["judge_stage_halted"] = "judge_budget"
+                if any(r["pool"] != "author" or r["unit"] not in AB_MODELS or r["model"] != AB_MODELS[r["unit"]]
+                       or not name.startswith(r["unit"] + "_") for name, r in self.rows.items()):
+                    raise Halt("unexpected_stage_d_call")
             if self.rows.keys() & source.rows.keys():
-                raise Halt("duplicate_v1_call")
+                raise Halt("duplicate_inherited_call")
             self.rows.update(source.rows)
             for group in ("calls", "records"):
                 if path.exists() and not self.carried[group].items() <= self.state[group].items():
-                    raise Halt("v1_checkpoint_drift")
+                    raise Halt("inherited_checkpoint_drift")
                 self.state[group].update(self.carried[group])
         for name, marker in self.state["calls"].items():
             row = self.rows.get(name)
@@ -212,12 +251,14 @@ class ReleaseLedger(tx.Ledger):
                 raise Halt(pool + "_budget")
 
     def path(self, name):
-        root = V1 if name in self.carried.get("records", {}) else self.root
+        root = self.root
+        if name in self.carried.get("records", {}):
+            root = V1 if name in self.carried.get("v1", self.carried)["records"] else V2
         return root / "records" / (name + ".json")
 
     def record(self, name, data):
         if name in self.carried.get("records", {}):
-            raise Halt("immutable_v1_record")
+            raise Halt("immutable_inherited_record")
         path = self.path(name)
         if path.exists():
             if p2.checked(path)[0] != data:
@@ -252,6 +293,11 @@ class ReleaseLedger(tx.Ledger):
             self.halted.add(model)
 
     def call(self, name, model, messages, cap, *, unit=None, until=None, review=False, slot=None):
+        if self.carried.get("halt") == "judge_budget" and (
+                self.state.get("stage") != "contract-ab" or not review or not slot
+                or AB_MODELS.get(unit) != model or cap != p0.CAPS["exit"]
+                or name not in (f"{unit}_{slot}", f"{unit}_{slot}_step1")):
+            raise Halt("stage_d_only")
         url, field = p2.route(model)
         pool = "author" if unit is not None else "judge"
         body = guard(canonical({"model": model, "messages": messages, field: cap}))
@@ -269,11 +315,14 @@ class ReleaseLedger(tx.Ledger):
                 return row
             if model in self.halted:
                 raise UnitLimit("provider_halted")
-            if reserved > self.budget()[pool]["remaining"]:
+            remaining = self.budget()[pool]["remaining"]
+            deep = unit in AB_MODELS
+            if reserved > remaining or (deep and reserved == remaining):
                 self.stop(pool + "_budget")
-            if unit and not unit.startswith("ab_"):
+            if unit:
                 rows = self.unit(unit)
-                if len(rows) >= LIMITS["unit_steps"] or totals(rows)["reserved_or_used"] + reserved > LIMITS["unit_tokens"]:
+                limit = DEEP_UNIT_LIMIT if deep else LIMITS["unit_tokens"]
+                if len(rows) >= LIMITS["unit_steps"] or totals(rows)["reserved_or_used"] + reserved > limit:
                     raise UnitLimit("unit_budget")
             if self.carried and (name.startswith("cal_") or unit == UNFINISHED or unit in self.carried["records"]):
                 self.stop("unexpected_replay_request")
@@ -292,6 +341,8 @@ class ReleaseLedger(tx.Ledger):
             self.state["calls"][name] = "pending:" + identity["request_sha256"]
             self.checkpoint()
         result = dict(row)
+        if deep:
+            result["io_started"] = time.time()
         start = time.monotonic()
         try:
             profile = p2.OPENAI_PROFILE if model == ASTRA else model
@@ -602,7 +653,7 @@ def contract_run(book, unit, contract, case, packet, source):
         deep_input(home, task, contract, case, packet, draft)
         url, _ = p2.route(model)
         entry = dict(id="independent", backend="generic", model=model, base_url=url.removesuffix("/chat/completions"))
-        config = dict(reviewers=[entry], max_concurrency=2, cold_start_warmup=False)
+        config = dict(reviewers=[entry], max_concurrency=2, cold_start_warmup=True)
         result = workflow.review(home, task, [], config=config, runner=run_slot)
         ready = result["delivery_ready"]
         if not ready:
@@ -612,18 +663,26 @@ def contract_run(book, unit, contract, case, packet, source):
         error = str(exc)
     except (KeyError, TypeError, ValueError, AttributeError):
         error = "invalid_deep_result"
+    if book.state.get("halt"):
+        raise Halt(book.state["halt"])
     if (home / task / "state/progress.json").exists():
         plan = read(home / task / "state/progress.json").get("review_plan", {})
     calls = book.unit(unit)
     reported = [r for r in calls if reasoning_guard.cached_prompt_tokens(r.get("usage")) is not None]
     usage = p2.unit_usage(calls)
     slots = sorted({r["slot"] for r in calls})
+    # Count actual overlapping exchanges, not configured worker capacity.
+    spans = sorted((r["io_started"], r["io_started"] + r["seconds"], r["slot"])
+                   for r in calls if "io_started" in r)
+    peak = max((sum(a <= start < b for a, b, _ in spans) for start, _, _ in spans), default=0)
+    cache_prompt = sum(r["usage"]["prompt_tokens"] for r in reported)
     return dict(model=model, case=case["case_id"], contract=contract, draft_sha256=sha(draft) if draft else None,
                 max_concurrency=2, slots=slots, slot_count=len(slots), planned_slots=len(plan.get("slots", [])),
+                cold_start_warmup=True, first_slot=spans[0][2] if spans else None, peak_concurrency=peak,
                 delivery_ready=ready, error=error, escalation=plan.get("escalation"), preflight=plan.get("preflight"),
                 seconds=time.time()-started if calls else None,
-                cache_hit_rate=metrics.ratio(usage["cached_prompt_tokens"],
-                                             sum(r["usage"]["prompt_tokens"] for r in reported)),
+                cache_reported_prompt_tokens=cache_prompt,
+                cache_hit_rate=metrics.ratio(usage["cached_prompt_tokens"], cache_prompt),
                 **usage)
 
 
@@ -653,6 +712,14 @@ def group_metrics(rows, pairs, core):
             stats[field] = sum(known) if known else None
         result[method] = stats
     if core:
+        planned = result["V4"]["planned"]
+        if len(pairs) != 2 * planned:
+            # Unobserved reversals can change grounded fatal flags and hence CPRI.
+            for row in result.values():
+                row.update(NDER_fatal_delivered=None, NDER_fatal_planned=None, CPRI=None, CPRI_over_native=None)
+            result["V4_vs"] = {m: dict(planned=planned, settled=sum(p["opponent"] == m for p in pairs),
+                                       OSWR_ITT=None, SCR=None) for m in METHODS[1:]}
+            return result
         for row in result.values():
             row.update(metrics.cpri(row, result["Native"]))
         for row in result.values():
@@ -662,7 +729,24 @@ def group_metrics(rows, pairs, core):
     return result
 
 
-def gates(groups):
+def upper_bounds(units, pairs):
+    """Keep missing reports fixed. Give every unjudged, playable pair a hypothetical V4 win."""
+    delivered = {(u["model"], u["case"], u["method"]): u["delivered"] for u in units if u["core"]}
+    settled = {(p["model"], p["case"], p["opponent"]): p["outcome"] for p in pairs}
+    bounds = {}
+    for method in METHODS[1:]:
+        outcomes = []
+        for (model, case, key), left in delivered.items():
+            if key == "V4":
+                other = model, case, method
+                best = metrics.comparison(left, delivered[other], "A", "B")
+                outcomes.append(settled.get(other, best))
+        stats = metrics.pair_metrics(outcomes)
+        bounds[method] = {k: stats[k] for k in ("planned", "OSWR_ITT", "SCR")}
+    return bounds
+
+
+def gates(groups, bounds):
     all_ten, core = groups["overall"]["all"], groups["overall"]["core"]
     v, native = core["V4"], core["Native"]
     checks = {}
@@ -680,12 +764,32 @@ def gates(groups):
         gate(k, v[k], .10, False)
         gate(k + "_vs_native", v[k], None if native[k] is None else .5*native[k], False)
     for method, target in zip(METHODS[1:], (.65, .58)):
-        gate("core_OSWR_ITT_" + method, core["V4_vs"][method]["OSWR_ITT"], target)
-        gate("core_SCR_" + method, core["V4_vs"][method]["SCR"], .80)
+        for metric, threshold in (("OSWR_ITT", target), ("SCR", .80)):
+            name = f"core_{metric}_{method}"
+            gate(name, core["V4_vs"][method][metric], threshold)
+            if bounds:
+                checks[name]["upper_bound"] = bounds[method][metric]
+                if bounds[method][metric] < threshold:
+                    checks[name]["outcome"] = "FAIL"
     for k in ("TPD", "P50_sec"):
         gate(k + "_over_native", metrics.ratio(all_ten["V4"][k], all_ten["Native"][k]), 1.20, False)
     gate("core_CPRI_over_native", v["CPRI_over_native"], 1.40)
     return checks
+
+
+def ab_comparisons(ab):
+    rows = []
+    for i in range(0, len(ab), 2):
+        a, b = sorted(ab[i:i+2], key=lambda u: u["contract"])
+        if ((a["contract"], b["contract"]) != (3, 4) or not a["draft_sha256"]
+                or any(a[k] != b[k] for k in ("model", "case", "draft_sha256"))):
+            raise Halt("unmatched_deep_input")
+        cost = None if a["unknown_billing"] or b["unknown_billing"] else metrics.ratio(b["known_tokens"], a["known_tokens"])
+        elapsed = metrics.ratio(b["seconds"], a["seconds"])
+        rows.append(dict(model=a["model"], case=a["case"], contract_3_ready=a["delivery_ready"],
+                         contract_4_ready=b["delivery_ready"], token_reduction=1-cost if cost is not None else None,
+                         time_reduction=1-elapsed if elapsed is not None else None))
+    return rows
 
 
 def summary(book, units, pairs, ab):
@@ -704,7 +808,22 @@ def summary(book, units, pairs, ab):
         cumulative[pool] = dict(**totals_now, limit=LIMITS[pool],
                                 remaining=LIMITS[pool] - totals_now["reserved_or_used"],
                                 reserved_unknown=totals_now["reserved_or_used"] - totals_now["known_tokens"])
-    checks = gates(groups)
+    halt = book.state.get("judge_stage_halted")
+    bounds = upper_bounds(units, pairs) if halt else None
+    checks = gates(groups, bounds)
+    passed = not halt and all(x["outcome"] == "PASS" for x in checks.values())
+    votes = [r for r in book.pool("judge") if r["id"].startswith("pair_")]
+    matched = sum(p["model"] in MODELS[:4] for p in pairs)
+    stage_c = dict(complete=not halt, halt=halt, partial_halt=halt, planned_pairs=40, settled_pairs=len(pairs),
+                   usage=totals(votes), matched=dict(planned_pairs=32, settled_pairs=matched,
+                       complete=matched == 32, core=groups["matched"]["core"]),
+                   five_model_upper_bounds=bounds)
+    if halt:
+        pending = book.rows["pair_4_0_1_0"]
+        stage_c.update(unpaired_vote={k: pending[k] for k in ("id", "model", "tokens", "billing")},
+                       blocked_request="pair_4_0_1_1", required_reservation=pending["reserved"],
+                       bound_assumption="Keep missing deliveries fixed and award every other unsettled pair to V4.")
+    deep = [r for r in book.pool("author") if r["unit"] in AB_MODELS]
     public_units = [{k: v for k, v in u.items() if k not in ("initial", "report", "anchors", "preflights")}
                     | {"preflights": [dict(blocked=x["blocked"], count=x["count"],
                                            rules=[f["rule"] for f in x["findings"]]) for x in u["preflights"]]}
@@ -712,11 +831,15 @@ def summary(book, units, pairs, ab):
     failed = [{k: r.get(k) for k in ("id", "model", "pool", "http", "billing", "error", "reserved", "tokens")}
               for r in book.rows.values() if r["error"] or r["billing"] != "known"]
     return dict(base=BASE, protocol_sha256=book.fingerprint, models=MODELS, matched_models=MODELS[:4],
-                calibration=read(book.root / "calibration.json"), metrics=groups, gates=checks,
-                measured_gates_passed=all(x["outcome"] == "PASS" for x in checks.values()),
+                calibration=p2.checked(book.path("calibration"))[0], metrics=groups, gates=checks,
+                complete=not halt, halt=halt, judge_stage_halted=halt, stage_c=stage_c,
+                stage_d=dict(complete=True, settled_runs=len(ab), usage=totals(deep), unit_limit=DEEP_UNIT_LIMIT,
+                         comparisons=ab_comparisons(ab), judge_calls=0, author_units_rerun=0),
+                measured_gates_passed=passed, release_decision="HOLD" if not passed else "REVIEW",
                 units=public_units, pairs=pairs, contract_ab=ab, provider_halted=sorted(book.halted),
                 failures=failed, inherited=book.prior, release_budget=budget, cumulative=cumulative,
-                release_v1_included=book.carried.get("budget"), resume_sha256=V1_SHA256,
+                release_v1_included=book.carried.get("v1", book.carried).get("budget"), resume_sha256=V1_SHA256,
+                release_v2_included=book.carried["budget"] if halt else None, resume_v2_sha256=V2_SHA256 if halt else None,
                 scope="All ten for delivery and cost. Only four frozen cases have APS, fatal checks, CPRI and "
                       "blind votes. Missing deliveries remain in denominators. Latency excludes unsent units. "
                       "Tier A counts nonempty final attempts. Extension coverage measures literal entity and source "
@@ -726,6 +849,9 @@ def summary(book, units, pairs, ab):
 
 def run(book, stage, limit, baseline, cases, output):
     records = book.state["records"]
+    partial = book.state.get("judge_stage_halted") == "judge_budget"
+    if partial and stage not in ("contract-ab", "summarize"):
+        raise Halt("stage_d_only")
     if stage == "calibrate":
         if book.carried:
             save(book.root / "calibration.json", p2.checked(book.path("calibration"))[0])
@@ -737,11 +863,12 @@ def run(book, stage, limit, baseline, cases, output):
                 book.record(UNFINISHED, unit)
             return
         return calibrate(book, baseline)
-    if book.carried and (UNFINISHED not in records or not (book.root / "calibration.json").exists()):
+    calibration = (V2 if partial else book.root) / "calibration.json"
+    if book.carried and (UNFINISHED not in records or not calibration.exists()):
         raise Halt("resume_required")
     if "calibration" not in records or not p2.checked(book.path("calibration"))[0]["qualified"]:
         raise Halt("calibration_required")
-    if stage == "summarize" and p2.checked(book.path("calibration"))[0] != read(book.root / "calibration.json"):
+    if stage == "summarize" and p2.checked(book.path("calibration"))[0] != read(calibration):
         raise Halt("calibration_drift")
     units, pairs, ab = {}, [], []
     new = 0
@@ -773,6 +900,8 @@ def run(book, stage, limit, baseline, cases, output):
                 name = f"pair_{m}_{c}_{i}"
                 left, right = units[m, c, 0], units[m, c, i]
                 if name not in records:
+                    if partial and m == 4:
+                        continue
                     if stage != "judge":
                         raise Halt("pairs_required")
                     if new == limit:
@@ -780,12 +909,16 @@ def run(book, stage, limit, baseline, cases, output):
                     book.record(name, compare(book, name, packet, left, right))
                     new += 1
                 pair = p2.checked(book.path(name))[0]
+                if (pair["model"], pair["case"], pair["opponent"]) != (MODELS[m], left["case"], right["method"]):
+                    raise Halt("pair_drift")
                 for u, fatal in zip((left, right), pair["grounded"]):
                     if fatal and "grounded_fatal" not in u["fatal"]:
                         u["fatal"].append("grounded_fatal")
                 pairs.append(pair)
     if stage == "judge":
         return
+    if len(pairs) != (32 if partial else 40):
+        raise Halt("incomplete_judge_ledger")
     for j, (m, c) in enumerate(AB):
         for contract in ((3, 4) if j % 2 == 0 else (4, 3)):
             name = f"ab_{m}_{c}_{contract}"
@@ -794,11 +927,15 @@ def run(book, stage, limit, baseline, cases, output):
                     raise Halt("contract_ab_required")
                 book.record(name, contract_run(book, name, contract, *cases[c], units[m, c, 0]))
             row = p2.checked(book.path(name))[0]
-            if any(row[key] != v for key, v in p2.unit_usage(book.unit(name)).items()):
+            if ((row["model"], row["case"], row["contract"], row["draft_sha256"]) !=
+                    (MODELS[m], cases[c][0]["case_id"], contract, sha(units[m, c, 0]["initial"]))
+                    or not row["cold_start_warmup"] or row["max_concurrency"] != 2
+                    or any(row[key] != v for key, v in p2.unit_usage(book.unit(name)).items())):
                 raise Halt("ab_drift")
             ab.append(row)
     if stage == "summarize":
-        if (len(units) != 150 or len(pairs) != 40 or len(ab) != 8
+        if (len(units) != 150 or len(ab) != 8 or any(not u["attempts"] for u in ab)
+                or (partial and book.budget()["judge"] != book.carried["budget"]["judge"])
                 or sum(u["attempts"] for u in [*units.values(), *ab]) != len(book.pool("author"))
                 or sum(i.startswith("cal_") for i in book.rows) != 36 or len(book.pool("judge")) > 116):
             raise Halt("incomplete_accounting")
@@ -818,16 +955,21 @@ def stage(name, limit=None):
     if name not in STAGES or (maximum is None and limit is not None) or (
             maximum and (type(limit) is not int or not 1 <= limit <= maximum)):
         raise Halt("invalid_batch")
-    if (RUN.resolve() != RUN.absolute() or SUMMARY.resolve() != SUMMARY.absolute()
-            or V1.resolve() != V1.absolute() or V1 == RUN
-            or any(p.is_symlink() for root in (V1, RUN) for p in root.rglob("*"))):
+    roots = (V1, V2, RUN)
+    if (len(set(roots)) != 3 or any(p.resolve() != p.absolute() for p in (*roots, SUMMARY))
+            or any(p.is_symlink() for root in roots for p in root.rglob("*"))):
         raise Halt("unsafe_run_path")
     spec = protocol()
     baseline, cases = inputs()
     prior = history(baseline)
     RUN.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with task_lock(V1, read_only=True), task_lock(RUN):
-        book = ReleaseLedger(RUN, spec, prior, verified_v1(spec, prior))
+    with task_lock(V1, read_only=True), task_lock(V2, read_only=True), task_lock(RUN):
+        carry = verified_v2(spec, prior)
+        if carry and carry[1]["halt"] == "judge_budget":
+            if name not in ("contract-ab", "summarize"):
+                raise Halt("stage_d_only")
+            spec.update(resume_v2_sha256=V2_SHA256, deep_unit_limit=DEEP_UNIT_LIMIT, cold_start_warmup=True)
+        book = ReleaseLedger(RUN, spec, prior, carry)
         book.state["stage"] = name
         book.checkpoint()
         save(RUN / "protocol.json", spec)
