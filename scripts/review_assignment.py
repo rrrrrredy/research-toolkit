@@ -445,14 +445,27 @@ for defects), and open_issues (list). Pass requires no necessary corrections.
                     "current-version continuation, not a new blind assessment. Return prior_final_reconciliation for "
                     "each prior_final_issue_ids entry (decision resolved, no_change or unresolved; reason; evidence). "
                     "Pass only if substantive checks and all earlier issues are resolved or need no change.")
+    # Unversioned acceptance jobs must reproduce their original assignment digest.
+    versioned_acceptance = role == "acceptance" and "instruction_version" in plan
+    if versioned_acceptance:
+        request["dimensions"] = list(DIMENSIONS)
     if plan["contract_version"] == 4 and plan["scope"] != "full_report":
         request["instructions"] += ("\n仅评判本单元产物及适用要求，不能代表全稿交付。" if zh else
                                     "\nAssess only this unit and its applicable requirements. This is not global delivery.")
     if plan.get("route"):
         request["route"] = plan["route"]
-    request["instructions"] += (
-        "\n随评估字段原样返回 input_version 和 assignment_version。" if zh else
-        "\nReturn input_version and assignment_version exactly as supplied, alongside the requested assessment fields.")
+    if versioned_acceptance and phase == "blind":
+        keys = ", ".join(DIMENSIONS)
+        shape = '{"location": "...", "basis": "..."}'
+        request["instructions"] += (
+            f"\ncoverage 必须使用以下七个精确键名：{keys}。每个键的值均为 {shape}。"
+            "在 JSON 顶层原样复制 input_version 和 assignment_version。" if zh else
+            f"\nUse these exact seven coverage keys: {keys}. Each value must have the form {shape}. "
+            "Copy input_version and assignment_version unchanged at the top level of the JSON object.")
+    else:
+        request["instructions"] += (
+            "\n随评估字段原样返回 input_version 和 assignment_version。" if zh else
+            "\nReturn input_version and assignment_version exactly as supplied, alongside the requested assessment fields.")
     base = f"{run_prefix(plan['input_version'])}/jobs/{slot['slot_id']}-"
     if incremental is not None:
         # A versioned job frozen before section graphs existed must still pass

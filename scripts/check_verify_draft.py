@@ -426,8 +426,11 @@ class PreflightGate(unittest.TestCase):
     def test_scenario_scope(self):
         markers = ("上期权重", "固定权重", "同权重", "按历史样本权重", "反事实", "模拟", "情景", "假定")
         sentences = [(STATIONS, f"在{m}下，合并缺失率升至10.20%。") for m in markers]
+        sentences.extend([(STATIONS, "因此，在保持上期站点构成不变时，本期合并缺失率实际上升 1.80 个百分点。"),
+                          (STATIONS, "构成不变时，合并缺失率升至10.20%。"),
+                          (STATIONS, "结构不变时，合并缺失率升至10.20%。")])
         for marker in ("counterfactual", "fixed-weight", "prior weights", "constant-weight",
-                       "weighted scenario", "holding the mix constant"):
+                       "weighted scenario", "holding the mix constant", "holding the prior site mix constant"):
             sentences.append((SITES, f"{marker}, Combined missing rate rose from 8.40% to 10.20%."))
         for data, sentence in sentences:
             with self.subTest(sentence=sentence):
@@ -437,6 +440,18 @@ class PreflightGate(unittest.TestCase):
         report = self.check_clean(CAPS + "\n假定预算规则为当前不超过上限。乙站超限。")
         self.assertIn("unclear_boundary", report["counts"]["unsupported_reasons"])
         print(f"Scenario isolation: {len(sentences)} clean counterfactuals, 0 false blocks")
+
+    def test_repeated_bold_labels_only(self):
+        sections = "## Acquisition\n\n{0}\n\nFirst record.\n\n## Retention\n\n{0}\n\nSecond record."
+        for marker in ("**", "__"):
+            label = marker + "Supported at the level of the available record:" + marker
+            self.check_clean(sections.format(label))
+            for body in (marker + "The same evidence supports both claims." + marker,
+                         label + "\nThis entire paragraph has been repeated.",
+                         label + " Some repeated prose follows"):
+                report = verify_draft(sections.format(body), mode="enforce")
+                self.assertTrue(report["blocked"])
+                self.assertIn("repeated_paragraph", [item["rule"] for item in report["tier_a"]])
 
     def test_direct_reversals_after_splitting(self):
         cases = (

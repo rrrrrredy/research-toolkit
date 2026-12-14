@@ -392,9 +392,14 @@ def checked_review(value, dimensions, *, allow_required=False):
     if not isinstance(value, dict) or value.get("report_verdict") not in {"pass", "needs_revision", "not_assessed"}:
         raise ValueError("Review needs a separate report verdict.")
     coverage, findings = value.get("coverage"), value.get("findings")
-    if not isinstance(coverage, dict) or not all(isinstance(coverage.get(k), dict)
-            and all(nonempty(coverage[k].get(f)) for f in ("location", "basis")) for k in dimensions):
-        raise ValueError("Review omitted located coverage of required dimensions.")
+    entries = coverage if isinstance(coverage, dict) else {}
+    missing = [k for k in dimensions if not isinstance(entries.get(k), dict)
+               or not all(nonempty(entries[k].get(f)) for f in ("location", "basis"))]
+    if not isinstance(coverage, dict) or missing:
+        unexpected = sorted(str(k) for k in entries.keys() - set(dimensions))
+        raise ValueError("Review omitted located coverage of required dimensions. "
+                         f"Missing or incomplete keys: {json.dumps(missing)}. "
+                         f"Unexpected keys: {json.dumps(unexpected)}.")
     if not isinstance(findings, list):
         raise ValueError("Review findings must be a list.")
     ids = []

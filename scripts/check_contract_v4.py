@@ -92,12 +92,12 @@ class LayerTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.ws = Path(tmp.name)
 
-    def create(self, name, contract=4, *, suffix=""):
+    def create(self, name, contract=4, *, suffix="", language="en"):
         self.case = CASES[name]
         self.name = name + suffix
         self.root = self.ws / self.name
         params = dict(task=self.name, brief=dict(BRIEF, question="What does the exhibit establish?",
-                      scope="Museum conservation register"), route="deep")
+                      scope="Museum conservation register"), route="deep", language=language)
         if contract is not None:
             params["review_contract"] = contract
         workflow.dispatch("start", params, self.ws)
@@ -220,6 +220,7 @@ class LayerTests(unittest.TestCase):
                 self.assertEqual(json.loads(wire[1]["content"].splitlines()[1])["report"]["mode"], "delta")
                 self.assertEqual(wire[:2], build_review_messages(replies.requests[1], delta_wire=True)[:2])
                 self.assertEqual(replies.steps(), CORE + ["direct"])
+                self.assertEqual(replies.requests[-1]["dimensions"], host.DIMENSIONS)
                 self.assertEqual(plan["escalation"], {"layer": 1, "triggers": [], "audit_required": False})
                 self.assertEqual(len({r["execution_id"] for r in host.selected_results(self.root, plan).values()}), 3)
                 if name == "required":
@@ -285,6 +286,65 @@ class LayerTests(unittest.TestCase):
             self.assertIn("initial_acceptance", replies.requests[3])
             self.assertFalse(result["delivery_ready"])
             self.assertFalse(self.finish())
+
+    def test_blind_coverage_format_repair(self):
+        from check_reasoning_guard import answer, decode_review
+        from check_review_concurrency import ENTRY, reply, response, runner
+        keys = ["requirements", "evidence", "adversarial_reasoning", "structure_and_depth",
+                "reader_usefulness", "process_language", "natural_expression"]
+        invented = [f"custom_{i}" for i in range(7)]
+        self.assertEqual(host.DIMENSIONS, keys)
+
+        def exchange(config, body):
+            job = decode_review(body)
+            if job["role"] == "acceptance":
+                calls.append((job, body["messages"][-1]["content"]))
+                if job["phase"] == "blind" and len(body["messages"]) == 3:
+                    original = reply(job)
+                    value = json.loads(original["content"])
+                    value["coverage"] = dict(zip(invented, value["coverage"].values()))
+                    return json.dumps(answer(original["execution_id"], content=json.dumps(value))), None
+            return response(body)
+
+        for contract in (3, 4):
+            for language in ("en", "zh"):
+                with self.subTest(contract=contract, language=language):
+                    calls = []
+                    self.create("domain", contract, suffix=f"-{contract}-{language}", language=language)
+                    with patch.object(runner, "exchange_chat", exchange):
+                        result = self.review(domains=["finance"], config=dict(reviewers=[ENTRY], max_concurrency=2))
+                    self.assertEqual([j["phase"] for j, _ in calls], ["blind", "blind", "reconcile"])
+                    for job, _ in calls:
+                        self.assertEqual(job["dimensions"], keys)
+                    instructions = calls[0][0]["instructions"]
+                    for field in [*keys, '{"location": "...", "basis": "..."}', "input_version",
+                                  "assignment_version", "顶层" if language == "zh" else "top level"]:
+                        self.assertIn(field, instructions)
+                    error = calls[1][1]
+                    self.assertIn("Review omitted located coverage of required dimensions.", error)
+                    self.assertIn("Missing or incomplete keys: " + json.dumps(keys), error)
+                    self.assertIn("Unexpected keys: " + json.dumps(invented), error)
+                    self.assertTrue(result["delivery_ready"], result["open_issues"])
+                    self.assertTrue(self.finish())
+        print("Blind acceptance: 4/4 contract-language pairs delivered after one format repair each")
+
+    def test_unversioned_blind_jobs(self):
+        from check_saved_contracts import fixtures, materialize
+        cases = fixtures()
+        for tag in ("v3.3.0", "v3.4.0"):
+            root = self.ws / tag
+            root.mkdir()
+            files = cases[tag, "deep", "blind"]
+            materialize(root, files)
+            plan = load(root, "state/progress.json")["review_plan"]
+            self.assertNotIn("instruction_version", plan)
+            selected = host.selected_results(root, plan)
+            slot, = host.next_slots(plan, selected)
+            name, = [p for p in files if "/jobs/acceptance-" in p]
+            original = host.load_assignment(root, name)
+            job, ref = host.assignment(root, plan, slot, selected, persist=False)
+            self.assertEqual((job["phase"], job["dimensions"], ref["path"]), ("blind", [], name))
+            self.assertEqual(job, original)
 
     def test_stateless_provider_and_concurrent_review(self):
         from check_review_concurrency import ENTRY, response, runner

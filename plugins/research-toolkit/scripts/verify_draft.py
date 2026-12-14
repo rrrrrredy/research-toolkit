@@ -311,6 +311,7 @@ DIRECTIONS = re.compile(r"上升|增加|升高|提高|上涨|升至|增至|下�
 QUANTITY = re.compile(r"缺失数|应交数|分母|分子|样本|单量|数量|件数|人数|总数|"
                       r"\b(?:counts?|denominators?|numerators?|volumes?|samples?)\b")
 SCENARIO = re.compile(r"(?:上期|固定|同|不变)\s*权重|按[^按]*权重|反事实|模拟|情景|假定|假设|"
+                      r"(?:构成|结构)\s*(?:保持\s*)?不变|"
                       r"\b(?:counterfactual|(?:fixed|prior|constant)[- ]weights?|(?:weighted )?scenarios?|"
                       r"holding\b.*?\bconstant|assuming|simulated)\b")
 RATE_STEP = re.compile(r"(?:由|从|(?:went\s+)?from\b)\s*(\d+(?:\.\d+)?)\s*%\s*"
@@ -493,8 +494,11 @@ def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode
         if sources:
             for ref in sorted(set(REFERENCE.findall(content)) - sources):
                 notes.append(dict(rule="undefined_source", source_id=ref, line=line))
-    for _, locations in repeated_paragraphs([s.rstrip("\r\n") for s in lines]):
+    for block, locations in repeated_paragraphs([s.rstrip("\r\n") for s in lines]):
         _, first, last = locations[0]
+        # Only a standalone bold label can recur across sections. Keep prose and mixed blocks.
+        if first == last and re.fullmatch(r"(\*\*|__)(?!\s)(?:(?!\1)[^。！？.!?；;]){1,100}(?<!\s)\1", block.strip()):
+            continue
         if any(s.strip() for s in prose[first - 1:last]):
             findings.append(dict(rule="repeated_paragraph", lines=[[a, b] for _, a, b in locations]))
 

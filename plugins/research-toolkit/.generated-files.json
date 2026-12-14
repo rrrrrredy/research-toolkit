@@ -4,7 +4,7 @@
     "LICENSE": "3c911187b2dc49aa80dcc742cef9eb51b76b53c1420a563f6d2109ab8630fd6a",
     "SKILL.md": "885b3d584755cbcd8963a2bbb1b3073890ce5222ce5df75b4750c2a63a29969c",
     "SKILL.zh-CN.md": "71de64c411ea0729ab1cb44765c7034b40a12f7fff46d4085898e8ec3b23e33b",
-    "VERSION": "33f9d8bf8931fdf0c3119e10cd2ad936d8efa099e18c2b08e1d9416feee12357",
+    "VERSION": "e1d49c569ae09b2ede16e2d83820a3809b35eb6c44c13ba9b5330598d6b8f43c",
     "docs/compatibility.md": "9027f8384ab6042c465f001ec8c42b7485f135773fbb3116493e3c81ec8197e1",
     "docs/compatibility.zh-CN.md": "33b8c816069efb144094a4c57ec63b566dae4d56f43a525f9d999412af9a1a88",
     "docs/delivery-verification.md": "a1b53304b610a9671e5c1c137b9b3dcb4fc41dc345586958a83e0c25e2f9e2b2",
@@ -54,8 +54,8 @@
     "scripts/research_host.py": "ae755ddcffcbe5a2f78d6a7df6130bd9241d4b8a51a81fc925316df2b170899e",
     "scripts/research_records.py": "0f52930bfa77c65d1508ab3f60272e74392ff49cf45181feb36a603be75a40f2",
     "scripts/research_routes.py": "daefb0259d4e819a9d23193d3edbdf04aa57097d9e6cbbac7f8c9bbe28cc7c44",
-    "scripts/research_workflow.py": "b48236caede5d054ee499b98c0cd27d28cc4312130d004c1e5e7d9cf189e9b64",
-    "scripts/review_assignment.py": "fbb5fb2f44252428be2ebffb5fe6bd11ab267c3ad2f9c3ec5bcf8edf5a20dbae",
+    "scripts/research_workflow.py": "dd2ae9abd63d97e7eff06d1a00df755d85f16753dc41198c7b5215c8c6fed1e8",
+    "scripts/review_assignment.py": "0f2f7c7d4b058411b94e76834284da85cdffae72a4e9704a6533e043bf27d308",
     "scripts/review_concurrency.py": "ae4faff83c2a23b2ee24ea3e3cdbaa30c1975b41a5423ab20daec6560ff26a28",
     "scripts/review_execution.py": "8fd1698f27d0ff5c21e7629f6049162b5debf192d438549523ad0be25bec4c9d",
     "scripts/review_layers.py": "5555792d589de5c384f689f015bbb6f12740b0611a4feab4a71d57ebea4a2d5f",
@@ -72,7 +72,7 @@
     "scripts/task_reading.py": "8bbbe8b9ed418d30c6d0bdf185ee8c592c44340e33f7d033aeded9f1c770d97d",
     "scripts/task_snapshot.py": "8c2aa10afe6b22a8c56b5385027618d8c7e97bf9f86434d924b94679ea934c62",
     "scripts/task_storage.py": "821f0820267746900aeb41f75741766499a8a18e2e120c2fe0a69da42ff49006",
-    "scripts/verify_draft.py": "60262a429c35f833ad934345c18ce35a3a2d4bb14eb77f6a184f67b1ced72f66",
+    "scripts/verify_draft.py": "132e33c54176965d6509533293a63d5ed61a5de57d7486e80274e21423d05905",
     "skills/research-toolkit/SKILL.md": "fda83691d3d2a7904d339b657678b4988efb86aeeb14c7962fd537487a2fa4cb"
   }
 }

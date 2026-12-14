@@ -143,6 +143,8 @@ def self_test() -> None:
         assert check_upgrade_support(trial), "Supporting contract 4 must not change the default"
         for suffix in ("", ".zh-CN"):
             (trial / f"CHANGELOG{suffix}.md").write_text("## v4.0.0\n", encoding="utf-8")
+            # The copied release archive may already include the test version.
+            (trial / f"docs/releases/v4.0.0{suffix}.md").unlink(missing_ok=True)
         (trial / "VERSION").write_text("4.0.0\n", encoding="utf-8")
         assert check(trial, write=True, release=True), "Stable releases require both release notes"
         for suffix in ("", ".zh-CN"):

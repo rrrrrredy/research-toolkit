@@ -4,9 +4,14 @@
 
 Releases are grouped by tag. A -dev heading describes unpublished work.
 
-## v4.0.0-dev
+## v4.0.0 — 2026-12-14
 
-The development build removes the local MCP server, usage telemetry, report uploads and hooks. Use the Skill, plugin or CLI. The host and claims inventories now use JSON. Python 3.10+ runs the toolkit and checks with the standard library alone. Saved tasks using review contracts 1, 2 and 3 remain supported. New full reports use contract 3.
+- **Breaking change.** The Skill, plugin and CLI run on the Python 3.10+ standard library. The MCP server, telemetry, report uploads, hooks and `setup` are removed. Host and claims inventories now use JSON.
+- Saved tasks retain contracts 1–3. New full reports default to Contract 3. Contract 4 offers layered review by explicit request. Versioned blind acceptance now names all seven coverage keys and explains how to repair invalid responses.
+- Compact views, shared review inputs, bounded concurrency, dependency-aware revisions and in-memory delivery checks reduce repeated work. Draft checks distinguish fixed-composition scenarios from observed changes and allow repeated standalone bold labels.
+- The five-model evaluation stopped at its judge and author budgets. Delivery across ten tasks and blind win rates fell short of the original targets. The notes separate these results from offline validation.
+
+[English release notes](docs/releases/v4.0.0.md) · [中文发布说明](docs/releases/v4.0.0.zh-CN.md)
 
 ## v3.4.0 — 2026-12-08
 
