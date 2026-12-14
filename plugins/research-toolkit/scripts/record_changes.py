@@ -214,7 +214,7 @@ def paragraph_context(lines, index):
 def claim_source_ids(row, registered):
     """Reuse review-input ID rules; counter-evidence prose is not an inferred link."""
     supporting = set(re.split(r"[;,|\s]+", row.get("supporting_sources", "").strip())) - {""}
-    counter = set(re.split(r"[;,|\s]+", row.get("counter_evidence", "").strip())) & set(registered)
+    counter = {sid for sid in re.split(r"[;,|\s]+", row.get("counter_evidence", "").strip()) if sid in registered}
     return supporting | counter
 
 
@@ -233,49 +233,73 @@ def _affected_output(item):
             or any(changes.intersection(dep["issues"]) for dep in item["dependencies"]))
 
 
-def impact_view(root, summary, artifact):
+def _claim_locations(root, artifact, source_ids, claim_ids):
     from task_storage import safe_path
-    records = summary.get("records", {})
-    source_ids = _changed_ids(summary, "sources")
-    claim_ids = _changed_ids(summary, "claims")
-    sources = rows_from(read_bytes(safe_path(root, REGISTRIES["sources"][0])), "sources")
-    claims = rows_from(read_bytes(safe_path(root, REGISTRIES["claims"][0])), "claims")
-    lines = safe_path(root, artifact).read_text(encoding="utf-8").splitlines() if artifact else []
-    locations = []
-    heading = ""
-    for number, line in enumerate(lines, 1):
-        if line.startswith("#"):
-            heading = line.lstrip("# ")
-        locations.append((number, line, heading))
-    affected = []
+    # Traverse each registry once. Reuse validated CSV parsing without
+    # retaining a second deep-copied index for this complete traversal.
+    sources = _rows_from(read_bytes(safe_path(root, REGISTRIES["sources"][0])), "sources")
+    claims = _rows_from(read_bytes(safe_path(root, REGISTRIES["claims"][0])), "claims")
+    document = safe_path(root, artifact).read_text(encoding="utf-8") if artifact else ""
+    lines = document.splitlines()
+    headings = []
+
+    def candidates(literal):
+        if literal and literal in document:
+            for index, line in enumerate(lines):
+                if literal in line:
+                    yield index
+
+    # Populate once, on first use. An ID or URL may occur many times
+    # on the same line, but contributes just one reason for this source.
+    source_lines = {}
     contexts = {}
     for key, row in claims.items():
         related = claim_source_ids(row, sources)
         linked = related & source_ids
         if not linked and key not in claim_ids:
             continue
-        matches = []
-        for number, line, heading in locations:
-            reasons = []
-            if row.get("claim") and row["claim"] in line:
-                reasons.append("claim_text")
-            for sid in sorted(related if key in claim_ids else linked):
+        reasons = {index: ["claim_text"] for index in candidates(row.get("claim"))}
+        for sid in sorted(related if key in claim_ids else linked):
+            if sid not in source_lines:
+                hits = set(candidates("[" + sid + "]"))
                 url = sources.get(sid, {}).get("url")
-                if (url and re.search(re.escape(url) + r"(?=$|[\s)<>\]\"'])", line)) or re.search(r"\[" + re.escape(sid) + r"\]", line):
-                    reasons.append("source_link:" + sid)
-            if reasons:
-                location = {"line": number, "heading": heading, "matched_by": reasons, "text": line}
-                context = paragraph_context(lines, number - 1)
-                identity = (artifact, context["start_line"], context["end_line"], context["text"])
-                if identity in contexts:
-                    location["context_ref"] = contexts[identity]
-                else:
-                    location["context"] = context
-                    # References always target an inline context in this same response.
-                    contexts[identity] = {"claim_id": key, "line": number}
-                matches.append(location)
-        affected.append({"claim_id": key, "claim": row.get("claim"), "changed_source_ids": sorted(linked),
-                         "locations": matches, "location_status": "matched" if matches else "not_located"})
+                if url and url in document:
+                    pattern = re.compile(re.escape(url) + r"(?=$|[\s)<>\]\"'])")
+                    hits.update(i for i, line in enumerate(lines) if url in line and pattern.search(line))
+                source_lines[sid] = hits
+            if source_lines[sid]:
+                reason = "source_link:" + sid
+                for index in source_lines[sid]:
+                    reasons.setdefault(index, []).append(reason)
+        matches = []
+        if reasons and not headings:
+            heading = ""
+            for line in lines:
+                if line.startswith("#"):
+                    heading = line.lstrip("# ")
+                headings.append(heading)
+        for index in sorted(reasons):
+            location = {"line": index + 1, "heading": headings[index], "matched_by": reasons[index], "text": lines[index]}
+            context = paragraph_context(lines, index)
+            identity = (artifact, context["start_line"], context["end_line"], context["text"])
+            if identity in contexts:
+                location["context_ref"] = contexts[identity]
+            else:
+                location["context"] = context
+                # References always target an inline context in this same response.
+                contexts[identity] = {"claim_id": key, "line": index + 1}
+            matches.append(location)
+        yield {"claim_id": key, "claim": row.get("claim"), "changed_source_ids": sorted(linked),
+               "locations": matches, "location_status": "matched" if matches else "not_located"}
+
+
+def impact_view(root, summary, artifact):
+    records = summary.get("records", {})
+    source_ids = _changed_ids(summary, "sources")
+    claim_ids = _changed_ids(summary, "claims")
+    # Exhaust the generator here so its document and indexes are released
+    # before collecting the (potentially large) research output inventory.
+    affected = list(_claim_locations(root, artifact, source_ids, claim_ids))
     from task_context import research_outputs
     from task_storage import load
     progress = load(root, 'state/progress.json') if (root / 'state/progress.json').is_file() else {}

@@ -250,7 +250,14 @@ def status(workspace: Path, task: str, language="en", stage: str | None = None,
         return _status(root, task, language, stage, methods, work, view)
 
 
-def _status(root, task, language, stage, methods, work, view):
+def _prepare_host_work(workspace, task, language, *, stage, work):
+    """Use the normal preparation transaction. The host writes the guided reading once."""
+    root = task_root(workspace, task)
+    with task_lock(root):
+        return _status(root, task, language, stage, None, work, "full", host_work=True)
+
+
+def _status(root, task, language, stage, methods, work, view, *, host_work=False):
     language = normalize_language(language)
     from record_changes import latest_changes
     progress = load(root, "state/progress.json")
@@ -283,6 +290,11 @@ def _status(root, task, language, stage, methods, work, view):
         progress.update(stage=stage, status="in_progress", review_contract=max(2, progress.get("review_contract", 1)),
                         next_action=f"Advance the {stage} work through its actual research dependencies.")
         save(root, "state/progress.json", progress)
+    if host_work:
+        from task_context import retain_prepared_work
+        retain_prepared_work(root, work_packet)
+        return {"work_context": work_packet, "guidance": method_guide["guidance"],
+                "routing": routing_view(progress).get("routing", {})}
     delivery = {}
     work = current_work(root, progress)
     receipt_name = "state/final_delivery.json"

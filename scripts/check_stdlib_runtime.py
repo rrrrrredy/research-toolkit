@@ -14,9 +14,9 @@ PLUGIN = ROOT / "plugins/research-toolkit"
 # interpreter's own stdlib may contain newer modules that would break 3.10.
 STDLIB_310 = frozenset("""
 __future__ argparse ast base64 builtins codecs collections concurrent contextlib copy csv ctypes decimal
-dataclasses datetime difflib fcntl functools hashlib html http io ipaddress itertools json
-keyword math msvcrt os pathlib posixpath queue random re runpy shutil signal socket sqlite3 ssl
-stat statistics subprocess sys tempfile threading time types typing unicodedata unittest
+dataclasses datetime difflib fcntl functools gc hashlib html http io ipaddress itertools json
+keyword math msvcrt os pathlib posixpath queue random re resource runpy shutil signal socket sqlite3 ssl
+stat statistics subprocess sys tempfile threading time tracemalloc types typing unicodedata unittest
 urllib uuid zipfile
 """.split())
 FORBIDDEN = {"tomllib", "mcp", "usage_events", "usage_host", "install_usage", "research_mcp"}

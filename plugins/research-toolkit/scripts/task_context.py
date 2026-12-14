@@ -130,9 +130,15 @@ def research_outputs(root, warnings, progress=None):
             current_reviews.add(unit_id)
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
             warnings.append(f'Unit {unit_id}: independent review is no longer current: {exc}')
-    def inspect_unit(unit_id, visiting):
+    # The active path is not a node result. Only cache finished decisions
+    # in this read, after the files and independent reviews were rechecked.
+    visiting, resolved = set(), {}
+
+    def inspect_unit(unit_id):
         if unit_id in visiting:
             return ['cyclic_dependency']
+        if unit_id in resolved:
+            return resolved[unit_id]
         item = units.get(unit_id)
         if item is None:
             return ['not_registered']
@@ -148,15 +154,18 @@ def research_outputs(root, warnings, progress=None):
             issues.append('dependency_version_changed')
         if unit_id not in current_reviews:
             issues.append('independent_review_pending')
-        if any(inspect_unit(dependency, visiting | {unit_id}) for dependency in item.get('depends_on', [])):
+        visiting.add(unit_id)
+        if any(inspect_unit(dependency) for dependency in item.get('depends_on', [])):
             issues.append('dependency_pending')
+        visiting.remove(unit_id)
+        resolved[unit_id] = issues
         return issues
     for item in outputs.values():
         item['dependencies'] = [{'unit_id': unit_id, 'path': units.get(unit_id, {}).get('path'),
-                                 'issues': inspect_unit(unit_id, set())}
+                                 'issues': inspect_unit(unit_id).copy()}
                                 for unit_id in item.get('depends_on', [])]
         if item.get('unit_id'):
-            item['readiness_issues'] = inspect_unit(item['unit_id'], set())
+            item['readiness_issues'] = inspect_unit(item['unit_id']).copy()
             item['review'] = reviews.get(item['unit_id'])
     return list(outputs.values())
 

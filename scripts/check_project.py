@@ -39,6 +39,7 @@ CHECKS = (
     'scripts/check_release_updates.py',
     'scripts/check_task_lock.py',
     'scripts/check_task_snapshot.py',
+    'scripts/check_audit_optimizations.py',
     'scripts/check_delivery_equivalence.py',
     'scripts/check_profiles_reviewers.py',
     'scripts/check_host_execution.py',

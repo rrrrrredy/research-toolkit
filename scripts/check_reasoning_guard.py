@@ -63,7 +63,8 @@ def decode_review(body):
     begin, data, end = frozen["content"].split("\n")
     if (begin, end) != ("<<<FROZEN_RESEARCH_DATA_BEGIN>>>", "<<<FROZEN_RESEARCH_DATA_END>>>"):
         raise AssertionError("Missing frozen data boundaries")
-    return {**json.loads(tail["content"].removesuffix(FOCUS)), "assignment": json.loads(data)}
+    from section_graph import expand_report_alias
+    return {**json.loads(tail["content"].removesuffix(FOCUS)), "assignment": expand_report_alias(json.loads(data))}
 
 
 def fenced(value, label="JSON"):
@@ -812,7 +813,7 @@ class ReviewProtocolTests(unittest.TestCase):
                     if route != "deep":
                         for term in ("不等式", "列名", "余量", "判词"):
                             self.assertIn(term, text)
-                messages = review_runner.build_review_messages(request)
+                messages = review_runner.build_review_messages(request, instruction_version=plan["instruction_version"])
                 decoded = decode_review({"messages": messages})
                 decoded.pop("path_constraints", None)
                 self.assertEqual(decoded, request)

@@ -224,6 +224,22 @@ def report_alias(packet):
     return None
 
 
+def expand_report_alias(packet):
+    """Restore a full-report wire copy only after checking the binding and role-visible inventory."""
+    name = packet.get("report_path")
+    analyses = packet.get("analyses", {})
+    ref = analyses.get(name) if name and isinstance(analyses, dict) else None
+    if not isinstance(ref, dict) or ref.get("same_as") != "report":
+        return packet
+    report = packet.get("report")
+    if not isinstance(report, str) or ref != {"same_as": "report", "sha256": checksum(report)}:
+        raise ValueError("Invalid whole-report reference.")
+    restored = {**packet, "analyses": {**analyses, name: report}}
+    if report_alias(restored) != name:
+        raise ValueError("Unregistered whole-report reference.")
+    return restored
+
+
 def delta_report_view(report, delta):
     """Expand current spans from the full binding, never from a previous opinion."""
     if (not isinstance(report, str) or not isinstance(delta, dict) or delta.get("mode") != "delta"

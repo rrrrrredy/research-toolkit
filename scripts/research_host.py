@@ -209,7 +209,7 @@ class ResearchHost:
 
     def _work_prompt(self, job):
         with self.access():
-            result = workflow.status(self.workspace, self.task, self.language,
+            result = workflow._prepare_host_work(self.workspace, self.task, self.language,
                 stage="draft" if job["draft"].get("main") else "analyze", work=job["work"])
             job["reading_ref"] = reading_view(self.root, {**result["work_context"], "guidance": result["guidance"]})
             deep_research = result.get("routing", {}).get("route") == "deep" and not job["draft"].get("main")

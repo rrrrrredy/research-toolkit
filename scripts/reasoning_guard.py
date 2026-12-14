@@ -484,7 +484,7 @@ def same_findings(original, corrected):
 
 
 def execute(config, request, base_body, exchange, endpoint, *, budget=None, journal=None, response_check=None,
-            task_root=None, concurrency=None):
+            task_root=None, concurrency=None, instruction_version=None):
     from review_runner import RequestSeries, ReviewFailure, build_review_messages
     from standard_review import coverage_gaps
     profile, limits, parameters = options(config, endpoint)
@@ -497,9 +497,10 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None, jour
     delivered = {}
     if use_tools:
         material, delivered = paginated_request(request)
-        messages = build_review_messages(request, tools=True, assignment_override=material["assignment"])
+        messages = build_review_messages(request, tools=True, assignment_override=material["assignment"],
+                                         instruction_version=instruction_version)
     elif request:
-        messages = build_review_messages(request)
+        messages = build_review_messages(request, instruction_version=instruction_version)
     else:
         # The smoke writer supplies its own author conversation, without a review assignment.
         messages = list(base_body["messages"])

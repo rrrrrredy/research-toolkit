@@ -255,9 +255,21 @@ def save_records(root, sources=None, claims=None, requirements=None, draft=None,
             if unit_id:
                 graph = {item['unit_id']: item.get('depends_on', []) for item in outputs if item.get('unit_id')}
                 graph[unit_id] = dependencies
-                def cyclic(identity, visiting):
-                    return identity in visiting or any(cyclic(parent, visiting | {identity}) for parent in graph.get(identity, []))
-                if cyclic(unit_id, set()):
+                visiting, completed = set(), set()
+
+                def cyclic(identity):
+                    if identity in visiting:
+                        return True
+                    if identity in completed:
+                        return False
+                    visiting.add(identity)
+                    if any(cyclic(parent) for parent in graph.get(identity, [])):
+                        return True
+                    visiting.remove(identity)
+                    completed.add(identity)
+                    return False
+
+                if cyclic(unit_id):
                     raise ValueError('draft.depends_on: remove the cyclic dependency; retain only actual upstream work.')
                 event['depends_on'] = dependencies
                 upstream_versions = {}
