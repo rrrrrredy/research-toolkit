@@ -15,6 +15,7 @@ import research_workflow as workflow
 from check_delivery import sha256_file
 from check_research_workflow import BRIEF, SyntheticRunner
 from host_review import expand_assignment, load_assignment
+from task_storage import file_io_path
 
 SCRIPTS = Path(__file__).resolve().parent
 PACKAGED = SCRIPTS.parent / "plugins/research-toolkit/scripts"
@@ -82,7 +83,7 @@ def packaged_workflow(workspace):
         started = call(workspace, "start", {"task": task, "brief": BRIEF, "route": "deep"}, packaged=True)
         assert started["ready_for_collection"]
         root = Path(started["task_directory"])
-        assert root == workspace / task
+        assert root == file_io_path(workspace / task)
         assert call(workspace, "guide", {"stage": "draft", "language": "en"}, packaged=True)["guidance"]
         (root / "source.md").write_bytes(b"Twelve shipments.\n")
         saved = call(workspace, "save", {
@@ -615,7 +616,7 @@ def short_options(workspace):
     start = {"task": "flags", "brief": {**BRIEF, "audience": "运营负责人"}, "route": "deep"}
     started = call(workspace, "start", json.dumps(start, ensure_ascii=False).encode("utf-8-sig"), "--request", "-")
     root = workspace / "flags"
-    assert Path(started["task_directory"]) == root
+    assert Path(started["task_directory"]) == file_io_path(root)
     assert json.loads((root / "state/progress.json").read_bytes())["brief"] == start["brief"]
     (root / "log.md").write_bytes(b"## v1.0 - 2026-01-01\nRelease body.\n")
     saved = call(workspace, "save", {
