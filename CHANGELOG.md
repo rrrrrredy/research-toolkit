@@ -4,6 +4,14 @@
 
 Releases are grouped by tag. A -dev heading describes unpublished work.
 
+## v4.0.1 — 2026-12-15
+
+- Local impact lookups on a 2,240-line draft with 500 claims ran 203.44×–259.37× faster than v4.0.0. Host preparation skips a redundant scan and write, and dependency checks reuse traversal results.
+- Versioned non-blind full-report reviews avoid sending a duplicate manuscript. A separate opt-in scorer recognizes table-header units without changing historical scores.
+- The Python 3.10+ standard-library runtime and Contract 3 default are unchanged. All 23 saved snapshots passed replay.
+
+[English release notes](docs/releases/v4.0.1.md) · [中文发布说明](docs/releases/v4.0.1.zh-CN.md)
+
 ## v4.0.0 — 2026-12-14
 
 - **Breaking change.** The Skill, plugin and CLI run on the Python 3.10+ standard library. The MCP server, telemetry, report uploads, hooks and `setup` are removed. Host and claims inventories now use JSON.
