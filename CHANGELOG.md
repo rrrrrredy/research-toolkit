@@ -2,6 +2,15 @@
 
 Releases are grouped by tag. A -dev heading describes unpublished work.
 
+## v4.1.0 — 2026-12-15
+
+- Move model benchmarks, judge calibration and public study records to [Research Toolkit Evals](https://github.com/rrrrrredy/research-toolkit-evals). Software regression inputs now live in `tests/fixtures/`.
+- Keep core guides bilingual and maintain client cards and release notes in English. Both READMEs open with the four local safeguards and three ways to start. Link checks now cover this repository’s GitHub `blob/main/` and `tree/main/` URLs.
+- Restore the CLI and calculation steps in both Skills. Require preflight before independent review and preserve unfinished obligations, attribution and evidence limits.
+- The Python 3.10+ runtime still uses only the standard library. Contract 3 remains the default, Contract 4 stays opt-in and all 23 saved contract snapshots remain compatible.
+
+[Release notes](docs/releases/v4.1.0.md)
+
 ## v4.0.2 — 2026-12-15
 
 - Standard review distinguishes an invalid verdict from a missing basis. A separately validated format correction may translate a supported Chinese verdict while preserving the evidence and findings.
