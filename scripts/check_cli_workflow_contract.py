@@ -563,7 +563,7 @@ def public_fields(workspace):
     expected = {
         "start": ("start", "task brief", "language route source_paths subject_ref review_contract"),
         "status": ("status", "task", "language stage methods work compact view"),
-        "guide": ("guidance", "stage", "language methods"),
+        "guide": ("guidance", "stage", "language methods role"),
         "review": ("review", "task evidence_paths", "artifact purpose revision reviewer self_review "
                    "include_assignment host_result scope perspectives domains audit"),
         "finish": ("finish", "task", "message delivery_message artifact"),
@@ -636,6 +636,13 @@ def short_options(workspace):
     assert guide == call(workspace, "guide", request) == call(workspace, "guide", None, "--request", path)
     assert guide == call(workspace, "guide", request, "--request", "-")
     assert [g["methods"] for g in guide["guidance"]] == [["write"], ["evidence"]]
+    for lang, cap in (("zh", 3200), ("en", 3600)):
+        writer = call(workspace, "guide", None, "--stage", "draft", "--role", "writer", "--language", lang)
+        assert writer == call(workspace, "guide", dict(stage="draft", role="writer", language=lang), packaged=True)
+        assert writer["bytes"] == len(writer["prompt"].encode()) <= cap and writer["guidance"]
+    for flags in (("--stage", "brief", "--role", "writer"), ("--stage", "draft", "--role", "reader"),
+                  ("--stage", "draft", "--role", "writer", "--method", "write")):
+        assert "writer" in call(workspace, "guide", None, *flags, expected_exit=1)["error"]
     status = call(workspace, "status", None, "--task", "flags", "--compact", *options)
     assert status == call(workspace, "status", {**request, "task": "flags", "compact": True})
     compact = call(workspace, "status", None, "--task", "flags", "--compact")

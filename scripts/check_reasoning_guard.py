@@ -350,6 +350,56 @@ class GuardTests(unittest.TestCase):
         self.assertFalse(preserved(dict(base, verdict="未通过"), dict(base, verdict="issues_found")))
         print(f"Standard verdict repair: 7 aliases, {rejected + 1} negative controls rejected")
 
+    def test_calibrated_reservation(self):
+        for text in ("hello", "中文预算", '{"a":"中文"}', "🌍" * 1000):
+            body = dict(messages=[dict(role="user", content=text)], max_tokens=8192)
+            wire, framing = guard.prompt_frame(body)
+            weight = sum(1 if ord(c) < 128 else 3 if ord(c) <= 65535 else 11 for c in wire)
+            expected = (3 * weight + 7) // 8 + max(512, framing)
+            self.assertEqual(guard.prompt_reservation_tokens(body, mode="calibrated"), expected)
+            self.assertEqual(guard.prompt_reservation_tokens(body), guard.reserve_prompt_tokens(body))
+            self.assertGreaterEqual(expected, len(text.encode()))
+        many = {"messages": [{}] * 24}
+        self.assertGreater(guard.calibrated_prompt_tokens(many), guard.prompt_frame(many)[1])
+        model = "deepseek-v4-pro"
+        with self.assertRaises(ValueError):
+            guard.options(config(model, prompt_reservation="other"), guard.DEEPSEEK[0])
+        with self.assertRaises(ValueError):
+            guard.prompt_reservation_tokens({}, mode="invalid")
+        replay = Replay(answer("valid"), lambda body: answer(
+            "overflow", "length", "", prompt=guard.calibrated_prompt_tokens(body) + 1, thinking=30))
+        cfg = config(model, prompt_reservation="calibrated", total_tokens=100000)
+        with patch.object(review_runner, "exchange_chat", replay):
+            result = run_generic(cfg, REQUEST)
+            self.assertEqual(result["capture"]["attempts"][0]["reserved_prompt_tokens"],
+                             guard.calibrated_prompt_tokens(replay.bodies[0]))
+            with self.assertRaises(ReviewFailure) as failure:
+                run_generic(cfg, REQUEST)
+        capture = failure.exception.capture
+        self.assertEqual(capture["status"], "reservation_exceeded")
+        self.assertEqual(capture["attempts"][0]["classification"], "reservation_exceeded")
+        self.assertEqual(capture["budget"]["total_tokens"], guard.calibrated_prompt_tokens(replay.bodies[1]) + 31)
+        self.assertEqual(len(replay.bodies), 2)
+
+    def test_revision_budget(self):
+        # Isolate the three recorded floors from the measured prompt calibration tests.
+        for model, available, used, exit_prompt, gap in (
+                ("deepseek-v4-pro", 68593, 36859, 23130, 10852),
+                ("gpt-6.3-astra", 63864, 39363 + 32768, 0, 8267),
+                ("LongCat-2.5", 57091, 24863, 15957, 6257)):
+            result = guard.check_revision_budget(guard.TokenBudget(available), model, None, None, write_cap=used,
+                    exit_floor=exit_prompt + guard.EXIT_MIN_OUTPUT[model] if exit_prompt else 0)
+            self.assertFalse(result["can_finish_round"])
+            self.assertEqual(result["round_shortfall"], gap)
+        for available in (None, 100000):
+            budget = guard.TokenBudget(available)
+            result = guard.check_revision_budget(budget, "glm-5.4", {}, {}, write_cap=1234,
+                                                 prompt_reservation="calibrated")
+            self.assertEqual(result["status"], "sufficient")
+            self.assertEqual(result["available"], available)
+            self.assertEqual(result["exit_floor_reserved"], guard.calibrated_prompt_tokens({}) + 16384)
+            self.assertEqual(budget.remaining, available)
+
     def test_revision_round_headroom(self):
         # Use actual settled write cost for the two post-write checkpoints.
         for unit, available, write, review, shortfall in (

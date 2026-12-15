@@ -772,6 +772,7 @@ def main():
     options.add_argument("--task", help="Saved task ID, also used by review --scaffold-audit.")
     options.add_argument("--stage", help="Stage for status or guide.")
     options.add_argument("--language", help="Language for status or guide.")
+    options.add_argument("--role", help="Use writer guidance for draft or revise.")
     options.add_argument("--method", dest="methods", action="append", help="Repeat for status or guide.")
     options.add_argument("--compact", action="store_true", default=None, help="Request compact status.")
     options.add_argument("--view", choices=("summary", "delta", "full"), help="Select a status view.")

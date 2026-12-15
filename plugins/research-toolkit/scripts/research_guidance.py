@@ -1,6 +1,7 @@
 """Problem-selected methods from named blocks in the existing references."""
 from __future__ import annotations
 from pathlib import Path
+import re
 
 TOOLKIT = Path(__file__).resolve().parents[1]
 # Agent-facing guidance for unresolved fields, not a questionnaire to forward.
@@ -74,7 +75,55 @@ def method_index(stage: str) -> dict:
     return {'stage': stage, 'guidance': [], 'available_methods': list(METHODS)}
 
 
-def guidance(stage: str, language: str = 'en', methods: list[str] | None = None) -> dict:
+WRITER_BOUNDARY = {
+    "en": (
+        "Write one complete report for the stated reader. For every key conclusion identify the supporting "
+        "original and location, the strength and limits of the inference, and what evidence or condition would "
+        "change the recommendation. Separate a source's claims from measured results. Convenience, self-selected "
+        "or local inspection samples cannot establish population rates or causation. Preserve counterevidence. "
+        "Check figures, units, signs, denominators and thresholds across tables and prose. Meet every explicit "
+        "length, depth and format requirement. Plan briefly, then give the decisive evidence and calculations "
+        "once. Leave room for independent verification within the shared allowance. Omit process narration. "
+        "When subgroup weights or mix change, separate within-group changes from composition/mix effects."
+    ),
+    "zh": (
+        "按题面为指定读者一次交付完整报告。每项关键结论都交代哪条原件的何处支持、证据允许多强的判断、"
+        "什么新证据或条件会改变建议。区分来源自述与实测结果，保留反证。便利样本、自招样本、局部抽检"
+        "不能单独证明总体比例或因果关系。逐项核对表格与正文的数值、单位、方向、分母和等号边界。"
+        "满足题面全部篇幅、深度与格式要求。简短规划，关键论据与计算讲透一次，删去重复背景和过程叙述，"
+        "让同一预算足以完成独立核查。分项权重或构成变化时，分别说明组内变化与结构权重效应。"
+    ),
+}
+
+
+def writer_guidance(language: str = "en") -> dict:
+    """Keep both maintained writing blocks, excluding navigation and operator checks."""
+    lang = normalize_language(language)
+    guide, = guidance("draft", lang, ["write"])["guidance"]
+    sections = re.split(r"(?m)^## ", guide["content"])[1:]
+    skip = {"Before Independent Review", "独立审阅前核对"}
+    if sum(section.splitlines()[0] in skip for section in sections) != 1:
+        raise ValueError("Missing or ambiguous independent review section in writing guidance.")
+    writing = "\n\n".join("## " + s.strip() for s in sections if s.splitlines()[0] not in skip)
+    writing = re.sub(r" For cross-topic synthesis see \[assembly\].*|跨主题综合可参考\[组稿\].*", "", writing)
+    prompt = WRITER_BOUNDARY[lang] + "\n\n" + writing
+    size = len(prompt.encode("utf-8"))
+    if size > {"en": 3600, "zh": 3200}[lang]:
+        raise ValueError("Writer guidance exceeds its UTF-8 budget.")
+    return dict(stage="draft", role="writer", language=lang, boundary=WRITER_BOUNDARY[lang],
+                writing=writing, prompt=prompt, bytes=size)
+
+
+def guidance(stage: str, language: str = 'en', methods: list[str] | None = None, role: str | None = None) -> dict:
+    if role is not None:
+        if role != "writer" or stage not in ("draft", "revise") or methods is not None:
+            raise ValueError("Use role writer only for draft or revise without explicit methods.")
+        writer = writer_guidance(language)
+        path = METHODS["write"][0]
+        if writer["language"] == "zh":
+            path = path.replace(".md", ".zh-CN.md")
+        return dict(stage=stage, role=role, language=writer["language"], prompt=writer["prompt"],
+                    bytes=writer["bytes"], guidance=[dict(path=path, methods=["write"], content=writer["writing"])])
     language = normalize_language(language)
     result = method_index(stage)
     selected = STAGE_METHODS[stage] if methods is None else methods

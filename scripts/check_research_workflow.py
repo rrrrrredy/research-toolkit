@@ -224,6 +224,29 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(result["missing_fields"], [])
         self.assertEqual(result["review_readiness"]["status"], "blocked")
 
+    def test_writer_guidance(self):
+        from research_guidance import writer_guidance
+
+        for lang, cap, mix, evidence in (("en", 3600, "composition/mix effects", "self-selected"),
+                                         ("zh", 3200, "组内变化与结构权重效应", "自招样本")):
+            original = workflow.guidance("draft", lang)
+            self.assertEqual(original, workflow.guidance("draft", lang, ["write"], role=None))
+            writer = writer_guidance(lang)
+            self.assertEqual(writer["bytes"], len(writer["prompt"].encode()))
+            self.assertLessEqual(writer["bytes"], cap)
+            self.assertIn(mix, writer["boundary"])
+            self.assertIn(evidence, writer["boundary"])
+            self.assertNotIn("role", original)
+            for token in ("research-workflow", "check-draft", "Before Independent Review", "独立审阅前核对"):
+                self.assertNotIn(token, writer["prompt"])
+            for stage in ("draft", "revise"):
+                role = workflow.guidance(stage, lang, role="writer")
+                self.assertEqual((role["stage"], role["prompt"]), (stage, writer["prompt"]))
+        for stage, role, methods in (("review", "writer", None), ("draft", "reviewer", None),
+                                     ("revise", "writer", [])):
+            with self.assertRaises(ValueError):
+                workflow.guidance(stage, methods=methods, role=role)
+
     def test_language_alias_replays_saved_request_and_preserves_en_zh(self):
         request_path = workflow.TOOLKIT / "tests/fixtures/contract_fixtures/start-zh-CN.json"
         request = json.loads(request_path.read_text(encoding="utf-8"))

@@ -58,7 +58,7 @@ class ObserverTests(unittest.TestCase):
             report = result["preflight"]
             self.assertEqual(set(report), {"rule_version", "mode", "would_block", "elapsed_ms", "tier_a",
                                            "tier_b", "unsupported", "tier_a_count", "tier_b_count", "unsupported_count"})
-            self.assertEqual((report["rule_version"], report["mode"]), ("p2-v1", "observe"))
+            self.assertEqual((report["rule_version"], report["mode"]), ("p2-v2", "observe"))
             self.assertTrue(report["would_block"])
             self.assertEqual(report["tier_a_count"], 3)
             self.assertEqual([x["rule"] for x in report["tier_a"]], ["private_citation", "repeated_paragraph", "total"])
@@ -482,6 +482,40 @@ class PreflightGate(unittest.TestCase):
                 self.assertTrue(result["blocked"])
                 self.assertEqual([x["rule"] for x in result["tier_a"]], ["direction_conflict"])
         print(f"Direct reversals: {len(cases)}/{len(cases)} caught")
+
+    def test_inline_arithmetic(self):
+        bad = ("14 + 28 = 72", "100 - 40 = 10", "70 * 40 = 280", "840 / 4 = 88",
+               "10 + 20 × 5 = 150", "(10 + 20) × 5 = 110", "−80 + 30 = +50",
+               "1,200 + 4,500 = 57,000", "45 − 5.4 − 1.35 − 3.0 − 3.5 − 0.8 − 0.4 = 40.55",
+               "500×7.64×30 − 187,000 = −28,300", "| Net | 63.00 – 21.00 = 24 |",
+               "706.00 × 1.00 ≈ 612.54", "20 × (5.00 + 4.00) ~ 90", "12 × 32 约为 1,000",
+               "(-80.0 - 4.0) ÷ 2.0 约 42", "20.00 × 30.00 − 200.00 = −400.00")
+        for example in bad:
+            with self.subTest(example=example):
+                report = verify_draft("Heading\n" + example, mode="enforce")
+                self.assertTrue(report["blocked"])
+                item, = report["tier_a"]
+                self.assertEqual((item["rule"], item["line"]), ("inline_arithmetic", 2))
+                self.assertEqual(len(item["expected_interval"]), 2)
+                self.assertEqual(len(item["observed_interval"]), 2)
+        controls = ("187,000 ÷ 10.58 = 17,675 单/月 ≈ 589 单/日", "215,000 ÷ 9.3 ≈ 23,100",
+                    "23,100 ÷ 30 ≈ 770", "500×7.64×30 − 187,000 = −72,400", "80万 ÷ 7万 = 11.4",
+                    "10 × 20 = 2万", "1 + 2 = 3 + 4", "1.00 + 2.00 = 300%", "10/2 = 1亿",
+                    r"12\times12/60=2.4\text{小时}", r"c_{\text{unit}}=2 + 8 = 100",
+                    "日期 2026-12-16 = 0", "2026/12/16 = 0", "v4.1.1 = 0", "16:9 = 2",
+                    "10–20 = 0", "`80 - 50 = 100`", "~~~\n1 + 2 = 49\n~~~", "x2 + 1 = 99",
+                    "https://example.org/1+2=99", "2 ^ 3 + 1 = 50", "12,34 + 50 = 9999",
+                    "40.00 / 3.00 = 13.33", "1 + 2 = 4", "1 / (8 - 8) = 42", "12 ÷ 0 = 100")
+        for text in controls:
+            with self.subTest(text=text):
+                self.check_clean(text)
+        for text in controls[-2:]:
+            self.assertEqual(self.check_clean(text)["counts"]["unsupported_reasons"],
+                             {"division_by_zero_or_uncertain": 1})
+        report = verify_draft(bad[9])
+        self.assertTrue(report["would_block"])
+        self.assertNotIn("blocked", report)
+        print(f"M8: {len(bad)}/{len(bad)} inline mutations, 0/{len(controls)} false blocks")
 
     def test_mutations(self):
         scores = {f"M{i}": [] for i in range(1, 8)}

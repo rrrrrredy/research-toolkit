@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from decimal import Context, Decimal, ROUND_CEILING, ROUND_FLOOR, localcontext
@@ -23,7 +24,7 @@ from draft_prose import PRIVATE_CITATION, prose_lines, repeated_paragraphs, with
 from material_calculation import draft_structure, markdown_structure
 from task_storage import safe_path
 
-RULE_VERSION = "p2-v1"
+RULE_VERSION = "p2-v2"
 PLACEHOLDER = re.compile(r"(?<!\w)(?:TODO|TBD)(?!\w)|\[待补充\]|\{\{[^{}\n]+\}\}")
 REFERENCE = re.compile(r"\[((?:S|CP)\d+)\](?!\(|:)")
 TOTAL = {"合计", "总计", "total", "sum"}
@@ -93,6 +94,126 @@ class Cell:
     def interval(self):
         radius = Decimal("0.5").scaleb(self.value.as_tuple().exponent)
         return self.value - radius, self.value + radius
+
+
+# Scan backward only from printed results. A failed parse never retries on a smaller
+# suffix, which could turn a variable, date or unit conversion into a false equation.
+_INLINE_RESULT = re.compile(r"(约为?|[=≈~])\s*(?:\*\*)?([+\-−–]?\s*[0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?)")
+_INLINE_CHARS = frozenset("0123456789., \t()+-*/×÷−–")
+_INLINE_OPS = str.maketrans("×÷−–", "*/--")
+_LITERAL = re.compile(r"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?")
+_DATE = re.compile(r"\b[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}\b")
+_OPS = {ast.Add: "add", ast.Sub: "subtract", ast.Mult: "multiply", ast.Div: "divide"}
+
+
+def _inline_bounds(expr):
+    """Propagate each printed literal's rounding radius with outward rounding."""
+    tree = ast.parse(expr, mode="eval").body
+    if sum(1 for _ in ast.walk(tree)) > 64:
+        raise Unsupported("expression_limit")
+    down = Context(prec=96, rounding=ROUND_FLOOR)
+    up = Context(prec=96, rounding=ROUND_CEILING)
+
+    def visit(node, depth):
+        if depth > 12:
+            raise Unsupported("expression_limit")
+        if isinstance(node, ast.Constant):
+            # Recover the printed scale (including trailing zeros), never the Python float.
+            literal = expr[node.col_offset:node.end_col_offset]
+            if len(literal) > 40 or not _LITERAL.fullmatch(literal):
+                raise Unsupported("unsupported_literal")
+            return Cell(Decimal(literal), "").interval
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            low, high = visit(node.operand, depth + 1)
+            return (high.copy_negate(), low.copy_negate()) if isinstance(node.op, ast.USub) else (low, high)
+        if not isinstance(node, ast.BinOp) or type(node.op) not in _OPS:
+            raise Unsupported("unsupported_operator")
+        left, right = visit(node.left, depth + 1), visit(node.right, depth + 1)
+        if isinstance(node.op, ast.Div) and right[0] <= 0 <= right[1]:
+            raise Unsupported("division_by_zero_or_uncertain")
+        method = _OPS[type(node.op)]
+        lower, upper = getattr(down, method), getattr(up, method)
+        return min(lower(a, b) for a in left for b in right), max(upper(a, b) for a in left for b in right)
+
+    if not any(isinstance(n, ast.BinOp) for n in ast.walk(tree)):
+        return None
+    return visit(tree, 0)
+
+
+def _inline_pair(text, match):
+    start = match.start()
+    while start and text[start - 1] in _INLINE_CHARS:
+        start -= 1
+        if match.start() - start > 256:
+            return None
+    left = text[start:match.start()].strip()
+    if not left or not any(c in left for c in "+-*/×÷−–"):
+        return None
+    before = text[max(0, start - 256):start]
+    if (re.search(r"[A-Za-z0-9_\\^%％$}万亿]$|[0-9][:：]$|\^\s*$", before)
+            and not text[start].isspace()):
+        return None
+    if before.endswith("^"):
+        return None
+    if left[0] in "+-−–" and re.search(r"[A-Za-z_}%％万亿]\s*$", before):
+        return None
+    if _DATE.search(left) or re.fullmatch(r"\d+(?:\.\d+)?–\d+(?:\.\d+)?", left):
+        return None
+    suffix = text[match.end():].removeprefix("**").lstrip()
+    if re.match(r"(?:[+\-*/×÷−–^%％万亿‰(\\]|[.,:]\d|[eE][+-]?\d)", suffix):
+        return None
+    op, right = match.groups()
+    right = right.translate(_INLINE_OPS).replace(" ", "").replace("\t", "")
+    if len(right) > 40 or not _LITERAL.fullmatch(right.lstrip("+-")):
+        return None
+    # Validate every comma group before dropping separators for the ASCII AST.
+    if "," in left and any(not _LITERAL.fullmatch(n) for n in re.findall(r"[0-9.,]+", left)):
+        return None
+    expr = left.translate(_INLINE_OPS).replace(",", "")
+    return expr, op, right.replace(",", ""), text[start:match.end()].strip()
+
+
+def inline_arithmetic_checks(lines, findings, skipped):
+    """Check numeric equations within a single prose line or Markdown cell."""
+    with localcontext(Context(prec=96)):
+        for line, text in enumerate(lines, 1):
+            if not any(c in text for c in "=≈~约"):
+                continue
+            text = re.sub(r"(?:https?://|www\.)[^\s|]+", " ", text)
+            text = re.sub(r"^\s*(?:[-+*]|\d+[.)])\s+", "", text)
+            for part in text.split("|"):
+                if re.search(r"\\[A-Za-z]+|[_^]\{", part):
+                    continue
+                for match in _INLINE_RESULT.finditer(part):
+                    pair = _inline_pair(part, match)
+                    if pair is None:
+                        continue
+                    expr, op, right, source = pair
+                    try:
+                        interval = _inline_bounds(expr)
+                    except Unsupported as exc:
+                        skipped.append(dict(reason=str(exc), line=line, rule="inline_arithmetic"))
+                        continue
+                    except (SyntaxError, RecursionError, ArithmeticError):
+                        continue
+                    if interval is None:
+                        continue
+                    low, high = interval
+                    observed = Decimal(right)
+                    radius = Decimal("0.5").scaleb(observed.as_tuple().exponent)
+                    if op != "=":
+                        radius = max(2 * radius, Decimal("0.005") * max(abs(low), abs(high)))
+                        if "." not in right and observed:
+                            zeros = len(right) - len(right.rstrip("0"))
+                            radius = max(radius, Decimal("0.5").scaleb(zeros))
+                    elif "/" in expr:
+                        radius *= 3
+                    actual_low, actual_high = observed - radius, observed + radius
+                    if actual_high < low or actual_low > high:
+                        findings.append(dict(rule="inline_arithmetic", line=line, expression=source, operator=op,
+                                             observed=str(observed),
+                                             expected_interval=[decimal_text(low), decimal_text(high)],
+                                             observed_interval=[decimal_text(actual_low), decimal_text(actual_high)]))
 
 
 def cell(raw, header_unit):
@@ -538,6 +659,7 @@ def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode
     sources = source_ids(root) if root else set()
     lines = prose_lines(text)
     prose = without_inline_code(lines).splitlines()
+    inline_arithmetic_checks(prose, findings, skipped)
     for line, content in enumerate(prose, 1):
         for rule, pattern in (("private_citation", PRIVATE_CITATION), ("placeholder", PLACEHOLDER)):
             for match in pattern.finditer(content):

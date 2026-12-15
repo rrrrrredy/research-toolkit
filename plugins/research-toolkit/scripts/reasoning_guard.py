@@ -47,6 +47,8 @@ PROVIDERS = {
                               "max_completion_tokens", 128_000, 272_000, ("low", "medium", "high"), (), True),
 }
 MIN_OUTPUT = 512
+EXIT_MIN_OUTPUT = {"deepseek-v4-pro": 19456, "kimi-k3.1-pro": 10240, "glm-5.4": 16384,
+                   "LongCat-2.5": 22528, "gpt-6.2-astra": 4096, "gpt-6.3-astra": 4096}
 MAX_READ_LINES = 160
 MAX_READ_BYTES = 16_384
 MAX_SINGLE_LINE_BYTES = 8_192
@@ -64,11 +66,13 @@ def options(config, endpoint):
     if profile is None or endpoint not in profile.endpoints:
         raise ValueError("reasoning_guard requires a verified Chat Completions endpoint and exact model.")
     given = config["reasoning_guard"]
-    defaults = {"total_tokens": None, "read_max_tokens": 16384, "final_max_tokens": 32768,
+    defaults = {"prompt_reservation": "strict", "total_tokens": None, "read_max_tokens": 16384, "final_max_tokens": 32768,
                 "max_steps": 12, "tools": False, "context_limit": profile.context_limit}
     if not isinstance(given, dict) or given.keys() - defaults.keys():
         raise ValueError("reasoning_guard accepts only " + ", ".join(defaults) + ".")
     limits = {**defaults, **given}
+    if limits["prompt_reservation"] not in ("strict", "calibrated"):
+        raise ValueError("prompt_reservation must be strict or calibrated.")
     for name in ("read_max_tokens", "final_max_tokens", "max_steps", "total_tokens", "context_limit"):
         value = limits[name]
         if name == "total_tokens" and value is None:
@@ -122,6 +126,23 @@ def reserve_prompt_tokens(body):
     return framing + len(text.encode("utf-8"))
 
 
+def calibrated_prompt_tokens(body):
+    """Opt-in estimate for the measured request mix. Keep a full byte margin for astral text."""
+    text, framing = prompt_frame(body)
+    ascii_count = len(text.encode("ascii", errors="ignore"))
+    astral = sum(ord(c) > 0xffff for c in text) if not text.isascii() else 0
+    weight = ascii_count + 3 * (len(text) - ascii_count - astral) + 11 * astral
+    return (3 * weight + 7) // 8 + max(512, framing)
+
+
+def prompt_reservation_tokens(body, *, mode="strict"):
+    if mode == "strict":
+        return reserve_prompt_tokens(body)
+    if mode == "calibrated":
+        return calibrated_prompt_tokens(body)
+    raise ValueError("prompt_reservation must be strict or calibrated.")
+
+
 def cached_prompt_tokens(usage):
     prompt = counts(usage)[0]
     if prompt is None:
@@ -157,6 +178,26 @@ def revision_round_headroom(available, write_min_reserved, exit_floor_reserved):
     status = "write_shortfall" if write_gap else "exit_shortfall" if round_gap else "sufficient"
     return dict(can_write=not write_gap, can_finish_round=not round_gap,
                 write_shortfall=write_gap, round_shortfall=round_gap, status=status)
+
+
+def check_revision_budget(budget, model, write_body, exit_body, *, write_cap, exit_floor=None,
+                          prompt_reservation="strict"):
+    """Estimate a full revision without spending tokens. None omits an already settled prompt."""
+    floor = EXIT_MIN_OUTPUT.get(model, MIN_OUTPUT) if exit_floor is None else exit_floor
+    if any(type(value) is not int or value < 0 for value in (write_cap, floor)):
+        raise ValueError("Output allowances must be nonnegative integers.")
+    if prompt_reservation not in ("strict", "calibrated"):
+        raise ValueError("prompt_reservation must be strict or calibrated.")
+
+    def prompt(body):
+        return 0 if body is None else prompt_reservation_tokens(body, mode=prompt_reservation)
+
+    write = prompt(write_body) + write_cap
+    review = prompt(exit_body) + floor
+    available = budget.remaining
+    result = revision_round_headroom(write + review if available is None else available, write, review)
+    return dict(result, available=available, write_min_reserved=write, exit_floor_reserved=review,
+                prompt_reservation=prompt_reservation)
 
 
 class BudgetError(ValueError):
@@ -586,7 +627,7 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None, jour
     for step in range(limits["max_steps"]):
         body = {**base_body, **parameters, "messages": list(messages), **({"tools": TOOLS} if use_tools else {})}
         expected = estimate_prompt_tokens(body)
-        reserved = reserve_prompt_tokens(body)
+        reserved = prompt_reservation_tokens(body, mode=limits["prompt_reservation"])
         read_step = use_tools and (step == 0 or coverage_gaps({"coverage": delivered}, material["assignment"]))
         stage_cap = limits["read_max_tokens"] if read_step else limits["final_max_tokens"]
         bound = parameters.get(profile.output_field, profile.output_limit)
@@ -606,6 +647,14 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None, jour
         estimate = {"max_output_tokens": cap, "estimated_prompt_tokens": expected,
                     "expected_prompt_tokens": expected, "reserved_prompt_tokens": reserved,
                     "cached_prompt_tokens": cached_prompt_tokens(envelope.get("usage"))}
+        # RequestSeries has settled this receipt. Stop before any repair, retry or tool call.
+        billed = counts(envelope.get("usage"))[0]
+        if limits["prompt_reservation"] == "calibrated" and billed is not None and billed > reserved:
+            series.control.stop()
+            attempts.append({**estimate, "response": raw, "classification": "reservation_exceeded",
+                             "prompt_tokens": billed, "completion_tokens": completion, "reasoning_tokens": reasoning,
+                             "remaining_tokens": budget.remaining})
+            raise failure("reservation_exceeded", "Reported prompt usage exceeded the calibrated reservation.")
         try:
             choice = envelope["choices"][0]
             message = choice["message"]
