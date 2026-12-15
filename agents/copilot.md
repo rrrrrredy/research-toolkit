@@ -1,7 +1,5 @@
 # GitHub Copilot in VS Code: use the complete research methods
 
-[English](copilot.md) | [简体中文](copilot.zh-CN.md)
-
 <!-- hosts:start -->
 **Entry**　Native project Skill in Agent chat.  [Host capabilities](README.md#capabilities)
 <!-- hosts:end -->

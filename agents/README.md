@@ -6,7 +6,7 @@
 
 ## Read the methods directly
 
-Give your agent [SKILL.md](../SKILL.md) and the relevant files in `references/`, or let it read the repository. Copy a [first request](../README.md#usage) or ask for an independent opinion on a draft. [Research and revision examples](../docs/conduct-research.md)
+Give your agent [SKILL.md](../SKILL.md) and the relevant files in `references/`, or let it read the repository. Follow the [quick start](../README.md#usage) or ask for an independent opinion on a draft. [Research and revision examples](../docs/conduct-research.md)
 
 <a id="chat-only-use"></a>
 
@@ -22,7 +22,7 @@ Use the [compact release](../docs/installation-versioning.md#install-a-version-p
 
 1. Put the extracted `research-toolkit` directory at the location in the guide. Developers can clone directly to that location. For an existing installation, [check the version and preserve local changes](../docs/installation-versioning.md).
 2. Reopen the project and select the Skill. Confirm the path the agent actually loaded and that it can read `SKILL.md` and a file in `references/`. If discovery fails, check for an extra directory level, disabled skills or missing permissions.
-3. Try the [first request](../README.md#usage). Keep task files separate from the installation.
+3. Follow the [quick start](../README.md#usage). Keep task files separate from the installation.
 
 ## Choose your tool
 

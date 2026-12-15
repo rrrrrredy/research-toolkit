@@ -1,8 +1,8 @@
 # Start research with the complete methods
 
-[English](conduct-research.md) · [简体中文](conduct-research.zh-CN.md) · [Research Toolkit](https://github.com/rrrrrredy/research-toolkit/blob/main/README.md)
+[Research Toolkit](https://github.com/rrrrrredy/research-toolkit/blob/main/README.md)
 
-Use one entry for long-form research and writing in English or Chinese across domains, including substantial revisions and continuing updates. Agents load methods for the current work; Toolkit connects requirements, sources, analysis, writing and independent assessment. CLI task management is optional.
+Use one entry for long-form research and writing in English or Chinese across domains, including substantial revisions and continuing updates. Agents load methods for the current work; Toolkit connects requirements, sources, analysis, writing and independent assessment. Use the local CLI when a terminal is available.
 
 ## 1. Copy the request and begin
 
@@ -31,7 +31,7 @@ The word range belongs to this example, not every research task. Use existing co
 
 ## 2. Use your existing agent
 
-Choose the [entry](https://github.com/rrrrrredy/research-toolkit/blob/main/README.md#which-should-i-use) your agent tool supports:
+Choose the [entry](https://github.com/rrrrrredy/research-toolkit/blob/main/README.md#usage) your agent tool supports:
 
 - **Skill:** supply the repository or install the Skill; use the agent tool's research and subagent capabilities. No fixed CSV/JSONL records are required.
 - **Plugin:** install the [package](usage-modes.md#install-the-plugin), reopen the session and select Toolkit. The package includes the Skill and CLI.

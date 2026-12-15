@@ -1,7 +1,5 @@
 # Antigravity: use the complete research methods
 
-[English](antigravity.md) | [简体中文](antigravity.zh-CN.md)
-
 <!-- hosts:start -->
 **Entry**　Native project Skill.  [Host capabilities](README.md#capabilities)
 <!-- hosts:end -->

@@ -79,21 +79,19 @@ class ReleaseUpdateTests(unittest.TestCase):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 release_updates.release_entries(text)
 
-    def test_repository_changelogs(self):
+    def test_repository_changelog(self):
         root = Path(__file__).resolve().parents[1]
         current = (root / "VERSION").read_text(encoding="utf-8").strip()
         # Undated development notes must not be reported as a published release.
-        for name in ("CHANGELOG.md", "CHANGELOG.zh-CN.md"):
-            with self.subTest(name=name):
-                log = (root / name).read_text(encoding="utf-8")
-                entries = release_updates.release_entries(log)
-                latest = current
-                if current.endswith("-dev"):
-                    self.assertIn("## v" + current + "\n", log)
-                    latest = re.search(r"^## v(\d+\.\d+\.\d+) — \d{4}-\d\d-\d\d", log, re.M)[1]
-                self.assertEqual(next(iter(entries.values()))["version"], latest)
-                self.assertTrue(entries["2026-11-23", "3.1.2"]["content"])
-                self.assertTrue(entries["2026-09-08", "0.1.3"]["content"])
+        log = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+        entries = release_updates.release_entries(log)
+        latest = current
+        if current.endswith("-dev"):
+            self.assertIn("## v" + current + "\n", log)
+            latest = re.search(r"^## v(\d+\.\d+\.\d+) — \d{4}-\d\d-\d\d", log, re.M)[1]
+        self.assertEqual(next(iter(entries.values()))["version"], latest)
+        self.assertTrue(entries["2026-11-23", "3.1.2"]["content"])
+        self.assertTrue(entries["2026-09-08", "0.1.3"]["content"])
 
     def test_new_release_returns_content_date_and_existing_location(self):
         report_before = (self.root / "report.md").read_bytes()

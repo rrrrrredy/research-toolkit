@@ -1,7 +1,5 @@
 # Optional DeepSeek Harness (DSH) Adapter
 
-[English](deepseek-harness.md) | [简体中文](deepseek-harness.zh-CN.md)
-
 <!-- hosts:start -->
 **Entry**　Native Skill and optional adapter.  [Host capabilities](README.md#capabilities)
 <!-- hosts:end -->

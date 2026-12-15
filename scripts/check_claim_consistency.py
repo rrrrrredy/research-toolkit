@@ -10,7 +10,7 @@ from research_routes import ROUTES
 from research_workflow import CURRENT_REVIEW_CONTRACT
 
 ROOT = Path(__file__).resolve().parents[1]
-ENTRIES = ('README', 'SKILL', 'agents/README', 'docs/research-guide')
+ENTRIES = ('README', 'SKILL', 'agents/README')
 MARKER = re.compile(r'(<!-- current-review -->).*?(<!-- /current-review -->)')
 STALE = re.compile(r'\bseven (?:distinct )?independent (?:agents?|contexts?|reviewers?)\b|七位独立(?:的)?(?:\s*Agent|评审)|七个独立(?:的)?(?:上下文|审阅者)|Show the finished report for my acceptance|把成稿交给我验收|等待(?:人工|用户)验收', re.I)
 
@@ -31,10 +31,21 @@ def check(write=False):
         for action in re.findall(r'(?m)^\s*(?:-\s+)?uses:\s*([^#\s]+)', workflow.read_text(encoding='utf-8')):
             if not action.startswith('./') and not re.fullmatch(r'[^@]+@[a-f0-9]{40}', action):
                 raise ValueError('Unpinned workflow action: '+action)
-    for stem in ENTRIES:
-        for lang, suffix in [('en',''),('zh','.zh-CN')]:
+    for lang, suffix in [('en',''),('zh','.zh-CN')]:
+        for stem in (*ENTRIES, 'docs/research-guide') if lang == 'en' else ENTRIES:
             path = ROOT/(stem+suffix+'.md')
             old = path.read_text(encoding='utf-8')
+            if stem == 'SKILL':
+                required = ('python3 scripts/research_workflow.py', 'python3 scripts/material_calculation.py',
+                            'python3 scripts/check_delivery.py', 'status --view summary', 'check-draft --enforce',
+                            'start', 'save', 'review', 'finish', '--task-root')
+                guardrails = (('Self-checks cannot replace independent review', 'Never silently downgrade',
+                               'explicit user decision', 'self-selected', 'another entity')
+                              if lang == 'en' else ('作者自检不能代替独立审阅', '不得静默降级', '用户明确决定',
+                                                    '自招样本', '乙主体'))
+                missing = [part for part in required + guardrails if part not in old]
+                if missing:
+                    raise ValueError(f'{path}: missing workflow safeguards {missing}')
             new, count = MARKER.subn(lambda m: m[1]+claims[lang]+m[2], old)
             if count != 1: raise ValueError('Expected one current review rule in '+str(path))
             if old != new:

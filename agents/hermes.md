@@ -1,7 +1,5 @@
 # Hermes Agent Adapter
 
-[English](hermes.md) | [简体中文](hermes.zh-CN.md)
-
 <!-- hosts:start -->
 **Entry**　Skill directory and invocation.  [Host capabilities](README.md#capabilities)
 <!-- hosts:end -->

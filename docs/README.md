@@ -1,7 +1,5 @@
 # Research Toolkit documentation
 
-[English](README.md) · [简体中文](README.zh-CN.md)
-
 - [Start a task](quickstart.md)
 - [First study or revision](conduct-research.md)
 - [Research methods and collaboration](research-guide.md)
@@ -14,4 +12,3 @@
 - [Compatibility](compatibility.md)
 - [Study results and archives](https://github.com/rrrrrredy/research-toolkit-evals)
 - [Contributing](../CONTRIBUTING.md)
-- [Design decisions](en/rfcs/README.md)

@@ -1,7 +1,5 @@
 # Research guide
 
-[English](research-guide.md) | [简体中文](research-guide.zh-CN.md)
-
 [Project overview](https://github.com/rrrrrredy/research-toolkit/blob/main/README.md) · [Start research](conduct-research.md) · [Installation and tools](usage-modes.md)
 
 Agents use Research Toolkit for long-form research and writing in English or Chinese across domains. The task defines the reader, purpose and depth; shared methods connect evidence, analysis, writing and independent assessment.
@@ -52,7 +50,7 @@ The same sources serve lead agents, research workers, assembling agents and revi
 
 ## Review and acceptance
 
-Use the pure review route for a supplied manuscript and a single version-bound independent check for a standard report or revision. The review sequence below applies to deep and existing full workflows. [Select a managed route](usage-modes.md#when-to-use-each-tool)
+Use the pure review route for a supplied manuscript and a single version-bound independent check for a standard report or revision. The review sequence below applies to deep and existing full workflows. [Select a managed route](usage-modes.md#nine-cli-actions)
 
 <!-- current-review -->For deep research and the existing full workflow, three independent non-author review groups cover seven content perspectives.<!-- /current-review -->
 

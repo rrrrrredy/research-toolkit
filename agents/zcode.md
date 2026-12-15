@@ -1,7 +1,5 @@
 # ZCode: use the complete research methods
 
-[English](zcode.md) | [简体中文](zcode.zh-CN.md)
-
 <!-- hosts:start -->
 **Entry**　Native user Skill.  [Host capabilities](README.md#capabilities)
 <!-- hosts:end -->

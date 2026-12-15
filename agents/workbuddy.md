@@ -1,7 +1,5 @@
 # WorkBuddy: use the complete research methods
 
-[English](workbuddy.md) | [简体中文](workbuddy.zh-CN.md)
-
 <!-- hosts:start -->
 **Entry**　Read a local checkout; native import is a separate option.  [Host capabilities](README.md#capabilities)
 <!-- hosts:end -->

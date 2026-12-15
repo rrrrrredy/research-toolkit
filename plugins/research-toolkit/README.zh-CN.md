@@ -4,7 +4,7 @@
 
 插件包含研究 Skill、完整方法和提供九个动作的本地 CLI。Agent 使用已有能力检索、分析与写作。管理任务时，CLI 仅需 Python 3.10+ 标准库。
 
-通过宿主的插件安装机制加载完整解压目录。[安装和更新](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/installation-versioning.zh-CN.md)
+通过宿主的插件安装机制加载完整解压目录。[安装和更新（英文）](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/installation-versioning.md)
 
 重开会话并选择 Research Toolkit。提供研究问题或已有报告、来源和用途。需要保留可续做的任务记录时使用 CLI。
 

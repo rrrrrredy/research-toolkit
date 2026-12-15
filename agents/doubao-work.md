@@ -1,7 +1,5 @@
 # Doubao Work: provide the research instructions
 
-[English](doubao-work.md) | [简体中文](doubao-work.zh-CN.md)
-
 <!-- hosts:start -->
 **Entry**　Files or pasted instructions, where supported by the session.  [Host capabilities](README.md#capabilities)
 <!-- hosts:end -->

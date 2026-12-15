@@ -1,7 +1,5 @@
 # Handling failed checks and reports
 
-[English](failure-handling.md) | [简体中文](failure-handling.zh-CN.md)
-
 Preserve the failure, identify its cause, make a specific correction, and verify that correction. Repeatedly generating or judging an unchanged sample until it passes is not a repair. Distinguish ordinary report delivery from frozen evaluation evidence.
 
 ## Route the failure

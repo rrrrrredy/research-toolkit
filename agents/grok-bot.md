@@ -1,7 +1,5 @@
 # Grok Bot: use the complete research methods
 
-[English](grok-bot.md) | [简体中文](grok-bot.zh-CN.md)
-
 <!-- hosts:start -->
 **Entry**　Provide instructions; save a private skill after the task.  [Host capabilities](README.md#capabilities)
 <!-- hosts:end -->

@@ -33,21 +33,26 @@ jobs:
             const issue_number = context.payload.pull_request.number;
             const marker = '<!-- research-toolkit:i18n-sync -->';
             const pairs = [
-              ['README.md', 'README.zh-CN.md'],
-              ['SKILL.md', 'SKILL.zh-CN.md'],
-              ['CHANGELOG.md', 'CHANGELOG.zh-CN.md'],
-              ['CONTRIBUTING.md', 'CONTRIBUTING.zh-CN.md'],
-            ];
+              'README',
+              'SKILL',
+              'agents/README',
+              'docs/quickstart',
+              'docs/compatibility',
+              'docs/review-completion',
+              'docs/usage-modes',
+              'docs/delivery-verification',
+              'references/gotchas',
+              'references/horizontal-vertical-analysis',
+              'references/optional-analysis-lenses',
+              'references/postmortem-lessons',
+              'references/quality-gates',
+              'references/research-standard',
+              'references/research-workflow',
+              'references/subagents-and-review-loop',
+              'references/task-continuity',
+              'references/writing-style',
+            ].map(stem => [stem + '.md', stem + '.zh-CN.md']);
             const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: issue_number });
-            const { data: tree } = await github.rest.git.getTree({
-              owner: pr.head.repo.owner.login, repo: pr.head.repo.name, tree_sha: pr.head.sha, recursive: '1',
-            });
-            const paths = new Set(tree.tree.filter(item => item.type === 'blob').map(item => item.path));
-            for (const zh of paths) {
-              if (!/^(references|docs|agents)\/[^/]+\.zh-CN\.md$/.test(zh)) continue;
-              const en = zh.replace(/\.zh-CN\.md$/, '.md');
-              if (paths.has(en)) pairs.push([en, zh]);
-            }
             const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
             const ours = comments.filter(c => c.user?.type === 'Bot' && c.user?.login === 'github-actions[bot]' && c.body?.startsWith(marker));
             let missing = [];

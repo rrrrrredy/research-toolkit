@@ -202,7 +202,7 @@ class PluginEntrypointChecks(unittest.TestCase):
             for path in (self.root / relative, self.plugin / relative):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(content)
-        for relative in ("scripts/build_plugin.py", "scripts/check_version.py", "CHANGELOG.md", "CHANGELOG.zh-CN.md"):
+        for relative in ("scripts/build_plugin.py", "scripts/check_version.py", "CHANGELOG.md"):
             path = self.root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(b.ROOT / relative, path)
@@ -348,7 +348,7 @@ class PluginEntrypointChecks(unittest.TestCase):
         self.assert_rejected_without_writes()
 
     def test_invalid_release_metadata_does_not_partially_update_versions(self):
-        (self.root / "CHANGELOG.zh-CN.md").write_text("# No version entry\n", encoding="utf-8")
+        (self.root / "CHANGELOG.md").write_text("# No version entry\n", encoding="utf-8")
         self.assert_rejected_without_writes()
 
 

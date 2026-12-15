@@ -1,7 +1,5 @@
 # Codex CLI / IDE: use the complete research methods
 
-[English](codex.md) | [简体中文](codex.zh-CN.md)
-
 <!-- hosts:start -->
 **Entry**　Native project Skill.  Bundled dispatch driver: `codex`.  [Host capabilities](README.md#capabilities)
 <!-- hosts:end -->

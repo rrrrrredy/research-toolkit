@@ -10,20 +10,20 @@
 
 可直接读取 Skill，或在支持插件的宿主中安装完整软件包。需要管理本地任务时使用 CLI。
 
-- **仓库链接**：将[研究请求](https://github.com/rrrrrredy/research-toolkit/blob/main/README.zh-CN.md#使用)交给能读取 GitHub 的 Agent。
+- **仓库链接**：将[快速开始指南](https://github.com/rrrrrredy/research-toolkit/blob/main/README.zh-CN.md#使用)交给能读取 GitHub 的 Agent。
 - **文件或附件**：下载仓库，提供 `SKILL.md`，并按任务需要提供参考文件。
 - **粘贴文本**：粘贴完整入口指令与所需方法章节。见[纯聊天使用边界](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.zh-CN.md#只能在聊天中使用时)。
 - **原生 Skill**：通过 Agent 工具支持的技能机制安装完整工具箱。见[Agent 接入](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.zh-CN.md)。
 
-读取和使用研究方法无须 Python 或特定厂商 CLI。Agent 使用 Agent 工具检索、访问文件，并组织下文规定的独立内容审阅、审计与验收。
+仅阅读方法无需安装。有终端时用本地 Python 内核执行核查和封存。Agent 使用 Agent 工具检索、访问文件，并组织下文规定的独立内容审阅、审计与验收。
 
-## 九个工具何时用、何时可忽略
+## 九项 CLI 操作
 
-统一入口支持为新建工具管理任务选档。原稿纯审用 `review_only`，限源报告或修订用 `standard`，广泛取证的深度研究用 `deep`。省略 `route` 沿用任务已有流程。[研究入口](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/conduct-research.zh-CN.md)
+统一入口支持为新建工具管理任务选档。原稿纯审用 `review_only`，限源报告或修订用 `standard`，广泛取证的深度研究用 `deep`。省略 `route` 沿用任务已有流程。[研究入口](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/conduct-research.md)
 
 下表说明[共享 CLI](#只用-skill或使用-cli) 的九个动作。纯 Skill 保留相同研究和独立审阅职责，无需创建这些登记表或回执。
 
-| 工具 | 何时需要 | 何时可跳过调用 |
+| 操作 | 何时需要 | 何时可跳过调用 |
 | --- | --- | --- |
 | `start` | 创建本地任务和需求记录，可传 `route`。常规档可传 `source_paths`，省略表示仅使用需求中的材料。修订用 `subject_ref` 指定原稿。 | 已有任务用 `status` 恢复，或直接使用 Skill。 |
 | `save` | 保存／更新来源、主张、要求与稿件，由 Agent 处理定位到的格式错误。 | 记录与稿件均无变化。 |
@@ -31,7 +31,7 @@
 | `guide` | 当前上下文尚未包含所需阶段的方法，需要读取时。 | 已直接阅读相应 `SKILL.md` 和 `references/` 文件。 |
 | `review` | 为 Agent 工具准备独立审阅、审计及验收任务，保存真实回复和输入版本。 | 未变输入已有完整有效结果时复用，继续未完成工作。 |
 | `check-updates` | 按需读取已登记公开版本日志，关联受影响主张和正文。 | 当前无更新问题或没有已登记版本日志。 |
-| `check-draft` | 无模型调用地检查当前稿件记录与显式篇幅，不生成交付凭证。 | 评审／交付前可选；来源与含义仍需单独核对。 |
+| `check-draft` | 无模型调用地检查当前稿件记录与显式篇幅，不生成交付凭证。 | 送审前运行 `check-draft --enforce`，修复硬错误。来源与含义仍须独立核对。 |
 | `finish` | 完成本地任务：核对当前报告与任务约定的交付要求。 | 纯 Skill 完成独立审阅、审计与验收后交付报告和引用，不要求工具回执。 |
 | `check-reviewer` | 已选择自配后端时，诊断配置与依赖问题。 | Agent 工具的原生子 Agent 无需另查外部服务配置。 |
 
@@ -160,7 +160,7 @@ HTML、纯文本和 Markdown 可以将日期独占一行，下一非空行写版
 
 ## 安装插件
 
-使用宿主的插件安装方式加载[完整解压目录](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/installation-versioning.zh-CN.md#install-a-version-pinned-skill)，重开会话并选择 Research Toolkit。提出研究题目、读者和预期成果，交由 Agent 整理需求。使用本地任务记录时，从插件根目录运行 `python3 scripts/research_workflow.py guide --stage brief` 检查命令行入口。
+使用宿主的插件安装方式加载[完整解压目录](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/installation-versioning.md#install-a-version-pinned-skill)，重开会话并选择 Research Toolkit。提出研究题目、读者和预期成果，交由 Agent 整理需求。使用本地任务记录时，从插件根目录运行 `python3 scripts/research_workflow.py guide --stage brief` 检查命令行入口。
 
 ## 一次研究如何推进
 
@@ -301,7 +301,7 @@ Agent 工具继续返回的审阅、审计或验收任务。摘要用于定位�
 
 现有软件检查使用明确标注的合成材料，验证记录一致性、原始输入绑定、打包及 CLI 行为。真实 Agent 工具执行另有其来源、回复和结果。[评测现状](https://github.com/rrrrrredy/research-toolkit-evals)列出实际观察。
 
-当前交付要求独立内容审阅、审计和验收。工具落实保存的完成契约，Agent 实际阅读并作出内容判断。旧回执按原契约保留，不写成当前验收。具体失败按[修复说明](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/failure-handling.zh-CN.md)接续受影响工作。
+当前交付要求独立内容审阅、审计和验收。工具落实保存的完成契约，Agent 实际阅读并作出内容判断。旧回执按原契约保留，不写成当前验收。具体失败按[修复说明](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/failure-handling.md)接续受影响工作。
 
 ## 当前主稿与需求变更
 

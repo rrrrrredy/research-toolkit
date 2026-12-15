@@ -1,7 +1,5 @@
 # Use with chat-based agents
 
-[English](chatgpt.md) | [简体中文](chatgpt.zh-CN.md)
-
 <!-- hosts:start -->
 **Entry**　Files, attachments or pasted instructions.  [Host capabilities](README.md#capabilities)
 <!-- hosts:end -->

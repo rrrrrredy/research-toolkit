@@ -40,6 +40,6 @@ Following [Semantic Versioning](https://semver.org/):
 | Minor, for example `2.1.0` | Compatible additional functionality. |
 | Major, for example `2.0.0` | A changed public compatibility promise, with affected behavior and continuation instructions documented. |
 
-Update the complete installed package and retain task data. Root `VERSION`, plugin manifests, packaged version and bilingual release material agree when a version is published. Tags and historical evaluation records retain their original identities. Dataset repositories keep their own version sequence.
+Update the complete installed package and retain task data. Root `VERSION`, plugin manifests, packaged version and release notes and changelog agree when a version is published. Tags and historical evaluation records retain their original identities. Dataset repositories keep their own version sequence.
 
 The original 1.x compatibility baseline began at 1.0.0 and preserved v0.2.7 task behavior. Existing 1.x releases remain available under their original tags; this page does not alter what their recorded runs did.

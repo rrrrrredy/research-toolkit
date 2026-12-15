@@ -10,20 +10,20 @@ The [compatibility policy](compatibility.md) explains the current completion con
 
 Read the Skill directly or install the complete plugin in a compatible host. Use the CLI to manage local tasks.
 
-- **Repository link:** send the [research request](https://github.com/rrrrrredy/research-toolkit/blob/main/README.md#usage) to an agent that can read GitHub.
+- **Repository link:** send the [quick start](https://github.com/rrrrrredy/research-toolkit/blob/main/README.md#usage) to an agent that can read GitHub.
 - **Files or attachments:** download the repository, provide `SKILL.md`, and make the required reference files available.
 - **Text-only input:** paste the complete entry instructions and relevant method sections. See [chat-only use](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.md#chat-only-use).
 - **Native Skill:** install the complete toolkit through the agent tool's supported mechanism. See [agent setup](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.md).
 
-Reading and applying the methods needs no Python or vendor CLI. Use the Agent tool for retrieval and file access, and organize the independent content reviews, audit and acceptance described below.
+Reading the methods needs no installation. With terminal access, use the local Python engine for checks and sealing. Use the Agent tool for retrieval and file access, and organize the independent content reviews, audit and acceptance described below.
 
-## When to use each tool
+## Nine CLI actions
 
 Use the shared research entry and choose a route for new managed work. Use `review_only` for a supplied manuscript when only independent findings are requested, `standard` for a bounded report or revision, and `deep` for extensive research. Omit `route` to continue the task's existing workflow. [Research entry](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/conduct-research.md)
 
 The table describes the nine actions of the [shared CLI](#skill-only-and-cli-fallback). Skill-only use keeps the same research and independent assessment responsibilities without creating these registries or receipts.
 
-| Tool | When it is needed | When you can skip the call |
+| Action | When it is needed | When you can skip the call |
 | --- | --- | --- |
 | `start` | Create a managed task and brief with optional `route`. Standard accepts `source_paths` (omit for brief-only material) and `subject_ref` for a revision original. | Resume an existing task with `status`, or apply the Skill directly without a managed task. |
 | `save` | Save/update sources, claims, requirements and drafts; correct located format errors. | No record or draft changes. |
@@ -31,7 +31,7 @@ The table describes the nine actions of the [shared CLI](#skill-only-and-cli-fal
 | `guide` | Retrieve the method for a stage when it is not already available in context. | Read the relevant `SKILL.md` and `references/` files directly. |
 | `review` | Prepare the independent assignment for the current route and retain the real response and version-bound inputs. | Reuse valid complete results for unchanged inputs or continue unfinished work. |
 | `check-updates` | Read a registered public release log and locate affected claims/report passages. | No new-source question or no registered release log. |
-| `check-draft` | Check current draft records and explicit length bounds without model calls or a delivery receipt. | Optional before review/finish; inspect sources and meaning separately. |
+| `check-draft` | Check current draft records and explicit length bounds without model calls or a delivery receipt. | Run `check-draft --enforce` and fix hard errors before review. Verify sources and meaning separately. |
 | `finish` | Complete a managed task by checking the current report and its delivery requirements. | For Skill-only use, complete independent review, audit and acceptance and deliver the requested report and citations; no tool receipt is required. |
 | `check-reviewer` | Diagnose configuration and dependencies for an explicitly selected external backend. | Native subagents need no external service configuration check. |
 

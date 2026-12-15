@@ -4,7 +4,7 @@
 
 ## 直接读取使用
 
-把 [SKILL.md](../SKILL.md) 和需要的 `references/` 文件交给 Agent，或让它读取仓库。可复制[研究请求](../README.zh-CN.md#使用)，也可以只请它审阅现稿。[从零研究与修订](../docs/conduct-research.zh-CN.md)
+把 [SKILL.md](../SKILL.md) 和需要的 `references/` 文件交给 Agent，或让它读取仓库。可按[快速开始](../README.zh-CN.md#使用)选择入口，也可以只请它审阅现稿。[从零研究与修订](../docs/conduct-research.md)
 
 <a id="只能在聊天中使用时"></a>
 
@@ -16,34 +16,36 @@
 
 ## 安装后重复使用
 
-使用[固定版本的精简包](../docs/installation-versioning.zh-CN.md#install-a-version-pinned-skill)或当前源码。支持本地 Skill 的工具共用以下安装方法，目录与激活方式见各工具指南。
+使用[固定版本的精简包](../docs/installation-versioning.md#install-a-version-pinned-skill)或当前源码。支持本地 Skill 的工具共用以下安装方法，目录与激活方式见各工具指南。
 
-1. 将解压出的 `research-toolkit` 放到指南指定的位置。源码用户可以直接克隆到该位置。已有副本请先[核对版本并保留本地修改](../docs/installation-versioning.zh-CN.md)。
+1. 将解压出的 `research-toolkit` 放到指南指定的位置。源码用户可以直接克隆到该位置。已有副本请先[核对版本并保留本地修改](../docs/installation-versioning.md)。
 2. 重新打开项目，选中技能。确认它能读取实际安装路径下的 `SKILL.md` 和一个 `references/` 文件。未发现时检查目录是否多嵌套了一层，并核对工具的技能设置与文件权限。
-3. 复制[首次请求](../README.zh-CN.md#使用)。研究文件另存到任务目录。
+3. 按[快速开始](../README.zh-CN.md#使用)选择入口。研究文件另存到任务目录。
 
 ## 选择工具
+
+下表中的客户端单页统一使用英文。
 
 <!-- hosts:start -->
 | 客户端 | 首次任务入口 | 指南 |
 | --- | --- | --- |
-| Cursor | 项目级原生 Skill | [安装与开始](cursor.zh-CN.md) |
-| Codex CLI / IDE | 项目级原生 Skill | [安装与开始](codex.zh-CN.md) |
-| Claude Code | 项目级原生 Skill | [安装与开始](claude.zh-CN.md) |
-| OpenCode | 项目级原生 Skill，需允许技能调用 | [安装与开始](opencode.zh-CN.md) |
-| Kimi Code CLI | 项目级原生 Skill | [安装与开始](kimi-code.zh-CN.md) |
-| Antigravity | 项目级原生 Skill | [安装与开始](antigravity.zh-CN.md) |
-| VS Code 中的 GitHub Copilot | Agent 聊天中的项目级原生 Skill | [安装与开始](copilot.zh-CN.md) |
-| Gemini CLI | 项目级原生 Skill | [安装与开始](gemini-cli.zh-CN.md) |
-| ZCode | 用户级原生 Skill | [安装与开始](zcode.zh-CN.md) |
-| 千问办公（QwenWork） | 仓库链接安装 | [安装与开始](qwenwork.zh-CN.md) |
-| WorkBuddy | 读取本地仓库副本，原生导入另行选择 | [提供文件并开始](workbuddy.zh-CN.md) |
-| Grok Bot | 提供指令，完成任务后可保存私人技能 | [提供指令](grok-bot.zh-CN.md) |
-| 豆包工作 | 按会话支持的方式提供文件或粘贴指令 | [输入要求与边界](doubao-work.zh-CN.md) |
-| OpenClaw | 技能目录或直接读取文件 | [现有接入指南](openclaw.zh-CN.md) |
-| Hermes Agent | 技能目录与调用 | [现有接入指南](hermes.zh-CN.md) |
-| ChatGPT / 其他聊天 Agent | 文件、附件或粘贴指令 | [通用输入指南](chatgpt.zh-CN.md) |
-| DeepSeek Harness（可选） | 原生 Skill 及可选接入 | [现有接入指南](deepseek-harness.zh-CN.md) |
+| Cursor | 项目级原生 Skill | [安装与开始](cursor.md) |
+| Codex CLI / IDE | 项目级原生 Skill | [安装与开始](codex.md) |
+| Claude Code | 项目级原生 Skill | [安装与开始](claude.md) |
+| OpenCode | 项目级原生 Skill，需允许技能调用 | [安装与开始](opencode.md) |
+| Kimi Code CLI | 项目级原生 Skill | [安装与开始](kimi-code.md) |
+| Antigravity | 项目级原生 Skill | [安装与开始](antigravity.md) |
+| VS Code 中的 GitHub Copilot | Agent 聊天中的项目级原生 Skill | [安装与开始](copilot.md) |
+| Gemini CLI | 项目级原生 Skill | [安装与开始](gemini-cli.md) |
+| ZCode | 用户级原生 Skill | [安装与开始](zcode.md) |
+| 千问办公（QwenWork） | 仓库链接安装 | [安装与开始](qwenwork.md) |
+| WorkBuddy | 读取本地仓库副本，原生导入另行选择 | [提供文件并开始](workbuddy.md) |
+| Grok Bot | 提供指令，完成任务后可保存私人技能 | [提供指令](grok-bot.md) |
+| 豆包工作 | 按会话支持的方式提供文件或粘贴指令 | [输入要求与边界](doubao-work.md) |
+| OpenClaw | 技能目录或直接读取文件 | [现有接入指南](openclaw.md) |
+| Hermes Agent | 技能目录与调用 | [现有接入指南](hermes.md) |
+| ChatGPT / 其他聊天 Agent | 文件、附件或粘贴指令 | [通用输入指南](chatgpt.md) |
+| DeepSeek Harness（可选） | 原生 Skill 及可选接入 | [现有接入指南](deepseek-harness.md) |
 
 <a id="capabilities"></a>
 
@@ -72,4 +74,4 @@
 | DeepSeek Harness（可选） | 已发布 | — | 有接入说明 | — | [记录](../agents/deepseek-harness.md) |
 <!-- hosts:end -->
 
-未列出的工具可按其官方 Skill 说明接入，或直接提供材料。[安装与更新](../docs/installation-versioning.zh-CN.md) · [本地工具与派工](../docs/usage-modes.zh-CN.md#agent-host-execution) · [评测依据](https://github.com/rrrrrredy/research-toolkit-evals)
+未列出的工具可按其官方 Skill 说明接入，或直接提供材料。[安装与更新](../docs/installation-versioning.md) · [本地工具与派工](../docs/usage-modes.zh-CN.md#agent-host-execution) · [评测依据](https://github.com/rrrrrredy/research-toolkit-evals)

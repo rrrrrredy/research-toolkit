@@ -45,15 +45,14 @@ def check(root: Path, write: bool = False, *, release: bool = False) -> list[str
                 updates.append((name, json.dumps(value, ensure_ascii=False, indent=2) + "\n"))
             else:
                 errors.append(f"{name}: version must be {version}; run --write")
-    for name in ("CHANGELOG.md", "CHANGELOG.zh-CN.md"):
-        headings = re.findall(r"^## (?:\[)?v([^\s\]]+)", (root / name).read_text(encoding="utf-8"), re.M)
-        if not headings or headings[0] != version:
-            errors.append(f"{name}: first version entry must be v{version}; preserve historical entries")
+    name = "CHANGELOG.md"
+    headings = re.findall(r"^## (?:\[)?v([^\s\]]+)", (root / name).read_text(encoding="utf-8"), re.M)
+    if not headings or headings[0] != version:
+        errors.append(f"{name}: first version entry must be v{version}; preserve historical entries")
     if not version.endswith("-dev"):
-        for suffix in ("", ".zh-CN"):
-            path = root / f"docs/releases/v{version}{suffix}.md"
-            if not path.is_file() or not path.read_text(encoding="utf-8").startswith(f"# Research Toolkit v{version}\n"):
-                errors.append(f"Missing release notes for v{version}: {path.relative_to(root)}")
+        path = root / f"docs/releases/v{version}.md"
+        if not path.is_file() or not path.read_text(encoding="utf-8").startswith(f"# Research Toolkit v{version}\n"):
+            errors.append(f"Missing release notes for v{version}: {path.relative_to(root)}")
     if not errors:
         for name, content in updates:
             safe_repo_file(root, name).write_text(content, encoding="utf-8")
@@ -105,7 +104,7 @@ def self_test() -> None:
     import shutil
     with tempfile.TemporaryDirectory() as tmp:
         trial = Path(tmp)
-        for name in ("VERSION", *MANIFESTS, "CHANGELOG.md", "CHANGELOG.zh-CN.md"):
+        for name in ("VERSION", *MANIFESTS, "CHANGELOG.md"):
             dest = trial / name
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, dest)
@@ -117,10 +116,9 @@ def self_test() -> None:
         path.write_text(json.dumps(value), encoding="utf-8")
         assert check(trial)
         assert not check(trial, write=True)
-        (trial / "CHANGELOG.zh-CN.md").write_text("# Missing current entry\n", encoding="utf-8")
+        (trial / "CHANGELOG.md").write_text("# Missing current entry\n", encoding="utf-8")
         assert check(trial, write=True), "Writing mirrors must not invent a changelog"
-        for name in ("CHANGELOG.md", "CHANGELOG.zh-CN.md"):
-            (trial / name).write_text("## v4.0.0-dev\n", encoding="utf-8")
+        (trial / "CHANGELOG.md").write_text("## v4.0.0-dev\n", encoding="utf-8")
         (trial / "VERSION").write_text("4.0.0-dev\n", encoding="utf-8")
         assert not check(trial, write=True) and not check(trial)
         assert check(trial, release=True)
@@ -143,14 +141,12 @@ def self_test() -> None:
         policy["new_full_report_contract"] = 4
         policy_path.write_text(json.dumps(policy), encoding="utf-8")
         assert check_upgrade_support(trial), "Supporting contract 4 must not change the default"
-        for suffix in ("", ".zh-CN"):
-            (trial / f"CHANGELOG{suffix}.md").write_text("## v4.0.0\n", encoding="utf-8")
-            # The copied release archive may already include the test version.
-            (trial / f"docs/releases/v4.0.0{suffix}.md").unlink(missing_ok=True)
+        (trial / "CHANGELOG.md").write_text("## v4.0.0\n", encoding="utf-8")
+        # The copied release archive may already include the test version.
+        (trial / "docs/releases/v4.0.0.md").unlink(missing_ok=True)
         (trial / "VERSION").write_text("4.0.0\n", encoding="utf-8")
-        assert check(trial, write=True, release=True), "Stable releases require both release notes"
-        for suffix in ("", ".zh-CN"):
-            (trial / f"docs/releases/v4.0.0{suffix}.md").write_text("# Research Toolkit v4.0.0\n", encoding="utf-8")
+        assert check(trial, write=True, release=True), "Stable releases require release notes"
+        (trial / "docs/releases/v4.0.0.md").write_text("# Research Toolkit v4.0.0\n", encoding="utf-8")
         assert not check(trial, write=True, release=True)
         (trial / "VERSION").write_text("0.2.3-rc1\n", encoding="utf-8")
         assert check(trial) and check(trial, release=True)
@@ -160,7 +156,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--self-test", action="store_true")
-    parser.add_argument("--release", action="store_true", help="Require a stable version and bilingual release notes.")
+    parser.add_argument("--release", action="store_true", help="Require a stable version and release notes.")
     args = parser.parse_args()
     try:
         errors = check(ROOT, args.write, release=args.release) + check_upgrade_support(ROOT)

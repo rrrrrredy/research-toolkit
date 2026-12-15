@@ -1,7 +1,5 @@
 # Changelog
 
-[English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
-
 Releases are grouped by tag. A -dev heading describes unpublished work.
 
 ## v4.0.2 — 2026-12-15
@@ -11,7 +9,7 @@ Releases are grouped by tag. A -dev heading describes unpublished work.
 - Standard review keeps instruction v3. The candidate located a cross-company attribution error but one of the three probes exhausted its output limit.
 - `build_plugin.py --package` verifies and packages the plugin with SHA256SUMS. Both homepages now show the local checks, two worked examples and three starting points.
 
-[English release notes](docs/releases/v4.0.2.md) · [中文发布说明](docs/releases/v4.0.2.zh-CN.md)
+[Release notes](docs/releases/v4.0.2.md)
 
 ## v4.0.1 — 2026-12-15
 
@@ -19,7 +17,7 @@ Releases are grouped by tag. A -dev heading describes unpublished work.
 - Versioned non-blind full-report reviews avoid sending a duplicate manuscript. A separate opt-in scorer recognizes table-header units without changing historical scores.
 - The Python 3.10+ standard-library runtime and Contract 3 default are unchanged. All 23 saved snapshots passed replay.
 
-[English release notes](docs/releases/v4.0.1.md) · [中文发布说明](docs/releases/v4.0.1.zh-CN.md)
+[Release notes](docs/releases/v4.0.1.md)
 
 ## v4.0.0 — 2026-12-14
 
@@ -28,7 +26,7 @@ Releases are grouped by tag. A -dev heading describes unpublished work.
 - Compact views, shared review inputs, bounded concurrency, dependency-aware revisions and in-memory delivery checks reduce repeated work. Draft checks distinguish fixed-composition scenarios from observed changes and allow repeated standalone bold labels.
 - The five-model evaluation stopped at its judge and author budgets. Delivery across ten tasks and blind win rates fell short of the original targets. The notes separate these results from offline validation.
 
-[English release notes](docs/releases/v4.0.0.md) · [中文发布说明](docs/releases/v4.0.0.zh-CN.md)
+[Release notes](docs/releases/v4.0.0.md)
 
 ## v3.4.0 — 2026-12-08
 
@@ -36,121 +34,121 @@ Releases are grouped by tag. A -dev heading describes unpublished work.
 - CLI `status` and MCP `research_status` accept `compact: true` to skip method text on progress reads. Existing calls still return stage guidance by default.
 - Consolidated setup instructions and retired the site and build jobs. [Historical evidence](https://github.com/rrrrrredy/research-toolkit-evals) remains accessible at the pre-cleanup commit. Current checks use local fixtures.
 
-[English release notes](docs/releases/v3.4.0.md) · [中文发布说明](docs/releases/v3.4.0.zh-CN.md)
+[Release notes](docs/releases/v3.4.0.md)
 
 ## v3.3.0 — 2026-12-08
 
 Explicit task routes separate early research from exit review. Limited reports can go directly from the first formal draft to a version-bound independent review, and commissioned reviews can seal the original opinion. Configured API reviews bound each request and can retry reasoning-only truncation once. They record usage per request and allow one format correction against the same frozen assignment and budget.
 
-[English release notes](docs/releases/v3.3.0.md) · [中文发布说明](docs/releases/v3.3.0.zh-CN.md)
+[Release notes](docs/releases/v3.3.0.md)
 
 ## v3.2.0 — 2026-12-07
 
 Seal an independent opinion verbatim against the original manuscript's SHA-256. Draft saves return Unicode character counts and Markdown structure, and the optional local SQL helper reports the tables and material references it can actually use. Independent review checks table values against prose and thresholds. Offline anchor diagnostics explain four kinds of missed matches.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.2.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.2.0.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.2.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.2.0.zh-CN.md)
 
 ## v3.1.4 — 2026-11-30
 
 External audit commands receive examples for unresolved issues and failed sample checks. Offline evaluation identifies a reviewed workspace awaiting delivery in its Markdown and JSON reports.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.4.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.4.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.4.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.4.zh-CN.md)
 
 ## v3.1.3 — 2026-11-23
 
 Recognize paired Markdown delimiters in labelled sharing examples, select host-specific hook files, and compare single-line changelog headings. Offline evaluation now distinguishes a cited page from its parent and locates private chat citations.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.3.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.3.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.3.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.3.zh-CN.md)
 
 ## v3.1.2 — 2026-11-23
 
 Read archived tasks without writing a lock file, extract Chinese web pages with legacy encoding labels, and locate private citations in nested lists. Release comparisons ignore page-level navigation and footers. The packaged MCP server now starts through the CLI supplied by its pinned SDK.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.2.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.2.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.2.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.2.zh-CN.md)
 
 ## v3.1.1 — 2026-11-20
 
 Reviewers check an important conclusion against a concrete exception in its source. When a revision touches a previously reviewed issue, the auditor answers the reader's original question again using the current text.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.1.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.1.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.1.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.1.zh-CN.md)
 
 ## v3.1.0 — 2026-11-20
 
 The plugin includes the version-bound audit response scaffold and local setup preview. Installation guides show success in the host. Host capabilities, research revisions, grouped findings and final receipts are directly inspectable. The Agent index covers the Markdown source of each published page.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.0.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.1.0.zh-CN.md)
 
 ## v3.0.0 — 2026-11-19
 
 Run independent research review through final delivery. Queue three groups covering seven perspectives in as few as two concurrent Agent slots, resolve equivalent findings once against the evidence, and deliver automatically when an independent Agent passes the current report. Accept UTF-8 BOM in supported inputs and make basic usage recording opt-in for new installs.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.0.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.0.0.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.0.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v3.0.0.zh-CN.md)
 
 ## v2.5.8 — 2026-11-18
 
 Fix the plugin's first-use instructions and restore evaluation completion for valid positive and negative results. Reuse one copy of the review input, recover unfinished work after a host disconnects, and cancel pending uploads for a directory when its sharing permission is withdrawn. Document compact installation by release or commit.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.8.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.8.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.8.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.8.zh-CN.md)
 
 ## v2.5.7 — 2026-11-13
 
 Preserve existing file permissions when atomically replacing task files and saved records. Extend selected-file credential checks to common credential filenames, token formats, assigned passwords and database URLs, while retaining ordinary report text and explicit placeholders. Remove two unused workflow bindings. Synchronize bilingual sharing guidance and plugin files; research, review and sharing authorization rules remain unchanged.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.7.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.7.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.7.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.7.zh-CN.md)
 
 ## v2.5.6 — 2026-11-12
 
 Remove the retired research-mode arguments, checklist-only completion and review-skipping code, teaching examples and executable evaluation route. CLI and MCP use one research path; old mode arguments are rejected rather than silently mapped. Original reports and evaluation records remain intact. Synchronize bilingual usage guidance and plugin files.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.6.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.6.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.6.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.6.zh-CN.md)
 
 ## v2.5.5 — 2026-11-12
 
 Confirm the actual directory scope before reusing older continuing report-sharing grants, pass the CLI request language to the first usage notice, and give both sides of the MCP contract check the same usage-recording environment. Synchronize bilingual guidance and plugin files; research and completion interfaces remain unchanged.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.5.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.5.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.5.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.5.zh-CN.md)
 
 ## v2.5.4 — 2026-11-12
 
 Preserve explicit sharing choices after invitations, resume the original research unit with replacement sources, isolate imported release-update checks from usage collection, and include configured final acceptance in readiness checks. Correct the microdrama portfolio arithmetic and current reading page while preserving original reports and records.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.4.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.4.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.4.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.4.zh-CN.md)
 
 ## v2.5.3 — 2026-11-12
 
 Fix visible usage notices, locally keyed identifiers, task-scoped report sharing, relocated installation launchers, atomic state writes and explicit record errors. Complete MCP pause/resume, bound generic HTTP responses, and synchronize release checks, bilingual instructions and plugin files. Preserve original research and review records.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.3.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.3.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.3.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.3.zh-CN.md)
 
 ## v2.5.2 — 2026-11-11
 
 Fix project report authorization selected after a sharing invitation. Repair the README MCP example by registering its main manuscript and actual calling agent identity, and keep the historical self-review inputs separate. Include that executable in the existing MCP contract check. Mark the former Lite teaching example as archived and clarify refreshing Grok private skills. Synchronize bilingual guidance and the plugin; research interfaces and independent review duties remain unchanged.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.2.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.2.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.2.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.2.zh-CN.md)
 
 ## v2.5.1 — 2026-11-11
 
 Preserve continuing project report consent when the user shares another file once. Reuse the nearest saved sharing scope for normal delivery, sharing invitations and explicit sharing, including nested task directories and more specific refusal or renewed-invitation choices. Synchronize English/Chinese usage guidance and the plugin; research and delivery contracts are unchanged.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.1.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.1.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.1.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.1.zh-CN.md)
 
 ## v2.5.0 — 2026-11-11
 
 Add a post-delivery content-sharing invitation with one-time or project-scoped report consent, remembered refusal and revocation. Enable the existing agent execution adapter to obtain sources, run calculations and retain research artifacts through the shared save and version-binding logic. Synchronize English/Chinese guidance and the plugin; existing task interfaces and independent review duties remain compatible.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.0.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.5.0.zh-CN.md)
 
 ## v2.4.3 — 2026-11-11
 
 Fix missing terminal usage events on unexpected Python exceptions and interruptions, preserving the original error and exit behavior. Clarify selected-file sharing consent; synchronize the plugin. Research interfaces and review requirements are unchanged.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.3.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.3.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.3.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.3.zh-CN.md)
 
 ## v2.4.2 — 2026-11-10
 
 Fix automatic usage upload leaving the final events queued when a session ends during the upload window. The existing background sender now batches events after about 30 seconds and respects the off setting before sending. Manual upload and research interfaces remain compatible; bilingual usage guidance and the plugin are synchronized.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.2.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.2.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.2.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.2.zh-CN.md)
 
 ## v2.4.1 — 2026-11-10
 
@@ -158,13 +156,13 @@ Fix automatic usage upload leaving the final events queued when a session ends d
 
 Fix Windows long-path task saves and lock identity, give file-access errors an appropriate recovery instruction, and keep ordinary/extended task paths under one usage identity. Disable telemetry in engineering checks and their packaged MCP child process. Preserve original reports alongside three limited editorial revisions and independent records.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.1.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.1.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.1.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.1.zh-CN.md)
 
 ## v2.4.0 — 2026-11-10
 
 Long-form research in English and Chinese across fields; 13 questions / 15 report assignments in the existing benchmark. Add case selection and exact source matching, reuse unchanged first-use setup, and repair binary-source/CSV restoration. Correct repetition false flags from table separators and linked paper-title punctuation. Preserve historical inputs and original results; update bilingual methods, cases and plugin distribution.
 
-[English release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.0.zh-CN.md)
+[Release notes](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.0.md) · [中文发布说明](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/releases/v2.4.0.zh-CN.md)
 
 ## v2.3.4 — 2026-11-09
 

@@ -1,7 +1,5 @@
 # Claude Code: use the complete research methods
 
-[English](claude.md) | [简体中文](claude.zh-CN.md)
-
 <!-- hosts:start -->
 **Entry**　Native project Skill.  Bundled dispatch driver: `claude`.  [Host capabilities](README.md#capabilities)
 <!-- hosts:end -->

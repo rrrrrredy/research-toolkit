@@ -27,17 +27,17 @@ def cards(hosts, zh):
         name = host['name_'+lang]
         route = host['install_'+lang]
         label = host['guide_'+lang]
-        setup.append(f'| {name} | {route} | [{label}]({key}{suffix}.md) |')
+        setup.append(f'| {name} | {route} | [{label}]({key}.md) |')
         evidence = '../'+host['evidence']
         values = {k: WORDS[host[k]][int(zh)] for k in ('plugin','native_subagents')}
         driver = host['driver'] or '—'
         proof = '记录' if zh else 'Record'
         matrix.append(f"| {name} | {WORDS[host['status']][int(zh)]} | {values['plugin']} | {values['native_subagents']} | {driver} | [{proof}]({evidence}) |")
-        card = (f'**接入**　{route}。' if zh else f'**Entry**　{route}. ')
-        if host['driver']:
-            card += (f' 自动派工支持 `{driver}`。' if zh else f' Bundled dispatch driver: `{driver}`. ')
-        card += f' [ {title} ](README{suffix}.md#capabilities)'.replace('[ ', '[').replace(' ]', ']')
-        edits[f'{key}{suffix}.md'] = card
+        if not zh:
+            card = f"**Entry**　{route}. "
+            if host["driver"]:
+                card += f" Bundled dispatch driver: `{driver}`. "
+            edits[f"{key}.md"] = card + " [Host capabilities](README.md#capabilities)"
     edits[f'README{suffix}.md'] = '\n'.join(setup+['']+matrix)
     return edits
 
@@ -64,7 +64,7 @@ def check(write=False):
     for name, host in hosts.items():
         if host['status'] not in ('released', 'experimental', 'preview') or not host['evidence'] or not (ROOT/host['evidence']).is_file():
             raise ValueError('Missing status or evidence for '+name)
-    print(f'Verified {len(hosts)} paired host guides, both matrices and {len(HOSTS)} bundled drivers.')
+    print(f'Verified {len(hosts)} English host guides, both language matrices and {len(HOSTS)} bundled drivers.')
 
 
 if __name__ == '__main__':

@@ -1,7 +1,5 @@
 # Kimi Code CLI: use the complete research methods
 
-[English](kimi-code.md) | [简体中文](kimi-code.zh-CN.md)
-
 <!-- hosts:start -->
 **Entry**　Native project Skill.  [Host capabilities](README.md#capabilities)
 <!-- hosts:end -->

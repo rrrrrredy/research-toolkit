@@ -1,7 +1,5 @@
 # OpenClaw Adapter
 
-[English](openclaw.md) | [简体中文](openclaw.zh-CN.md)
-
 <!-- hosts:start -->
 **Entry**　Skill directory or direct file reading.  [Host capabilities](README.md#capabilities)
 <!-- hosts:end -->

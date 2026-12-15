@@ -1,7 +1,5 @@
 # OpenCode: use the complete research methods
 
-[English](opencode.md) | [简体中文](opencode.zh-CN.md)
-
 <!-- hosts:start -->
 **Entry**　Native project Skill, with skill permission enabled.  Bundled dispatch driver: `opencode`.  [Host capabilities](README.md#capabilities)
 <!-- hosts:end -->

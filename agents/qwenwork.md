@@ -1,7 +1,5 @@
 # QwenWork: use the complete research methods
 
-[English](qwenwork.md) | [简体中文](qwenwork.zh-CN.md)
-
 <!-- hosts:start -->
 **Entry**　Repository-link installation.  [Host capabilities](README.md#capabilities)
 <!-- hosts:end -->
@@ -22,7 +20,7 @@ If that directory already exists, inspect it before changing anything.
 
 QwenWork documents repository-link installation, the above user-level directory, and a `/` skill selector. [Official instructions](https://help.aliyun.com/zh/qwenwork/skills).
 
-[First research request](../README.md#usage)
+[Quick start](../README.md#usage)
 
 ## If it does not load
 

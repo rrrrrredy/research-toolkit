@@ -1,11 +1,9 @@
 # Contributing
 
-[English](CONTRIBUTING.md) | [简体中文](CONTRIBUTING.zh-CN.md)
-
 Contribute changes that improve research methods, make the workflow easier to follow, catch demonstrated failures, or strengthen the evidence behind the project's claims. Explain the problem and show how the change addresses it. Keep standalone orchestration products outside this repository.
 
 
-The i18n sync workflow leaves a non-blocking PR reminder when only one of a README, SKILL, CHANGELOG, CONTRIBUTING or existing paired top-level method, usage or agent guide changes; include `[i18n-skip]` in the PR description to skip it (and remove an existing reminder).
+The translation reminder covers the root README and SKILL, the host overview, quickstart, core methods and four bundled operating guides. Use `[i18n-skip]` in a PR description when translation is unnecessary. Client cards and release material are maintained in English.
 
 Run `python scripts/check_project.py` or `make check` with the Python 3.10+ standard library. [Repository guide](AGENTS.md) · [Review guidance](REVIEW.md).
 
@@ -22,7 +20,7 @@ These are small contribution ideas, not a list of already-open Issues. Pick a co
 | Clarify a confusing instruction | Improve the English and Chinese wording together in README, `agents/` or the usage guide; check the linked example. |
 | Improve an agent setup card | Reproduce a loading problem, cite the agent tool's official requirements and add one focused troubleshooting step to both language versions. |
 | Add a regression fixture | Turn an accepted failure case into a small new fixture with a valid control; preserve existing labels and frozen study inputs. |
-| Improve an existing adapter's setup | Fix an installation example or configuration diagnostic for an existing adapter, with a reproducible command and bilingual guidance. |
+| Improve an existing adapter's setup | Fix an installation example or configuration diagnostic for an existing adapter, with a reproducible command and update the English host guide. |
 
 ## Authority And Scope
 

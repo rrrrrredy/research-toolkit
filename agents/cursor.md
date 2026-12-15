@@ -1,7 +1,5 @@
 # Cursor: use the complete research methods
 
-[English](cursor.md) | [简体中文](cursor.zh-CN.md)
-
 <!-- hosts:start -->
 **Entry**　Native project Skill.  [Host capabilities](README.md#capabilities)
 <!-- hosts:end -->
