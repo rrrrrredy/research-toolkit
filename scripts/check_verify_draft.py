@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Offline observations with known answers. Never run a reviewer or change a saved task."""
 import json
-from hashlib import sha256
 import math
 import os
 from pathlib import Path
@@ -268,14 +267,10 @@ STATIONS = table("站点|缺失率变化（百分点）|完整率变化（百分
                  "东站|+2.00|-2.00|+20.00%", "西站|+1.00|-1.00|+50.00%", "合并|-3.60|+3.60|-42.86%")
 SITES = table("Site|Missing rate change|Completeness change",
               "East|+2.00pp|-2.00pp", "West|+1.00pp|-1.00pp", "Combined|-3.60pp|+3.60pp")
-# Public minimal pairs. Local full drafts are optional, read-only and identified by their text digests.
-P2_DRAFTS = (
-    ("unit_1_1_0_write", 63, "ee6cc2226b8f3d5b872cd26f6832473b7054a2e2c91740f83af9db4a2a780fbc",
-     "- 在上期权重下，分站缺失率恶化对应合并率由8.40%升至10.20%，即 **+1.80个百分点**；"),
-    ("unit_1_1_1_write", 48, "14cbb938d63aff0fa25b6bd4262aa8741f5a92e60bf173b30b99c6add778a1dd",
-     "- **东站：**缺失数由80单减少至24单，但应交数同时由800单缩减至200单，分母收缩得更快，因此缺失率反而由10.00%升至12.00%。"),
-    ("unit_3_1_0_write", 51, "06734f8f9067e9dc8f3d732a2d89e9dbaedf4cd71f5a853b7f08b1b91b291d4b",
-     "东站缺失数从 80 单降至 24 单，但应交数从 800 单降至 200 单，分母下降得更快，因此缺失率反而从 10.00% 升至 12.00%。"),
+DIRECTION_CONTROLS = (
+    (False, "- 在上期权重下，分站缺失率恶化对应合并率由8.40%升至10.20%，即 **+1.80个百分点**；"),
+    (False, "- **东站：**缺失数由80单减少至24单，但应交数同时由800单缩减至200单，分母收缩得更快，因此缺失率反而由10.00%升至12.00%。"),
+    (True, "东站缺失数从 80 单降至 24 单，但应交数从 800 单降至 200 单，分母下降得更快，因此缺失率反而从 10.00% 升至 12.00%。"),
 )
 
 
@@ -374,26 +369,14 @@ class PreflightGate(unittest.TestCase):
         self.assertEqual(report["tier_a"], [])
         return report
 
-    def test_p2_direction_regressions(self):
-        replayed = 0
-        for name, line, digest, sentence in P2_DRAFTS:
-            with self.subTest(unit=name):
-                data = re.sub(r"-(?=\d)", "−", STATIONS) if name.startswith("unit_3_") else STATIONS.replace("站点", "组别")
+    def test_direction_regressions(self):
+        for unicode_minus, sentence in DIRECTION_CONTROLS:
+            with self.subTest(sentence=sentence):
+                data = re.sub(r"-(?=\d)", "−", STATIONS) if unicode_minus else STATIONS.replace("站点", "组别")
                 report = self.check_clean(data + "\n" + sentence)
                 self.assertEqual(len(report["structure"]["tables"]), 1)
                 if "权重" in sentence:
                     self.assertIn("scenario_or_counterfactual", report["counts"]["unsupported_reasons"])
-                path = ROOT / "evals/runs/p2-dev-slice/calls" / (name + ".json")
-                if not path.is_file():
-                    continue
-                receipt = json.loads(path.read_bytes())
-                text = receipt["response"]["choices"][0]["message"]["content"]
-                self.assertEqual(sha256(text.encode()).hexdigest(), digest)
-                self.assertIn(sentence, text.splitlines()[line-1])
-                self.check_clean(text)
-                replayed += 1
-                print(f"P2 {name} L{line}: blocked=False, tier_a=[]")
-        print(f"P2 direction: 3 minimal controls, {replayed}/3 local full drafts available and checked")
 
     def test_local_rate_binding(self):
         clean = (
@@ -467,17 +450,6 @@ class PreflightGate(unittest.TestCase):
                     self.assertIn("repeated_paragraph", [f["rule"] for f in result["tier_a"]])
         self.check_clean(pair("**" + label + "**", first="Context A", second="Context B"))
         print("List introductions: 6/6 negative families, distinct lists and standalone bold labels clean")
-
-    def test_archived_list_intro(self):
-        root = ROOT / "evals/runs/v4-1-track-b"
-        if not root.exists():
-            self.skipTest("Private Track B replay unavailable")
-        from run_phase_gate import checked
-        record, _ = checked(root / "records/trackb_3_8.json")
-        self.assertEqual(record["preflights"][0]["findings"], [
-            dict(rule="repeated_paragraph", lines=[[886, 886], [900, 900], [914, 914]])])
-        self.check_clean(record["initial"])
-        print("trackb_3_8 frozen draft: repeated_paragraph 1 -> 0, preflight clean")
 
     def test_repeated_bold_labels_only(self):
         sections = "## Acquisition\n\n{0}\n\nFirst record.\n\n## Retention\n\n{0}\n\nSecond record."
@@ -596,7 +568,7 @@ class PreflightGate(unittest.TestCase):
         print("Archive b88f513: 15/15 clean, false blocks 0/15 (Git objects only)")
 
     def test_historical_pairs(self):
-        fixtures = ROOT / "evals/contract_fixtures"
+        fixtures = ROOT / "tests/fixtures/contract_fixtures"
         originals = sorted((fixtures / "repetition/originals").glob("*.md"))
         repairs = sorted((fixtures / "repetition/repairs").glob("*.md"))
         self.assertEqual(len(originals), 4)

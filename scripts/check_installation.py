@@ -9,6 +9,13 @@ from pathlib import Path
 import subprocess
 
 
+SKILL_FILES = (
+    "SKILL.md", "SKILL.zh-CN.md", "scripts/check_delivery.py", "scripts/check_review_completion.py",
+    "docs/review-completion.md", "docs/review-completion.zh-CN.md",
+    "docs/delivery-verification.md", "docs/delivery-verification.zh-CN.md",
+)
+
+
 def canonical_hash(data: bytes) -> str:
     return hashlib.sha256(data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")).hexdigest()
 
@@ -18,10 +25,7 @@ def reference_payload(repository: Path, reference: str) -> tuple[str, dict[str, 
         return subprocess.run(["git", *args], cwd=repository, capture_output=True, check=True).stdout
 
     commit = git("rev-parse", "--verify", "--end-of-options", reference + "^{commit}").decode().strip()
-    paths = git("ls-tree", "-r", "--name-only", commit, "--", "SKILL.md", "SKILL.zh-CN.md", "references", "scripts/check_delivery.py",
-                "scripts/check_review_completion.py", "docs/review-completion.md",
-                "docs/delivery-verification.md", "docs/review-completion.zh-CN.md",
-                "docs/delivery-verification.zh-CN.md").decode("utf-8").splitlines()
+    paths = git("ls-tree", "-r", "--name-only", commit, "--", *SKILL_FILES, "references").decode("utf-8").splitlines()
     paths = [path for path in paths if path.endswith((".md", ".py"))]
     if "SKILL.md" not in paths or "scripts/check_delivery.py" not in paths:
         raise ValueError("Reference lacks the expected research payload.")

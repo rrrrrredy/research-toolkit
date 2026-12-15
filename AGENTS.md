@@ -5,5 +5,5 @@ Start with [CONTRIBUTING](CONTRIBUTING.md) and [REVIEW](REVIEW.md). For changes 
 - Edit the source. The CLI and plugin share `scripts/research_workflow.py`. Review assignments are bound to manuscripts in `scripts/host_review.py`.
 - Keep English and Chinese entry points paired. `integrations/capabilities.json` supplies the host matrix and `docs/claims.json` supplies the shared review statement. Keep client-specific setup in `agents/` and shared setup in its README.
 - Treat `plugins/research-toolkit/` as generated. Rebuild with `python scripts/build_plugin.py` after changing its inputs.
-- For everyday work, search the relevant source directories first. Open `evals/` for cases, fixtures or evidence and `docs/releases/` for release work. [Evidence and archives](evals/README.md) links to original manuscripts, signed reviews and historical checks.
+- Software test inputs live under `tests/fixtures/`. Keep model comparisons, judge calibration and their records in the [independent evaluation suite](https://github.com/rrrrrredy/research-toolkit-evals). Release notes live under `docs/releases/`.
 - Run `python scripts/check_project.py` or `make check` with the Python 3.10+ standard library. Use the version and host actually exercised when describing a result.

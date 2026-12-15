@@ -34,7 +34,7 @@ Releases are grouped by tag. A -dev heading describes unpublished work.
 
 - Writers can draft in one pass or in parts, independently of research assignments. Four examples illustrate the choices.
 - CLI `status` and MCP `research_status` accept `compact: true` to skip method text on progress reads. Existing calls still return stage guidance by default.
-- Consolidated setup instructions and retired the site and build jobs. [Historical evidence](evals/README.md) remains accessible at the pre-cleanup commit. Current checks use local fixtures.
+- Consolidated setup instructions and retired the site and build jobs. [Historical evidence](https://github.com/rrrrrredy/research-toolkit-evals) remains accessible at the pre-cleanup commit. Current checks use local fixtures.
 
 [English release notes](docs/releases/v3.4.0.md) · [中文发布说明](docs/releases/v3.4.0.zh-CN.md)
 

@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-FIXTURES = json.loads((Path(__file__).resolve().parents[1] / "evals/contract_fixtures/length.json").read_bytes())
+FIXTURES = json.loads((Path(__file__).resolve().parents[1] / "tests/fixtures/contract_fixtures/length.json").read_bytes())
 
 
 class DeliveryControls(unittest.TestCase):

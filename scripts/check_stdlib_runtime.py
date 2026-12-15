@@ -35,6 +35,8 @@ def check_tree(root):
     local = {file.stem for file in files}
     if not {"research_workflow", "run_observation", "check_delivery", "review_runner"} <= local:
         raise ValueError(f"Missing required local runtime modules in {scripts}")
+    if ("test_controls" in local) != (root == ROOT):
+        raise ValueError("Offline test helpers belong only in the source checkout")
     for path in files:
         tree = ast.parse(path.read_bytes(), filename=str(path), feature_version=(3, 10))
         for node in ast.walk(tree):

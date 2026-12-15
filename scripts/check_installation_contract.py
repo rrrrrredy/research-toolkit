@@ -40,8 +40,8 @@ class InstallationTests(unittest.TestCase):
 
     def test_staged_checkers_include_imports_and_record_guides(self):
         # Copy files only; this does not start an agent runtime or a model call.
-        import run_dsh_evals
-        staged = run_dsh_evals.stage_skill(self.root)
+        from test_controls import stage_skill
+        staged = stage_skill(self.root)
         for name in ("check_delivery.py", "check_review_completion.py"):
             result = subprocess.run([sys.executable, "-B", str(staged / "scripts" / name), "--help"],
                                     cwd=self.root, capture_output=True, text=True, check=False)

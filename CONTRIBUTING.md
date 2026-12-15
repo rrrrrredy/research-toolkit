@@ -7,11 +7,11 @@ Contribute changes that improve research methods, make the workflow easier to fo
 
 The i18n sync workflow leaves a non-blocking PR reminder when only one of a README, SKILL, CHANGELOG, CONTRIBUTING or existing paired top-level method, usage or agent guide changes; include `[i18n-skip]` in the PR description to skip it (and remove an existing reminder).
 
-Run `python scripts/check_project.py` or `make check` with the Python 3.10+ standard library. [Repository guide](AGENTS.md) · [Review guidance](REVIEW.md) · [Design decisions](docs/en/rfcs/README.md).
+Run `python scripts/check_project.py` or `make check` with the Python 3.10+ standard library. [Repository guide](AGENTS.md) · [Review guidance](REVIEW.md).
 
 ## Start with a failure case
 
-[**Submit a failure case**](https://github.com/rrrrrredy/research-toolkit/issues/new?template=failure-case.yml) without changing code. Include the research question, expected and observed result, an original report excerpt, available sources and review configuration; include the recorded version when reproducing an older task. Remove private or identifying material before posting. Reproducible cases with original material can become regressions after review; see the [case contribution process](evals/README.md).
+[**Submit a failure case**](https://github.com/rrrrrredy/research-toolkit/issues/new?template=failure-case.yml) without changing code. Include the research question, expected and observed result, an original report excerpt, available sources and review configuration; include the recorded version when reproducing an older task. Remove private or identifying material before posting. Reproducible cases with original material can become regressions after review; see the [case contribution process](https://github.com/rrrrrredy/research-toolkit-evals).
 
 ## Good first issue ideas
 
@@ -49,9 +49,7 @@ Do not repeat passing checks that add no information or automatically stack revi
 
 Run `python scripts/build_plugin.py` to refresh affected package files, then `python scripts/check_project.py` at the repository root. See the [local checks](scripts/check_project.py) and [cross-platform CI](.github/workflows/framework-checks.yml). When changing the host inventory or public review facts, refresh the corresponding views with `python scripts/check_agent_matrix.py --write` or `python scripts/check_claim_consistency.py --write`.
 
-Keep study findings and necessary regression inputs on main. Publish large public records as Release attachments with SHA-256 checksums. The [evidence index](evals/README.md) links to original reports, reviews and their historical verification scripts.
-
-Changes to `scripts/run_evals.py` must preserve result schema semantics: `conformance_status`, `conformance_score`, and `conformance_flags` are mechanical; `research_quality_status` cannot become a quality verdict without a separately designed and calibrated evaluation.
+Keep software regression inputs under `tests/fixtures/`. Publish sanitized study results and benchmark inputs in the [independent evaluation suite](https://github.com/rrrrrredy/research-toolkit-evals).
 
 The toolkit and checks use only the Python 3.10+ standard library. CI checks the minimum version on Linux and exercises Linux and Windows with Python 3.12. Verify the generated plugin with `python scripts/build_plugin.py --check`.
 

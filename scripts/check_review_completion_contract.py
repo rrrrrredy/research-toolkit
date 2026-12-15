@@ -294,19 +294,19 @@ class ReviewCompletionTests(unittest.TestCase):
         current = delivery.evaluate_delivery(root)
         self.assertTrue(current["ok"], current)
         self.assertTrue(current["current_contract_checked"])
-        import run_evals
-        case = copy.deepcopy(next(c for c in run_evals.load_cases(Path(__file__).resolve().parents[1] / "evals/contract_fixtures/legacy-cases")
-                                  if c["case_id"] == "model_company_pipeline_long_horizon_zh"))
-        case["delivery_check"] = False
-        sources = run_evals.load_sources(Path(__file__).resolve().parents[1] / "evals")
-        self.assertEqual(run_evals.evaluate_case(case, root, sources)["conformance_status"], "pass")
+
+        def inspect_current_slots():
+            return inspect_review_completion(root, progress, "final.md", rows,
+                                             hash_file=delivery.sha256_file, resolve_path=delivery.resolve_inside)
+
+        self.assertTrue(inspect_current_slots()["ok"])
         progress["review_plan"]["slots"].append({**copy.deepcopy(plan["slots"][0]), "slot_id": "missing-third-slot"})
         write_json(progress_path, progress)
         seal(root)
-        result = run_evals.evaluate_case(case, root, sources)
-        self.assertIn("missing_valid_review", result["conformance_flags"])
-        self.assertNotEqual(result["conformance_status"], "pass")
-        self.assertEqual(result["research_quality_status"], "not_evaluated")
+        result = inspect_current_slots()
+        self.assertFalse(result["ok"])
+        self.assertIn("missing_valid_review", result["flags"])
+        self.assertFalse(delivery.evaluate_delivery(root)["ok"])
 
 
 if __name__ == "__main__":

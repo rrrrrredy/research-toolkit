@@ -348,7 +348,7 @@ class BackendTests(unittest.TestCase):
                 opener.assert_not_called()
 
     def test_dsh_smoke_child_inherits_only_runtime_environment(self):
-        from run_dsh_evals import scrub_smoke_environment
+        from test_controls import scrub_smoke_environment
         secret_names = ("GITHUB_TOKEN", "AWS_SECRET_ACCESS_KEY", "SERVICE_PASSWORD",
                         "SERVICE_API_KEY", "NPM_TOKEN", "NODE_OPTIONS", "PYTHONPATH")
         host = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP") if key in os.environ}

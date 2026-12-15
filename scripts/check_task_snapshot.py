@@ -13,7 +13,7 @@ from unittest.mock import patch
 import calc_ledger
 import check_delivery as delivery
 from check_research_workflow import BRIEF
-from eval_controls import complete, offline
+from test_controls import complete, offline
 import host_review as host
 import record_changes as changes
 import research_workflow as workflow

@@ -214,7 +214,7 @@
       "plugin": "unverified",
       "native_subagents": "documented",
       "driver": "",
-      "evidence": "docs/dsh-adapter-validation.md",
+      "evidence": "agents/deepseek-harness.md",
       "name_en": "DeepSeek Harness (optional)",
       "install_en": "Native Skill and optional adapter",
       "guide_en": "Existing setup guide",

@@ -225,7 +225,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(result["review_readiness"]["status"], "blocked")
 
     def test_language_alias_replays_saved_request_and_preserves_en_zh(self):
-        request_path = workflow.TOOLKIT / "evals/contract_fixtures/start-zh-CN.json"
+        request_path = workflow.TOOLKIT / "tests/fixtures/contract_fixtures/start-zh-CN.json"
         request = json.loads(request_path.read_text(encoding="utf-8"))
         self.assertEqual(request["language"], "zh-CN")
         # Reuse the saved brief/language without resubmitting its removed mode field.

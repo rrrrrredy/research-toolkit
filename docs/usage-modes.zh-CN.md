@@ -299,7 +299,7 @@ Agent 工具继续返回的审阅、审计或验收任务。摘要用于定位�
 
 ## 已验证的范围
 
-现有软件检查使用明确标注的合成材料，验证记录一致性、原始输入绑定、打包及 CLI 行为。真实 Agent 工具执行另有其来源、回复和结果。[评测现状](https://github.com/rrrrrredy/research-toolkit/blob/main/evals/README.zh-CN.md)列出实际观察。
+现有软件检查使用明确标注的合成材料，验证记录一致性、原始输入绑定、打包及 CLI 行为。真实 Agent 工具执行另有其来源、回复和结果。[评测现状](https://github.com/rrrrrredy/research-toolkit-evals)列出实际观察。
 
 当前交付要求独立内容审阅、审计和验收。工具落实保存的完成契约，Agent 实际阅读并作出内容判断。旧回执按原契约保留，不写成当前验收。具体失败按[修复说明](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/failure-handling.zh-CN.md)接续受影响工作。
 

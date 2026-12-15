@@ -350,40 +350,6 @@ class GuardTests(unittest.TestCase):
         self.assertFalse(preserved(dict(base, verdict="未通过"), dict(base, verdict="issues_found")))
         print(f"Standard verdict repair: 7 aliases, {rejected + 1} negative controls rejected")
 
-    def test_archived_standard_repairs(self):
-        import run_release_slice as release
-        import standard_review as standard
-        root = release.p0.EVAL / "runs/v4-1-track-b"
-        if not root.exists():
-            self.skipTest("Private Track B replay unavailable")
-        cases = release.inputs()[1]
-        model = "glm-5.4"
-        profile = guard.PROVIDERS[model]
-        for i, attempt, field in ((2, 1, "report"), (1, 0, "initial")):
-            unit = f"trackb_2_{i}"
-            data, _ = release.p2.checked(root / "records" / (unit + ".json"))
-            case, packet = cases[i]
-            self.assertEqual((data["model"], data["case"]), (model, case["case_id"]))
-            name = f"{unit}_{attempt}_exit"
-            calls = [name, name + "_step1"]
-            rows = [release.p2.checked(root / "calls" / (k + ".json"))[0] for k in calls]
-            self.assertEqual([row["id"] for row in rows], calls)
-            raw = [release.tx.content(row) for row in rows]
-            book = unittest.mock.Mock()
-            book.call.side_effect = rows
-            with patch.object(standard, "CURRENT_INSTRUCTION_VERSION", 3), \
-                    patch.object(release.p2, "route", return_value=(profile.endpoints[0], profile.output_field)):
-                sealed, feedback = release.standard(book, unit, name, model, None, packet, data[field],
-                                                    case["language"], [])
-            self.assertEqual((sealed, feedback), (True, None))
-            self.assertEqual([call.args[0] for call in book.call.call_args_list], calls)
-            first, repair = [call.args[2] for call in book.call.call_args_list]
-            self.assertEqual(first, repair[:3])
-            self.assertEqual(repair[-2]["content"], raw[0])
-            self.assertEqual([release.tx.content(row) for row in rows], raw)
-            self.assertIn("verdict must be one of" if i == 2 else "received 63", repair[-1]["content"])
-            print(f"{unit}: v3 original rejected, separate step1 validated and delivery sealed offline")
-
     def test_revision_round_headroom(self):
         # Use actual settled write cost for the two post-write checkpoints.
         for unit, available, write, review, shortfall in (

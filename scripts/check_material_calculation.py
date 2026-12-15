@@ -15,7 +15,7 @@ from material_calculation import calculate_expression, calculate_in_context
 import reasoning_guard
 
 ROOT = Path(__file__).resolve().parents[1]
-TRUTH = ROOT / "evals/contract_fixtures/calc_truth/microdrama_calc_truth.json"
+TRUTH = ROOT / "tests/fixtures/contract_fixtures/calc_truth/microdrama_calc_truth.json"
 
 
 class Calculations(unittest.TestCase):
@@ -190,12 +190,11 @@ class Calculations(unittest.TestCase):
         self.assertEqual(hashlib.sha256(text.encode()).hexdigest(),
                          "266b7ef6a125496ce66e52915c026f6d8d3ba717f5398b43d3203160d5a4cb01")
         fixture = json.loads(text)
-        pack = ROOT / "evals/source_packs" / fixture["source_pack"]
-        sources = {s["source_id"]: s for s in map(json.loads, (pack / "sources.jsonl").read_bytes().splitlines())}
+        sources = json.loads(TRUTH.with_name("microdrama_sources.json").read_bytes())
+        self.assertEqual(sources.keys(), fixture["sources"].keys())
         for key, excerpt in fixture["sources"].items():
             self.assertIn(excerpt, sources[key]["summary"])
-            reading = json.loads((ROOT / sources[key]["read_evidence"]).read_bytes())
-            self.assertIn(excerpt, reading["reading_location"])
+            self.assertIn(excerpt, sources[key]["reading_location"])
         results = {}
         for row in fixture["cases"]:
             with self.subTest(case=row["id"]):

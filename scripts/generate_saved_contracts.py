@@ -22,7 +22,7 @@ TAGS = {
 def capture(engine, output, tag, route):
     # The archived tree wins all imports, including its own synthetic host controls.
     sys.path.insert(0, str(ROOT / "scripts"))
-    from eval_controls import fixed_inputs, submit
+    from test_controls import fixed_inputs, submit
     sys.path[0] = str(engine / "scripts")
     fixed_inputs()
     if tag == "v1.5.0":

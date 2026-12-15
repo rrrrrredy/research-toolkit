@@ -1,8 +1,0 @@
-{"requirement_id":"R01","status":"satisfied","evidence":"Pipeline table and ownership analysis"}
-{"requirement_id":"R02","status":"satisfied","evidence":"Data and annotation section plus cross-stage loop"}
-{"requirement_id":"R03","status":"satisfied","evidence":"Eight company rows and leadership boundaries"}
-{"requirement_id":"R04","status":"satisfied","evidence":"Model-node lens in company and stage analysis"}
-{"requirement_id":"R05","status":"satisfied","evidence":"All eight synthetic dossiers and hiring signals registered backstage and used in company analysis"}
-{"requirement_id":"R06","status":"satisfied","evidence":"Transcript and bounded review records"}
-{"requirement_id":"R07","status":"satisfied","evidence":"Harness and Coding Agent section"}
-{"requirement_id":"R08","status":"satisfied","evidence":"Reader review found no process narration, glossary, or reference appendix"}

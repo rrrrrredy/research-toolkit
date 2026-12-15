@@ -7,11 +7,11 @@
 
 双语同步工作流覆盖 README、SKILL、CHANGELOG、CONTRIBUTING，以及 references、docs、agents 下已有的顶层中英文配对。仅一方变更时留下不阻断合并的 PR 提醒；在 PR 描述中加入 `[i18n-skip]` 可跳过检查并移除已有提醒。不要求为原本仅有英文的历史材料新增译文。
 
-本地运行 `python scripts/check_project.py` 或 `make check`（Python 3.10+ 纯标准库）。[仓库工作说明](AGENTS.md) · [审阅说明](REVIEW.md) · [设计决定](docs/zh/rfcs/README.md)。
+本地运行 `python scripts/check_project.py` 或 `make check`（Python 3.10+ 纯标准库）。[仓库工作说明](AGENTS.md) · [审阅说明](REVIEW.md)。
 
 ## 从失败案例开始贡献
 
-无需改代码，也可以[**提交失败案例**](https://github.com/rrrrrredy/research-toolkit/issues/new?template=failure-case.yml)。说明研究问题、期望与实际结果，附报告原文片段、可用来源和评审配置；复现旧任务时附当时版本。公开前去掉隐私和可识别信息。有原始材料、可复现的案例，经评审后可成为回归用例，详见[案例贡献流程](evals/README.zh-CN.md)。
+无需改代码，也可以[**提交失败案例**](https://github.com/rrrrrredy/research-toolkit/issues/new?template=failure-case.yml)。说明研究问题、期望与实际结果，附报告原文片段、可用来源和评审配置；复现旧任务时附当时版本。公开前去掉隐私和可识别信息。有原始材料、可复现的案例，经评审后可成为回归用例，详见[案例贡献流程](https://github.com/rrrrrredy/research-toolkit-evals)。
 
 ## 适合首次贡献的小任务
 
@@ -47,7 +47,7 @@
 
 在根目录运行 `python scripts/build_plugin.py` 更新受影响的插件副本，再执行 `python scripts/check_project.py`。检查清单由[本地入口](scripts/check_project.py)与[跨平台 CI](.github/workflows/framework-checks.yml)维护。接入说明或公开评审事实变更时，用 `python scripts/check_agent_matrix.py --write` 或 `python scripts/check_claim_consistency.py --write` 更新相应内容。
 
-新实验的发现和必要回归样本留在主分支。大批原始记录需要公开时，作为 Release 附件提供并列出 SHA-256。原始文稿、评审与当时的校验脚本见[证据索引](evals/README.zh-CN.md)。
+软件质检样本放在 `tests/fixtures/`。脱敏实测结果与评测输入放到[独立评测仓](https://github.com/rrrrrredy/research-toolkit-evals)。
 
 更改 `run_evals.py` 必须保持 schema 语义：`conformance_*` 只表示机械符合；没有独立设计和校准的评测，不能把 `research_quality_status` 改成质量判决。
 

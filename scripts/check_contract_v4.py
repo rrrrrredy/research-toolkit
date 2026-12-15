@@ -25,7 +25,7 @@ from task_storage import digest, load, save
 
 
 ROOT = Path(__file__).resolve().parents[1]
-HELD = ROOT / "evals/contract_fixtures/contract4_heldout"
+HELD = ROOT / "tests/fixtures/contract_fixtures/contract4_heldout"
 CASES = {case["case"]: case for case in json.loads((HELD / "cases.json").read_bytes())}
 ARCHIVE = "b88f513860b339c596ca1dafa0b3fe3917a6aa3e"
 CORE = list(host.CONTRACT4_GROUPS)

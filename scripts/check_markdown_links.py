@@ -8,8 +8,7 @@ import sys
 import tempfile
 from urllib.parse import unquote, urlsplit
 
-SKIP = {".git", ".venv", "evals/runs", "evals/contract_fixtures", "evals/regression_fixtures",
-        "evals/conformance_fixtures", "evals/taste_anchors", "evals/semantic_diagnostics"}
+SKIP = {".git", ".venv", "tests/fixtures"}
 LINK = re.compile(
     r"(?<!\\)\[[^\]]*\]\(\s*"                 # Inline link or image
     r"(<[^>]+>|(?:[^\s()]|\([^\s()]*\))+)"   # Destination, including a parenthesized segment

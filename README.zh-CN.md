@@ -29,7 +29,7 @@
 | 修正结论 | 渠道迁移只是可能解释。新增观众、使用强度和抽样口径变化都可能贡献增长。 | 保留复检。完整率实际**上升 3.6 个百分点**。东站缺失率从 10% 升到 12%，西站从 2% 升到 3%。 |
 
 第一例取自归档研究，可对照[初稿](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/microdrama_market_zh/analysis/draft-final.first-complete.md#L6)、[独立审阅](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/microdrama_market_zh/reviews/native-full-reviews/adversarial_reasoning/response.json)和[修订稿](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/microdrama_market_zh/final.md#L6)。
-第二例取自[合成决策题](evals/cases/metric_polarity_audit_zh.json)及[三份冻结记录](evals/source_packs/metric_polarity_audit_synthetic/sources.jsonl)。
+第二例取自[合成决策题](https://github.com/rrrrrredy/research-toolkit-evals/blob/main/evals/cases/metric_polarity_audit_zh.json)及[三份冻结记录](https://github.com/rrrrrredy/research-toolkit-evals/blob/main/evals/source_packs/metric_polarity_audit_synthetic/sources.jsonl)。
 低缺失率站点的工单占比增加，拉低了合并值。按上期权重重算，本期缺失率是 **10.2%**，高于上期的 8.4%。
 规程要求合并缺失率不超过 5%，**且**两站缺失率均未上升。
 
@@ -94,6 +94,6 @@ python3 scripts/research_workflow.py guide --stage brief --language zh
 
 先读 `final.md` 和引用的原件。对托管报告，还可以对照 `state/final_delivery.json` 核实获批版本。
 [交付核验指南](docs/delivery-verification.zh-CN.md)介绍了如何检查保存的结果。
-[证据索引](evals/README.zh-CN.md)分别列出归档报告、合成对照与模型实测。
+[证据索引](https://github.com/rrrrrredy/research-toolkit-evals)分别列出归档报告、合成对照与模型实测。
 
 [研究指南](docs/research-guide.zh-CN.md) · [文档](docs/README.zh-CN.md) · [参与贡献](CONTRIBUTING.zh-CN.md) · [更新记录](CHANGELOG.zh-CN.md) · [反馈失败案例](https://github.com/rrrrrredy/research-toolkit/issues/new?template=failure-case.yml)

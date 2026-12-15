@@ -10,6 +10,7 @@ from time import perf_counter
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKS = (
+    "scripts/check_verify_draft.py",
     'scripts/check_saved_contracts.py',
     'scripts/check_context_budgets.py',
     'scripts/check_optimized_runtime.py',
@@ -17,23 +18,13 @@ CHECKS = (
     'scripts/check_agent_matrix.py',
     'scripts/check_claim_consistency.py',
     'scripts/check_version.py --self-test',
-    'scripts/run_dsh_evals.py validate',
-    'scripts/check_eval_source_integrity.py',
-    'scripts/check_hydrate_source_packs.py',
-    'scripts/check_source_policy_contract.py',
     'scripts/check_source_extraction.py',
-    'scripts/check_regression_fixtures.py',
-    'scripts/check_conformance_fixtures.py',
     'scripts/check_delivery_contract.py',
     'scripts/check_review_completion_contract.py',
-    'scripts/check_evaluator_contract.py',
-    'scripts/check_semantic_diagnostics.py',
     'scripts/check_installation_contract.py',
-    'scripts/check_semantic_review_bundle.py --self-test',
     'scripts/check_research_workflow.py',
     'scripts/check_cli_workflow_contract.py',
     'scripts/check_draft_contract.py',
-    'scripts/check_verify_draft.py',
     'scripts/check_record_workflow.py',
     'scripts/check_task_continuity.py',
     'scripts/check_release_updates.py',
@@ -52,14 +43,6 @@ CHECKS = (
     'scripts/check_stdlib_runtime.py',
     'scripts/check_v3_2_contract.py',
     'scripts/check_material_calculation.py',
-    'scripts/check_blinded_evals.py',
-    'scripts/check_blinded_protocol_v2.py',
-    'scripts/check_judge_calibration.py --self-test',
-    'scripts/check_judge_calibration_v4.py --self-test',
-    'scripts/check_run_benchmark.py',
-    'scripts/check_run_phase_gate.py',
-    'scripts/check_run_release_slice.py',
-    'scripts/check_live_execution.py',
     'scripts/check_feedback_probes.py',
 )
 
@@ -93,15 +76,22 @@ def main():
     jobs = 1 if args.serial else args.jobs
     start = perf_counter()
     failed = []
+
+    def report(command, result):
+        code, output, elapsed = result
+        print(f"+ {command} [exit={code} {elapsed:.3f}s]\n{output.rstrip()}", flush=True)
+        if code:
+            failed.append(command)
+
+    # Run the 50 ms wall-clock gate before starting competing subprocesses.
+    latency, *remaining = CHECKS
+    report(latency, run_check(latency))
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        pending = {pool.submit(run_check, cmd): cmd for cmd in CHECKS}
+        pending = {pool.submit(run_check, cmd): cmd for cmd in remaining}
         for future in as_completed(pending):
-            command = pending[future]
-            code, output, elapsed = future.result()
-            print(f"+ {command} [exit={code} {elapsed:.3f}s]\n{output.rstrip()}", flush=True)
-            if code:
-                failed.append(command)
-    print(f"{len(CHECKS)-len(failed)}/{len(CHECKS)} passed, jobs={jobs}, total={perf_counter()-start:.3f}s")
+            report(pending[future], future.result())
+    total = len(CHECKS)
+    print(f"{total-len(failed)}/{total} passed, jobs={jobs}, total={perf_counter()-start:.3f}s")
     for command in sorted(failed):
         print("FAILED:", command)
     return int(bool(failed))

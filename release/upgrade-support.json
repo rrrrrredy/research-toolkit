@@ -9,7 +9,7 @@
   "saved_contracts": {
     "1": {"historical_receipt": "inspect_with_recorded_release", "continue": "reuse_originals_and_complete_current_independent_review", "evidence": "scripts/check_historical_review.py"},
     "2": {"historical_receipt": "preserve", "continue": "honor_saved_independent_assignments", "evidence": "scripts/check_review_completion_contract.py"},
-    "3": {"historical_receipt": "preserve", "continue": "resume_version_bound_plan", "evidence": "evals/contract_fixtures/v3-receipt.json"},
+    "3": {"historical_receipt": "preserve", "continue": "resume_version_bound_plan", "evidence": "tests/fixtures/receipts/v3/final_delivery.json"},
     "4": {"historical_receipt": "preserve", "continue": "resume_opt_in_layered_review_and_recompute_required_escalation", "evidence": "scripts/check_contract_v4.py"}
   },
   "new_full_report_contract": 3

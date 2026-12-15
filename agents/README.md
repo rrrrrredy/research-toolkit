@@ -71,7 +71,7 @@ The table lists routes with evidence for this project. A dash means this combina
 | OpenClaw | Released | — | — | — | [Record](../agents/openclaw.md) |
 | Hermes Agent | Released | — | — | — | [Record](../agents/hermes.md) |
 | ChatGPT / other chat agents | Released | — | — | — | [Record](../agents/chatgpt.md) |
-| DeepSeek Harness (optional) | Released | — | Documented | — | [Record](../docs/dsh-adapter-validation.md) |
+| DeepSeek Harness (optional) | Released | — | Documented | — | [Record](../agents/deepseek-harness.md) |
 <!-- hosts:end -->
 
-For an unlisted tool, follow its documented Skill format or supply the files directly. [Install and update](../docs/installation-versioning.md) · [Local tools and dispatch](../docs/usage-modes.md#agent-host-execution) · [Evaluation evidence](../evals/README.md)
+For an unlisted tool, follow its documented Skill format or supply the files directly. [Install and update](../docs/installation-versioning.md) · [Local tools and dispatch](../docs/usage-modes.md#agent-host-execution) · [Evaluation evidence](https://github.com/rrrrrredy/research-toolkit-evals)

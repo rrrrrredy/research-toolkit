@@ -20,8 +20,8 @@ class DraftChecks(unittest.TestCase):
 
     def test_archived_repeated_paragraphs_warn_and_repairs_remain_clear(self):
         repo = Path(__file__).resolve().parents[1]
-        originals = repo / "evals/contract_fixtures/repetition/originals"
-        repairs = repo / "evals/contract_fixtures/repetition/repairs"
+        originals = repo / "tests/fixtures/contract_fixtures/repetition/originals"
+        repairs = repo / "tests/fixtures/contract_fixtures/repetition/repairs"
         progress = w.load(self.root, "state/progress.json")
         w.save(self.root, "state/progress.json", {**progress})
         cases = (

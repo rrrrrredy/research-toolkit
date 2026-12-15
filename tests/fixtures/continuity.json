@@ -1,0 +1,12 @@
+{
+  "brief": {
+    "scope": "Compare depot delays only"
+  },
+  "requirements": [
+    {
+      "requirement_id": "R2",
+      "summary": "Retain the delivery deadline",
+      "status": "pending"
+    }
+  ]
+}

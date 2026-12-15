@@ -12,6 +12,6 @@
 - [Resume after a failure](failure-handling.md)
 - [Versions and updates](installation-versioning.md)
 - [Compatibility](compatibility.md)
-- [Study results and archives](../evals/README.md)
+- [Study results and archives](https://github.com/rrrrrredy/research-toolkit-evals)
 - [Contributing](../CONTRIBUTING.md)
 - [Design decisions](en/rfcs/README.md)

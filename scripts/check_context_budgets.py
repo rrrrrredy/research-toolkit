@@ -9,10 +9,10 @@ import sys
 import tempfile
 from time import perf_counter
 
-from eval_controls import complete, fixed_inputs
+from test_controls import complete, fixed_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
-BASELINE = ROOT / "evals/baseline-metrics.json"
+BASELINE = ROOT / "tests/fixtures/baseline-metrics.json"
 P1_RESPONSES = {**{f"B.status.{stage}.True": 2500 for stage in ("draft", "review", "reviewed", "final")},
                 "B.status.final.delta": 3000, "B.save": 3000, "B.review.True": 75000}
 P1_SKILLS = {"SKILL.md": 5200, "SKILL.zh-CN.md": 4500}

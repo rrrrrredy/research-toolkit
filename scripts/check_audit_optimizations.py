@@ -10,11 +10,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import benchmark_metrics
-from benchmark_shadow import assess_shadow, SHADOW_SCORER_VERSION
-from benchmark_transport import canonical
 from check_research_workflow import BRIEF
-from eval_controls import offline
+from test_controls import canonical, offline
 import record_changes
 import research_host
 import research_workflow as workflow
@@ -26,7 +23,6 @@ from task_storage import digest
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "91a617eb14a34e9d838753f30cdcf7e4c3e7e205"
-CASE = json.loads((ROOT / "evals/cases/metric_polarity_audit_zh.json").read_bytes())
 PINNED = {}
 
 
@@ -238,28 +234,6 @@ class AuditTests(unittest.TestCase):
             build_review_messages({**request, "phase": "blind"})
         with self.assertRaises(ValueError):
             build_review_messages({**request, "role": "verifier"})
-
-    def test_shadow(self):
-        header = "| 站点 | 缺失率变化（百分点） | 完整率变化(pp) | 缺失率相对变化(%) |"
-        row = "| 东站 | +2.00 | −2.00 | +20.00 |"
-        text = "本期减上期\n" + header + "\n|---|---|---|---|\n" + row + "\n" + "复核。" * 70
-        original = benchmark_metrics.assess(CASE, text, True)
-        self.assertFalse(original["anchors"]["东站"])
-        shadow = assess_shadow(CASE, text, True)
-        self.assertEqual(shadow["scorer_version"], SHADOW_SCORER_VERSION)
-        self.assertTrue(shadow["anchors"]["东站"])
-        self.assertEqual(shadow["APS"], original["APS"] + 1 / 16)
-        self.assertEqual(benchmark_metrics.assess(CASE, text, True), original)
-        self.assertEqual(assess_shadow(CASE, text, False)["APS"], 0)
-        for wrong in (text.replace("+2.00", "-2.00"), text.replace("百分点", "%"),
-                      text.replace("+2.00", "+2.00%"), text.replace("相对变化(%)", "相对变化"),
-                      text.replace("本期减上期", "上期减本期"), text.replace("本期减上期", "以本期为基期"),
-                      text.replace("+20.00", "+16.67"), text.replace(row, row + "\n" + row.replace("+2", "-2")),
-                      text.replace("完整率变化", "缺失率变化"), text.replace("+2.00", "2.00")):
-            self.assertFalse(assess_shadow(CASE, wrong, True)["anchors"]["东站"])
-        mixed = text.replace("+2.00", "+2.00pp").replace("−2.00", "−2.00个百分点").replace("+20.00", "+20.00%")
-        self.assertTrue(assess_shadow(CASE, mixed, True)["anchors"]["东站"])
-        self.assertFalse(assess_shadow(CASE, mixed.replace("百分点）", "%）"), True)["anchors"]["东站"])
 
 
 if __name__ == "__main__":

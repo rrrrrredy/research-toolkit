@@ -1,3 +1,2 @@
-# Keep byte-sensitive evidence stable on every checkout platform.
-evals/contract_fixtures/** -text
-evals/source_packs/long_research_*/** -text
+# Preserve byte-sensitive release fixtures on every checkout platform.
+tests/fixtures/** -text whitespace=cr-at-eol

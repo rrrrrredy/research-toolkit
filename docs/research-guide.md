@@ -81,10 +81,10 @@ A source count, a full outline or a passed record check cannot replace the missi
 - [APIs or browsers](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/api-or-browser/report.md), with [first draft, sources and review decisions](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/api-or-browser/README.md).
 - [Domestic office-agent report](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/report.zh-CN.md), with its [source and revision archive](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/office-agents/README.md).
 - [Research update case](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/coding-benchmark-update/README.md), retaining the older report and actual changed evidence.
-- [Evaluation status](../evals/README.md) separates actual studies, software checks and unmeasured effects. Earlier studies retain their own protocols, not the current default research contract.
+- [Evaluation status](https://github.com/rrrrrredy/research-toolkit-evals) separates actual studies, software checks and unmeasured effects. Earlier studies retain their own protocols, not the current default research contract.
 
 For a quality-improvement claim, identify the compared report versions and source-checked findings; retain the originals, failed attempts and revisions.
 
 ## Repository and maintenance
 
-Start at [SKILL.md](../SKILL.md). See the [contribution guide](../CONTRIBUTING.md) for source layout and checks, and the [evidence index](../evals/README.md) for reports and past experiments.
+Start at [SKILL.md](../SKILL.md). See the [contribution guide](../CONTRIBUTING.md) for source layout and checks, and the [evidence index](https://github.com/rrrrrredy/research-toolkit-evals) for reports and past experiments.

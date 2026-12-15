@@ -81,10 +81,11 @@ def check_upgrade_support(root):
     for contract, rule in contracts.items():
         if not rule["continue"] or not rule["historical_receipt"] or not (root / rule["evidence"]).is_file():
             return ["Missing upgrade decision or evidence for contract "+contract]
-    # Incomplete regression fixtures deliberately omit progress. Their receipt schema is still recorded.
-    archives = ("regression_fixtures", "conformance_fixtures")
-    receipts = [path for name in archives for path in (root / "evals" / name).rglob("final_delivery.json")]
-    receipts.append(root / contracts["3"]["evidence"])
+    # Compare only schema fields. Incomplete historical samples have no progress record.
+    folder = root / "tests/fixtures/receipts"
+    receipts = sorted(folder.glob("*/final_delivery.json"))
+    if len(receipts) != 6 or root / contracts["3"]["evidence"] not in receipts:
+        return ["Missing historical receipt samples"]
     for receipt in receipts:
         schema = json.loads(receipt.read_text(encoding="utf-8-sig")).get("schema_version")
         if schema not in policy["receipt_schemas"]:
@@ -126,6 +127,7 @@ def self_test() -> None:
         policy_path = trial / "release/upgrade-support.json"
         policy_path.parent.mkdir()
         policy = json.loads((ROOT / "release/upgrade-support.json").read_bytes())
+        shutil.copytree(ROOT / "tests/fixtures/receipts", trial / "tests/fixtures/receipts")
         for rule in policy["saved_contracts"].values():
             dest = trial / rule["evidence"]
             dest.parent.mkdir(parents=True, exist_ok=True)

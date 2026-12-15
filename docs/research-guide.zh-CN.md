@@ -81,10 +81,10 @@ Agent 使用 Research Toolkit 开展中英文、多领域长研究与研究写�
 - [APIs or browsers](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/api-or-browser/report.md)及[初稿、来源、审阅处置](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/api-or-browser/README.md)。
 - [国内办公 Agent 报告](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/report.zh-CN.md)及其[来源与修订档案](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/office-agents/README.md)。
 - [研究更新案例](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/coding-benchmark-update/README.zh-CN.md)，保留旧稿和真实变化材料。
-- [评测现状](../evals/README.zh-CN.md)区分实际研究、软件检查和尚未测得的效果。历史对照保留各自协议，不充当当前默认研究契约。
+- [评测现状](https://github.com/rrrrrredy/research-toolkit-evals)区分实际研究、软件检查和尚未测得的效果。历史对照保留各自协议，不充当当前默认研究契约。
 
 声称质量改善时，列明所比较的报告版本及经来源核对的发现；原稿、失败尝试和修订分别保留。
 
 ## 仓库与维护
 
-从 [SKILL.md](../SKILL.md) 进入研究方法。[贡献指南](../CONTRIBUTING.zh-CN.md)说明源文件和检查，[证据索引](../evals/README.zh-CN.md)提供报告与历史实验入口。
+从 [SKILL.md](../SKILL.md) 进入研究方法。[贡献指南](../CONTRIBUTING.zh-CN.md)说明源文件和检查，[证据索引](https://github.com/rrrrrredy/research-toolkit-evals)提供报告与历史实验入口。

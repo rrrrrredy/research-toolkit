@@ -20,7 +20,7 @@ import check_delivery as delivery
 from check_delivery import (OPTIONAL_HASH_INPUTS, REQUIRED_HASH_INPUTS, evaluate_delivery,
                             inspect_jsonl, inspect_length_constraints, sha256_file)
 from delivery_overlay import PUBLISH_ORDER, overlay_context
-from eval_controls import complete, offline
+from test_controls import complete, offline
 import host_review as host
 from record_changes import input_digest
 import research_workflow as workflow

@@ -12,6 +12,6 @@
 - [失败处理](failure-handling.zh-CN.md)
 - [安装识别与更新](installation-versioning.zh-CN.md)
 - [版本兼容](compatibility.zh-CN.md)
-- [研究结果与历史档案](../evals/README.zh-CN.md)
+- [研究结果与历史档案](https://github.com/rrrrrredy/research-toolkit-evals)
 - [参与开发](../CONTRIBUTING.zh-CN.md)
 - [设计决定](zh/rfcs/README.md)

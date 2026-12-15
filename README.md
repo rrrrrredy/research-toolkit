@@ -29,7 +29,7 @@ A clean preflight cannot establish that a claim is true. An independent reviewer
 | Decision | Switching is plausible. New viewers, heavier use and sampling changes could also explain the figures. | Keep reinspection. Completeness **rose 3.6 percentage points**. Missing rates rose at both sites, from 10% to 12% and from 2% to 3%. |
 
 The first example is an [archived draft](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/microdrama_market_zh/analysis/draft-final.first-complete.md#L6), [independent review](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/microdrama_market_zh/reviews/native-full-reviews/adversarial_reasoning/response.json) and [revision](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/microdrama_market_zh/final.md#L6) in Chinese.
-The second is a [synthetic decision case](evals/cases/metric_polarity_audit_zh.json) with [three frozen records](evals/source_packs/metric_polarity_audit_synthetic/sources.jsonl).
+The second is a [synthetic decision case](https://github.com/rrrrrredy/research-toolkit-evals/blob/main/evals/cases/metric_polarity_audit_zh.json) with [three frozen records](https://github.com/rrrrrredy/research-toolkit-evals/blob/main/evals/source_packs/metric_polarity_audit_synthetic/sources.jsonl).
 The lower-risk site took a larger share of orders. With the previous mix, the current missing rate would be **10.2%**, above the previous 8.4%.
 The rule requires an overall rate at or below 5% **and** no increase at either site.
 
@@ -94,6 +94,6 @@ The [review contract](docs/review-completion.md) explains who can approve a draf
 
 Start with `final.md` and the cited originals. For a managed report, compare the approved artifact with `state/final_delivery.json`.
 The [delivery guide](docs/delivery-verification.md) explains how to verify the saved result.
-The [evidence index](evals/README.md) separates archived reports, synthetic controls and model evaluations.
+The [evidence index](https://github.com/rrrrrredy/research-toolkit-evals) separates archived reports, synthetic controls and model evaluations.
 
 [Research guide](docs/research-guide.md) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Report a failure](https://github.com/rrrrrredy/research-toolkit/issues/new?template=failure-case.yml)

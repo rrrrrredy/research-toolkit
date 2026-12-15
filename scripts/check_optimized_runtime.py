@@ -16,7 +16,7 @@ scripts, mode, sequence = sys.argv[1:4]
 if sys.flags.optimize != int(mode):
     raise RuntimeError("unexpected interpreter mode")
 sys.path.insert(0, scripts)
-from eval_controls import fixed_inputs
+from test_controls import fixed_inputs
 fixed_inputs(int(sequence))
 sys.argv = sys.argv[4:]
 if sys.argv[1] == "check-draft":

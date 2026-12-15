@@ -17,8 +17,8 @@ import unittest
 import check_delivery as checker
 
 REPO = Path(__file__).resolve().parents[1]
-BASE = REPO / "evals/conformance_fixtures/known_good_model_company_pipeline_zh/model_company_pipeline_long_horizon_zh"
-FINAL = REPO / "evals/taste_anchors/model_company_pipeline_long_horizon_zh/high_quality.md"
+BASE = REPO / "tests/fixtures/delivery/task"
+FINAL = REPO / "tests/fixtures/delivery/high_quality.md"
 
 
 def write_json(path: Path, value: object) -> None:

@@ -149,7 +149,7 @@ python3 <skill-directory>/scripts/check_delivery.py <task-directory> --actual-me
 
 `python3 scripts/check_delivery_contract.py` 在隔离控制中重新封存无关哈希，避免旧凭证掩盖目标缺陷。覆盖正常控制、自定义消息、回复差异、声明范围、有限审查顺序及终态真值组合。
 
-`python3 scripts/check_evaluator_contract.py` 覆盖跨入口恢复、后续局部阻断、错误或非 UTF-8 历史、仅分派的问题、否认或部分披露限制，以及中英文不同文本和重复文本。控制在隔离副本内运行，冻结报告和研究输入不改写。
+[独立评测仓的跨入口检查](https://github.com/rrrrrredy/research-toolkit-evals/blob/main/scripts/check_evaluator_contract.py) 覆盖跨入口恢复、后续局部阻断、错误或非 UTF-8 历史、仅分派的问题、否认或部分披露限制，以及中英文不同文本和重复文本。控制在隔离副本内运行，冻结报告和研究输入不改写。
 
 版本 2 控制包括有无授权的需求关闭、全文与部分阅读、当前稿件及过期全局/专项评审。旧正常和回归样例明确用版本 1 保留历史比较；原输入和哈希不变，新正例仅在临时副本中构造。
 

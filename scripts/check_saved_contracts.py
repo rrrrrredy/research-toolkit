@@ -10,13 +10,13 @@ import subprocess
 import sys
 import tempfile
 
-from eval_controls import complete, offline
+from test_controls import complete, offline
 from generate_saved_contracts import ROOT, TAGS
 import host_review as host
 import research_workflow as w
 from task_storage import digest, load, safe_path
 
-FIXTURES = ROOT / "evals/saved_contract_fixtures"
+FIXTURES = ROOT / "tests/fixtures/saved_contract_fixtures"
 ARCHIVE = "archive/pre-cleanup-2026-12"
 ARCHIVE_SHA = "b88f513860b339c596ca1dafa0b3fe3917a6aa3e"
 

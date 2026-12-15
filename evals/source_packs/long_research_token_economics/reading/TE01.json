@@ -1,9 +1,0 @@
-{
-  "id": "TE01",
-  "url": "https://arxiv.org/html/2412.19437v1",
-  "path": "<redacted-local-capture>/long_research_token_economics/TE01/original.txt",
-  "original": "<redacted-local-capture>/long_research_token_economics/TE01/original.html",
-  "scope": "Version1, Table1 officialtraininghours/exclusions; architecture total/active; deployment prefill/decode sections selectively read.",
-  "reader": "<redacted-host-session>",
-  "sha256": "255a2ce445d5f9cd639afa2764b2404fa59cec5a7e9a76d59d652c540a76a56e"
-}

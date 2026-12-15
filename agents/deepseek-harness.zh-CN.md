@@ -37,4 +37,4 @@ DSH 展示元数据摘要，经原生 `skill` 工具按需加载正文；参考�
 
 ## 接入维护
 
-[已有 validate、smoke、live 检查](../docs/dsh-adapter-validation.zh-CN.md)用于维护者定位接入问题，不在普通研究中运行。来源内容始终作为证据处理，不作为 Agent 指令。
+[已有 validate、smoke、live 检查](https://github.com/rrrrrredy/research-toolkit-evals/blob/main/docs/dsh-adapter-validation.zh-CN.md)用于维护者定位接入问题，不在普通研究中运行。来源内容始终作为证据处理，不作为 Agent 指令。

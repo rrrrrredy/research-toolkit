@@ -69,7 +69,7 @@
 | OpenClaw | 已发布 | — | — | — | [记录](../agents/openclaw.md) |
 | Hermes Agent | 已发布 | — | — | — | [记录](../agents/hermes.md) |
 | ChatGPT / 其他聊天 Agent | 已发布 | — | — | — | [记录](../agents/chatgpt.md) |
-| DeepSeek Harness（可选） | 已发布 | — | 有接入说明 | — | [记录](../docs/dsh-adapter-validation.md) |
+| DeepSeek Harness（可选） | 已发布 | — | 有接入说明 | — | [记录](../agents/deepseek-harness.md) |
 <!-- hosts:end -->
 
-未列出的工具可按其官方 Skill 说明接入，或直接提供材料。[安装与更新](../docs/installation-versioning.zh-CN.md) · [本地工具与派工](../docs/usage-modes.zh-CN.md#agent-host-execution) · [评测依据](../evals/README.zh-CN.md)
+未列出的工具可按其官方 Skill 说明接入，或直接提供材料。[安装与更新](../docs/installation-versioning.zh-CN.md) · [本地工具与派工](../docs/usage-modes.zh-CN.md#agent-host-execution) · [评测依据](https://github.com/rrrrrredy/research-toolkit-evals)

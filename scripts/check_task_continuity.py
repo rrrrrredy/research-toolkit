@@ -232,11 +232,13 @@ class ContinuityTests(unittest.TestCase):
                 self.assertEqual(summary["observed_review_usage"], {"input_tokens": 7, "output_tokens": 3})
                 self.assertTrue(all(x["review_elapsed_seconds"] is None for x in summary["imported_reviews"]))
 
-    def test_diagnostic_catalog_is_structural_not_a_quality_test(self):
-        from check_semantic_diagnostics import validate_catalog
-        name = "task-continuity-cases.json"
-        catalog = json.loads((w.TOOLKIT / "evals/semantic_diagnostics" / name).read_text(encoding="utf-8"))
-        self.assertEqual(len(validate_catalog([(name, catalog)])), 12)
+    def test_scope_change_keeps_prior_obligations(self):
+        sample = json.loads((w.TOOLKIT / "tests/fixtures/continuity.json").read_bytes())
+        result = w.save_records(self.workspace, "case", **sample)
+        self.assertTrue(result["ok"], result)
+        status = w.status(self.workspace, "case")
+        self.assertEqual(status["progress"]["brief"]["scope"], sample["brief"]["scope"])
+        self.assertEqual([r["requirement_id"] for r in status["current_work"]["open_requirements"]], ["R1", "R2"])
 
 
 if __name__ == "__main__":
