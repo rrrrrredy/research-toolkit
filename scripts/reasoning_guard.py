@@ -6,6 +6,7 @@ from collections import Counter
 from dataclasses import dataclass
 import json
 from math import ceil
+import re
 from threading import Condition, Event, Lock
 from time import monotonic
 
@@ -145,6 +146,17 @@ def counts(value):
             or thinking is not None and (type(thinking) is not int or not 0 <= thinking <= completion)):
         return None, None, None
     return prompt, completion, thinking
+
+
+def revision_round_headroom(available, write_min_reserved, exit_floor_reserved):
+    """Compare lower bounds only. Each actual request still needs its own reservation."""
+    if any(type(n) is not int or n < 0 for n in (available, write_min_reserved, exit_floor_reserved)):
+        raise ValueError("Token allowances and reservation floors must be nonnegative integers.")
+    write_gap = max(0, write_min_reserved - available)
+    round_gap = max(0, write_min_reserved + exit_floor_reserved - available)
+    status = "write_shortfall" if write_gap else "exit_shortfall" if round_gap else "sufficient"
+    return dict(can_write=not write_gap, can_finish_round=not round_gap,
+                write_shortfall=write_gap, round_shortfall=round_gap, status=status)
 
 
 class BudgetError(ValueError):
@@ -452,14 +464,67 @@ def assistant_message(message):
             **{key: message[key] for key in ("reasoning_content", "tool_calls") if key in message}}
 
 
-def same_findings(original, corrected):
+_VERDICT_ALIASES = {
+    "通过": "pass",
+    "发现问题": "issues_found", "存在问题": "issues_found", "未通过": "issues_found", "不通过": "issues_found",
+    "无法判定": "inconclusive", "结论未定": "inconclusive",
+}
+
+
+def _verdict_repair(before, after, request):
+    """A translation may fix the enum only, never a second defect at the same time."""
+    old = before["verdict"]
+    if not isinstance(old, str) or old not in _VERDICT_ALIASES or after.get("verdict") != _VERDICT_ALIASES[old]:
+        return False
+    if request is not None and request.get("route") != "standard":
+        return False
+    for key in ("input_version", "assignment_version", "basis", "checks", "coverage", "requirements"):
+        if before.get(key) != after.get(key):
+            return False
+    checks = before.get("checks")
+    if after["verdict"] == "pass":
+        return (before.get("findings") == after.get("findings") == [] and isinstance(checks, list)
+                and bool(checks) and nonempty(before.get("basis")))
+    return after["verdict"] == "inconclusive" or bool(before.get("findings"))
+
+
+def same_findings(original, corrected, *, request=None):
     try:
         before, after = parse_json_object(original), parse_json_object(corrected)
     except ValueError:
         return False
-    for key in ("verdict", "report_verdict", "result"):
+    # A separate header correction is valid only against the trusted request.
+    for key in ("input_version", "assignment_version"):
+        if request is not None:
+            if after.get(key) != request.get(key):
+                return False
+        elif key in before or key in after:
+            value = before.get(key)
+            if value != after.get(key) or not isinstance(value, str) or not re.fullmatch("[0-9a-f]{64}", value):
+                return False
+    if "verdict" in before and before["verdict"] != after.get("verdict"):
+        if not _verdict_repair(before, after, request):
+            return False
+    for key in ("basis", "report_verdict", "result"):
         if key in before and after.get(key) != before[key]:
             return False
+    if "checks" in before and before["checks"] != after.get("checks"):
+        # A standard repair can replace an invalid pseudo-path (e.g. calculate)
+        # with an authorized source, without dropping or rewriting the check.
+        old_checks, new_checks = before["checks"], after.get("checks")
+        if (not request or request.get("route") != "standard" or not isinstance(old_checks, list)
+                or not isinstance(new_checks, list) or len(old_checks) != len(new_checks)):
+            return False
+        from standard_review import evidence_paths
+        allowed = evidence_paths(request["assignment"])
+        for old_check, new_check in zip(old_checks, new_checks):
+            if old_check == new_check:
+                continue
+            if (not isinstance(old_check, dict) or not isinstance(new_check, dict)
+                    or not nonempty(old_check.get("path")) or old_check["path"] in allowed
+                    or not nonempty(new_check.get("path")) or new_check["path"] not in allowed
+                    or {**old_check, "path": new_check["path"]} != new_check):
+                return False
     old, new = before.get("review_checks", {}), after.get("review_checks", {})
     if not isinstance(old, dict) or not isinstance(new, dict):
         return False
@@ -564,7 +629,8 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None, jour
                 raise failure("incomplete_response", "The completed response has no observable identity.")
             returned = {"execution_id": identity, "content": message["content"], "capture": capture(status)}
             problem = response_check(returned) if response_check else None
-            if not problem and format_original is not None and not same_findings(format_original, returned["content"]):
+            if not problem and format_original is not None and not same_findings(
+                    format_original, returned["content"], request=request):
                 problem = "The format correction changed the prior verdict or removed substantive findings."
             if not problem:
                 return returned

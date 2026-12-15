@@ -5,6 +5,8 @@ import argparse
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
+import tempfile
+import zipfile
 from check_version import check as check_version, safe_repo_file
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -129,11 +131,64 @@ def build(check=False) -> list[str]:
     return different
 
 
+def package(output: Path) -> Path:
+    """Export only verified runtime files and the plugin's public entry points."""
+    different = build(check=True)
+    errors = check_version(ROOT, release=True)
+    if different:
+        errors.append("Plugin payload differs: " + ", ".join(different))
+    if errors:
+        raise ValueError("\n".join(errors))
+    if output.resolve().is_relative_to(PLUGIN.resolve()):
+        raise ValueError("Choose a package destination outside the plugin tree.")
+
+    # Never sweep the checkout for extra files. Normalize checked text as in digest().
+    names = {*payload(), MANIFEST, "plugin.json", ".codex-plugin/plugin.json", "README.md", "README.zh-CN.md"}
+    files = {}
+    for name in sorted(names):
+        path = safe_repo_file(ROOT, (PLUGIN / name).relative_to(ROOT).as_posix())
+        files["research-toolkit/" + name] = path.read_bytes().replace(b"\r\n", b"\n")
+    version = files["research-toolkit/VERSION"].decode("utf-8").strip()
+    filename = f"research-toolkit-plugin-v{version}.zip"
+    output.mkdir(parents=True, exist_ok=True)
+    targets = (output / filename, output / "SHA256SUMS")
+    for target in targets:
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            raise ValueError(f"Invalid package destination: {target}")
+
+    with tempfile.TemporaryDirectory(dir=output) as folder:
+        archive, sums = (Path(folder) / target.name for target in targets)
+        with zipfile.ZipFile(archive, "w") as bundle:
+            for name, data in files.items():
+                entry = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+                entry.create_system = 3
+                entry.external_attr = 0o100644 << 16
+                bundle.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+        checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
+        sums.write_bytes(f"{checksum}  {filename}\n".encode("ascii"))
+        with zipfile.ZipFile(archive) as bundle:
+            if bundle.namelist() != list(files) or any(bundle.read(k) != v for k, v in files.items()):
+                raise ValueError("Plugin ZIP contents failed verification.")
+        expected = hashlib.sha256(archive.read_bytes()).hexdigest() + "  " + filename + "\n"
+        if sums.read_bytes() != expected.encode("ascii"):
+            raise ValueError("Plugin ZIP checksum failed verification.")
+        archive.replace(targets[0])
+        sums.replace(targets[1])
+    return targets[0]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--package", type=Path, metavar="OUTPUT_DIR",
+                      help="Verify a stable release and write its plugin ZIP and SHA256SUMS.")
     args = parser.parse_args()
     try:
+        if args.package is not None:
+            archive = package(args.package)
+            print(f"Verified plugin package: {archive} and SHA256SUMS")
+            return 0
         # Validate the entire generated-file plan before version synchronization writes.
         # check_version also validates every version destination before writing any of them.
         different = build(check=True)
@@ -143,7 +198,7 @@ def main():
             return 1
         if not args.check:
             different = build()
-    except (OSError, ValueError, TypeError) as exc:
+    except (OSError, ValueError, TypeError, zipfile.BadZipFile) as exc:
         print(f"Plugin build blocked: {exc}")
         return 1
     if args.check and different:

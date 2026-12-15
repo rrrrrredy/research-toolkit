@@ -241,8 +241,10 @@ def validate(value, request):
                     or any(type(number) is not int for number in pair)
                     or not 1 <= pair[0] <= pair[1] <= targets[name]["lines"] for pair in ranges):
                 errors.append(f"coverage[{name!r}] requires inclusive line ranges within that frozen target.")
-    if value.get("verdict") not in ("pass", "issues_found", "inconclusive") or not nonempty(value.get("basis")):
-        errors.append("Return the standard review verdict and its basis.")
+    if value.get("verdict") not in ("pass", "issues_found", "inconclusive"):
+        errors.append("verdict must be one of: pass, issues_found, inconclusive.")
+    if not nonempty(value.get("basis")):
+        errors.append("basis must be a nonempty string.")
     allowed = evidence_paths(packet)
     for key, path_key, fields in (("checks", "path", ("location", "basis")),
                                   ("findings", "evidence_path", ("location", "basis", "impact"))):

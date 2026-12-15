@@ -266,9 +266,10 @@ class GuardTests(unittest.TestCase):
                   "findings": [{"location": "1", "basis": "wrong scope"}], "open_issues": ["recheck"],
                   "review_checks": {"slot": {"result": "invalid"}}, "critical_checks": [defect],
                   "sample_checks": [defect, defect], "assignment_version": "wrong"}
+        before["input_version"] = REQUEST["input_version"]
         original = fenced(before)
         fixed = {**before, "assignment_version": REQUEST["assignment_version"]}
-        self.assertTrue(same_findings(original, fenced(fixed, "")))
+        self.assertTrue(same_findings(original, fenced(fixed, ""), request=REQUEST))
         self.assertFalse(same_findings("invalid JSON", fenced(fixed)))
         self.assertFalse(same_findings(original, '{"result":"invalid","result":"valid"}'))
         changes = [{"verdict": "pass"}, {"report_verdict": "pass"}, {"result": "valid"},
@@ -279,13 +280,127 @@ class GuardTests(unittest.TestCase):
         for change in changes:
             with self.subTest(change=change):
                 corrected = fenced({**fixed, **change}, "")
-                self.assertFalse(same_findings(original, corrected))
+                self.assertFalse(same_findings(original, corrected, request=REQUEST))
                 replay = Replay(answer("first", content=original), answer("second", content=corrected))
                 with patch.object(review_runner, "exchange_chat", replay), self.assertRaises(ReviewFailure) as error:
                     run_generic(config("glm-5.4"), REQUEST,
                                 response_check=lambda r: "bad version" if r["execution_id"] == "first" else None)
                 self.assertEqual(error.exception.capture["status"], "format_error")
                 self.assertEqual(len(replay.bodies), 2)
+
+    def test_verdict_errors_and_one_way_aliases(self):
+        import host_review as host
+        request = dict(REQUEST, role="reviewer", input_version="a"*64, assignment_version="b"*64,
+                       assignment=dict(REQUEST["assignment"], effective_requirements=[]))
+        check = dict(path="final.md", location="row 1", basis="Checked the sum.")
+        defect = dict(evidence_path="terms.csv", location="row 2", basis="Sum differs.", impact="Reject.")
+        base = dict(input_version=request["input_version"], assignment_version=request["assignment_version"],
+                    basis="Arithmetic checked.", checks=[check, dict(check, location="row 2")],
+                    coverage={}, requirements={}, findings=[], verdict="pass")
+
+        def preserved(a, b, bound=request):
+            return same_findings(json.dumps(a), json.dumps(b), request=bound)
+
+        for change, error in (({"verdict": "通过"}, "verdict must be one of: pass, issues_found, inconclusive."),
+                              ({"basis": " "}, "basis must be a nonempty string.")):
+            with self.assertRaises(ValueError) as caught:
+                host.validate_result({**base, **change}, request)
+            self.assertEqual(str(caught.exception), error)
+        aliases = {"pass": ("通过",), "issues_found": ("发现问题", "存在问题", "未通过", "不通过"),
+                   "inconclusive": ("无法判定", "结论未定")}
+        rejected = 0
+        for verdict, words in aliases.items():
+            final = dict(base, verdict=verdict, findings=[defect, defect] if verdict == "issues_found" else [])
+            host.validate_result(final, request)
+            for word in words:
+                first = dict(final, verdict=word)
+                self.assertTrue(preserved(first, final))
+                bad = [dict(final, verdict=v) for v in aliases if v != verdict]
+                bad.extend([dict(final, checks=[]), dict(final, checks=[check]), dict(final, basis="changed"),
+                            dict(final, checks=[check, dict(check, basis="other")]), dict(final, coverage={"x": []}),
+                            dict(final, requirements={"extra": {}})])
+                if verdict == "issues_found":
+                    bad.extend([dict(final, findings=[]), dict(final, findings=[defect]),
+                                dict(final, findings=[defect, dict(defect, impact="none")])])
+                elif verdict == "pass":
+                    bad.append(dict(final, findings=[defect]))
+                for key in ("assignment_version", "input_version"):
+                    wrong = {key: "c"*64}
+                    bad.append({**final, **wrong})
+                    self.assertFalse(preserved({**first, **wrong}, final))
+                    self.assertFalse(preserved({**first, **wrong}, {**final, **wrong}))
+                    rejected += 2
+                for replacement in bad:
+                    self.assertFalse(preserved(first, replacement))
+                    rejected += 1
+                self.assertFalse(preserved(first, final, dict(request, route="deep")))
+                rejected += 1
+            for other in aliases.keys() - {verdict}:
+                self.assertFalse(preserved(final, dict(final, verdict=other)))
+                rejected += 1
+        for word in ("基本通过", "有条件通过", "通过但需要修改", "通过 ", "通过/pass", "未通过", "PASS", [], None):
+            self.assertFalse(preserved(dict(base, verdict=word), base))
+            rejected += 1
+        for change in (dict(checks=[]), dict(checks=None), dict(basis=" "), dict(findings=[defect])):
+            self.assertFalse(preserved(dict(base, verdict="通过", **change), {**base, **change}))
+            rejected += 1
+        for change in (dict(checks=[]), dict(basis="different"), dict(assignment_version="d"*64)):
+            self.assertFalse(preserved(base, {**base, **change}))
+            rejected += 1
+        self.assertFalse(preserved(dict(base, verdict="未通过"), dict(base, verdict="issues_found")))
+        print(f"Standard verdict repair: 7 aliases, {rejected + 1} negative controls rejected")
+
+    def test_archived_standard_repairs(self):
+        import run_release_slice as release
+        import standard_review as standard
+        root = release.p0.EVAL / "runs/v4-1-track-b"
+        if not root.exists():
+            self.skipTest("Private Track B replay unavailable")
+        cases = release.inputs()[1]
+        model = "glm-5.4"
+        profile = guard.PROVIDERS[model]
+        for i, attempt, field in ((2, 1, "report"), (1, 0, "initial")):
+            unit = f"trackb_2_{i}"
+            data, _ = release.p2.checked(root / "records" / (unit + ".json"))
+            case, packet = cases[i]
+            self.assertEqual((data["model"], data["case"]), (model, case["case_id"]))
+            name = f"{unit}_{attempt}_exit"
+            calls = [name, name + "_step1"]
+            rows = [release.p2.checked(root / "calls" / (k + ".json"))[0] for k in calls]
+            self.assertEqual([row["id"] for row in rows], calls)
+            raw = [release.tx.content(row) for row in rows]
+            book = unittest.mock.Mock()
+            book.call.side_effect = rows
+            with patch.object(standard, "CURRENT_INSTRUCTION_VERSION", 3), \
+                    patch.object(release.p2, "route", return_value=(profile.endpoints[0], profile.output_field)):
+                sealed, feedback = release.standard(book, unit, name, model, None, packet, data[field],
+                                                    case["language"], [])
+            self.assertEqual((sealed, feedback), (True, None))
+            self.assertEqual([call.args[0] for call in book.call.call_args_list], calls)
+            first, repair = [call.args[2] for call in book.call.call_args_list]
+            self.assertEqual(first, repair[:3])
+            self.assertEqual(repair[-2]["content"], raw[0])
+            self.assertEqual([release.tx.content(row) for row in rows], raw)
+            self.assertIn("verdict must be one of" if i == 2 else "received 63", repair[-1]["content"])
+            print(f"{unit}: v3 original rejected, separate step1 validated and delivery sealed offline")
+
+    def test_revision_round_headroom(self):
+        # Use actual settled write cost for the two post-write checkpoints.
+        for unit, available, write, review, shortfall in (
+                ("0_9", 31734 + 36859, 36859, 23130 + 19456, 10852),
+                ("3_9", 63864, 39363 + 32768, 0, 8267),
+                ("4_9", 32228 + 24863, 24863, 15957 + 22528, 6257)):
+            result = guard.revision_round_headroom(available, write, review)
+            self.assertEqual(result, dict(can_write=unit != "3_9", can_finish_round=False,
+                write_shortfall=shortfall if unit == "3_9" else 0, round_shortfall=shortfall,
+                status="write_shortfall" if unit == "3_9" else "exit_shortfall"))
+            print(f"Round headroom {unit}: {result['status']} {shortfall}")
+        self.assertEqual(guard.revision_round_headroom(17, 7, 10), dict(can_write=True, can_finish_round=True,
+                         write_shortfall=0, round_shortfall=0, status="sufficient"))
+        self.assertEqual(guard.revision_round_headroom(2, 5, 7)["round_shortfall"], 10)
+        for bad in (-1, False, 2.5, None):
+            with self.assertRaises(ValueError):
+                guard.revision_round_headroom(1, bad, 1)
 
     def test_captured_65_character_version_stays_invalid(self):
         from host_review import validate_result

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Isolated controls for ownership-aware plugin synchronization (no model calls)."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+import zipfile
 
 import build_plugin as b
 
@@ -265,6 +267,51 @@ class PluginEntrypointChecks(unittest.TestCase):
         self.assertEqual(self.command("build_plugin.py", "--check").returncode, 0)
         self.assertEqual(self.command("build_plugin.py").returncode, 0)
         self.assertEqual(after, self.snapshot())
+
+    def test_package_is_reproducible_and_installable(self):
+        for name in ("README.md", "README.zh-CN.md"):
+            shutil.copyfile(b.PLUGIN / name, self.plugin / name)
+        (self.plugin / "local.txt").write_bytes(b"unmanaged")
+        built = self.command("build_plugin.py")
+        self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+        version = (self.root / "VERSION").read_text(encoding="utf-8").strip()
+        filename = f"research-toolkit-plugin-v{version}.zip"
+        files = {*b.payload(), b.MANIFEST, "README.md", "README.zh-CN.md", "plugin.json", ".codex-plugin/plugin.json"}
+        expected = ["research-toolkit/" + name for name in sorted(files)]
+        outputs = []
+        for i in (1, 2):
+            out = self.trial / f"release {i}"
+            readme = self.plugin / "README.md"
+            readme.write_bytes(readme.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n" if i == 1 else b"\n"))
+            os.utime(readme, (1700000000 + 10 * i,) * 2)
+            result = self.command("build_plugin.py", "--package", str(out))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            outputs.append((out / filename).read_bytes())
+            digest = hashlib.sha256(outputs[-1]).hexdigest()
+            self.assertEqual((out / "SHA256SUMS").read_bytes(), f"{digest}  {filename}\n".encode("ascii"))
+            with zipfile.ZipFile(out / filename) as archive:
+                self.assertEqual(archive.namelist(), expected)
+                for entry in archive.infolist():
+                    self.assertEqual(entry.date_time, (1980, 1, 1, 0, 0, 0))
+                    self.assertEqual(entry.external_attr >> 16, 0o100644)
+                    path = self.plugin / entry.filename.removeprefix("research-toolkit/")
+                    self.assertEqual(archive.read(entry), path.read_bytes().replace(b"\r\n", b"\n"))
+        self.assertEqual(*outputs)
+
+    def test_package_never_repairs_stale_inputs(self):
+        for name in ("README.md", "README.zh-CN.md"):
+            shutil.copyfile(b.PLUGIN / name, self.plugin / name)
+        output = self.trial / "dist"
+        for failure in ("version", "payload"):
+            if failure == "payload":
+                self.assertEqual(self.command("build_plugin.py").returncode, 0)
+                (self.plugin / "SKILL.md").write_bytes(b"stale")
+            before = self.snapshot()
+            result = self.command("build_plugin.py", "--package", str(output))
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("version must be" if failure == "version" else "payload differs", result.stdout)
+            self.assertEqual(before, self.snapshot())
+            self.assertFalse(output.exists())
 
     def test_first_manifest_file_symlink_is_rejected(self):
         self.link("plugins/research-toolkit/plugin.json")

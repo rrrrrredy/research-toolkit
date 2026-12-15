@@ -4,6 +4,15 @@
 
 Releases are grouped by tag. A -dev heading describes unpublished work.
 
+## v4.0.2 — 2026-12-15
+
+- Standard review distinguishes an invalid verdict from a missing basis. A separately validated format correction may translate a supported Chinese verdict while preserving the evidence and findings.
+- Draft preflight allows short list introductions in different sections when the lists differ. A budget helper reports whether there is room for both revision and review.
+- Standard review keeps instruction v3. The candidate located a cross-company attribution error but one of the three probes exhausted its output limit.
+- `build_plugin.py --package` verifies and packages the plugin with SHA256SUMS. Both homepages now show the local checks, two worked examples and three starting points.
+
+[English release notes](docs/releases/v4.0.2.md) · [中文发布说明](docs/releases/v4.0.2.zh-CN.md)
+
 ## v4.0.1 — 2026-12-15
 
 - Local impact lookups on a 2,240-line draft with 500 claims ran 203.44×–259.37× faster than v4.0.0. Host preparation skips a redundant scan and write, and dependency checks reuse traversal results.

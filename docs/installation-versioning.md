@@ -92,6 +92,8 @@ python scripts/check_version.py --self-test
 python scripts/build_plugin.py --check
 ```
 
+Starting with v4.0.2, run `python3 scripts/build_plugin.py --package dist` from a clean checkout of the verified release tag. It checks the plugin and release metadata and writes the ZIP and `SHA256SUMS` to `dist/`. Attach both files to the release for that tag.
+
 The check does not create a tag or publish a release. After the intended changes have merged and checks pass, run from the updated repository root:
 
 ```bash

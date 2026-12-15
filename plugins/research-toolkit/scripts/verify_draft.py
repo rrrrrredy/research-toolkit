@@ -475,6 +475,57 @@ def ledger_checks(root, findings, notes):
     return result
 
 
+_LIST_ITEM = re.compile(r"^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]+(\S.*)$")
+_SECTION = re.compile(r"^ {0,3}#{1,6}[ \t]+\S")
+
+
+def _distinct_list_intro(block, locations, lines):
+    label = block.strip()
+    if (len(label) > 80 or not label.endswith((":", "：")) or re.search(r"[。！？.!?；;%％]", label)
+            or any(c.isnumeric() or unicodedata.category(c) == "Sc" for c in label)):
+        return False
+    sections, lists = set(), set()
+    for heading, first, last in locations:
+        if first != last or heading == "(before first heading)" or heading in sections:
+            return False
+        sections.add(heading)
+        i = last  # locations are one-based, so this is the next line
+        if i < len(lines) and not lines[i].strip():
+            i += 1
+        items = []
+        while i < len(lines):
+            match = _LIST_ITEM.match(lines[i])
+            if match:
+                items.append(match[1].strip())
+            elif items and lines[i].startswith(("  ", "\t")) and lines[i].strip():
+                items.append(lines[i].strip())
+            else:
+                break
+            i += 1
+        # Changing only the bullet or numbering does not make the evidence distinct.
+        identity = tuple(items)
+        if not items or identity in lists:
+            return False
+        lists.add(identity)
+    return True
+
+
+def _repeated_prose(lines):
+    # Keep one-based source positions. An adjacent list must not make its
+    # introductory paragraph disappear into the excluded list block.
+    paragraphs = [line.rstrip("\r\n") for line in lines]
+    for i, line in enumerate(lines):
+        if _SECTION.match(line):
+            paragraphs[i] = f"# {i}"
+        elif line.startswith("#"):
+            paragraphs[i] = " " + paragraphs[i]
+        elif i and lines[i-1].rstrip().endswith((":", "：")) and _LIST_ITEM.match(line):
+            paragraphs[i] = ""
+    for block, locations in repeated_paragraphs(paragraphs):
+        if not _distinct_list_intro(block, locations, lines):
+            yield block, locations
+
+
 def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode="observe"):
     """Enforcement is opt-in. A clean preflight never certifies claims or delivery."""
     start = perf_counter()
@@ -494,9 +545,9 @@ def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode
         if sources:
             for ref in sorted(set(REFERENCE.findall(content)) - sources):
                 notes.append(dict(rule="undefined_source", source_id=ref, line=line))
-    for block, locations in repeated_paragraphs([s.rstrip("\r\n") for s in lines]):
+    for block, locations in _repeated_prose(lines):
         _, first, last = locations[0]
-        # Only a standalone bold label can recur across sections. Keep prose and mixed blocks.
+        # Preserve the existing standalone bold-label exception.
         if first == last and re.fullmatch(r"(\*\*|__)(?!\s)(?:(?!\1)[^。！？.!?；;]){1,100}(?<!\s)\1", block.strip()):
             continue
         if any(s.strip() for s in prose[first - 1:last]):

@@ -4,7 +4,7 @@
     "LICENSE": "3c911187b2dc49aa80dcc742cef9eb51b76b53c1420a563f6d2109ab8630fd6a",
     "SKILL.md": "885b3d584755cbcd8963a2bbb1b3073890ce5222ce5df75b4750c2a63a29969c",
     "SKILL.zh-CN.md": "71de64c411ea0729ab1cb44765c7034b40a12f7fff46d4085898e8ec3b23e33b",
-    "VERSION": "cd6321af37482f49efc326524a9fcd7fc86902a48da8d4bbd3dc718d290c3fea",
+    "VERSION": "c6d3fb057b198f1d0563d4218d4e36b48df752251aabffe78ea60aac5a72c7a2",
     "docs/compatibility.md": "9027f8384ab6042c465f001ec8c42b7485f135773fbb3116493e3c81ec8197e1",
     "docs/compatibility.zh-CN.md": "33b8c816069efb144094a4c57ec63b566dae4d56f43a525f9d999412af9a1a88",
     "docs/delivery-verification.md": "a1b53304b610a9671e5c1c137b9b3dcb4fc41dc345586958a83e0c25e2f9e2b2",
@@ -47,7 +47,7 @@
     "scripts/host_review.py": "df8817ffc197d27253ccdb607726d722786f51fbef2c14902641b51f99c5378f",
     "scripts/legacy_contract_v1.py": "a8f62b60298924cf7d40e2297a706825e3c48d0a7a596aa5b62bbe0417d00844",
     "scripts/material_calculation.py": "1170f953f06afe6502bd1e38d7332a954660359053ddbc6b5537e406ae1abd41",
-    "scripts/reasoning_guard.py": "b182409988f35611d1eed364decebb6afd540d40d7a92c5818d6ecbb89c3ca15",
+    "scripts/reasoning_guard.py": "023533bcf0b2a08a6b4d2016258745305a562fb0bfc3b0ccfc042ebd7d098351",
     "scripts/record_changes.py": "c4079ff5aea60f711a130bbc08673229ffe6e193a96d56e2b316831ef709701c",
     "scripts/release_updates.py": "34f48cc30affe079e49c1a853218052a0cc808c4d906d67481e5affbb36ebb0a",
     "scripts/research_guidance.py": "d882b2f6607428699d93aacec887403f431813e1d224cbf4404df59c7dfe7cb9",
@@ -66,13 +66,13 @@
     "scripts/review_validation.py": "0e9534bdc47a0f5f0f6bfc853bf0d01d96ba8181654dc7df3a5bf55548a29d38",
     "scripts/run_observation.py": "6f42ef6dde16297930c19796ddfe52f6f9c05bfea41548e1cb3dee5db0d85072",
     "scripts/section_graph.py": "adf4882d9338fe72e123b7fadd44ff549cb0d4b3c884ec008bbb826bdb91a500",
-    "scripts/standard_review.py": "03c7cb9303cfcbc0bb19fad248fb0c57c67179987201af331f7eb96f7bf7a78c",
+    "scripts/standard_review.py": "638e137c37a525b518bd8d870d734ac9a20104f320c673cf201c8788169a0771",
     "scripts/task_context.py": "1331fdf241679c31a3722af25b70fd3bcd85213346b733f7a81cfdf1e506bafa",
     "scripts/task_lock.py": "d2b0e65b3c5cc174a9e01802849acabcf90c2ac280da15536f4ec3b05b49f435",
     "scripts/task_reading.py": "8bbbe8b9ed418d30c6d0bdf185ee8c592c44340e33f7d033aeded9f1c770d97d",
     "scripts/task_snapshot.py": "8c2aa10afe6b22a8c56b5385027618d8c7e97bf9f86434d924b94679ea934c62",
     "scripts/task_storage.py": "821f0820267746900aeb41f75741766499a8a18e2e120c2fe0a69da42ff49006",
-    "scripts/verify_draft.py": "132e33c54176965d6509533293a63d5ed61a5de57d7486e80274e21423d05905",
+    "scripts/verify_draft.py": "d7345d9245a166551fb10bbf817505770756537207f60d12d2ba7aeca77ad749",
     "skills/research-toolkit/SKILL.md": "fda83691d3d2a7904d339b657678b4988efb86aeeb14c7962fd537487a2fa4cb"
   }
 }

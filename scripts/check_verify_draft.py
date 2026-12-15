@@ -441,6 +441,44 @@ class PreflightGate(unittest.TestCase):
         self.assertIn("unclear_boundary", report["counts"]["unsupported_reasons"])
         print(f"Scenario isolation: {len(sentences)} clean counterfactuals, 0 false blocks")
 
+    def test_list_introductions(self):
+        label = "The decisive materials would be:"
+
+        def pair(intro=label, gap="\n\n", first="- A", second="- B", heading="## Second"):
+            return f"## First\n\n{intro}{gap}{first}\n\n{heading}\n\n{intro}{gap}{second}\n"
+
+        for gap in ("\n", "\n\n"):
+            for bullet in ("- ", "* ", "+ ", "1. ", "1) "):
+                self.check_clean(pair(label[:-1] + "：", gap, bullet + "A", bullet + "B"))
+            self.check_clean(pair("x"*79 + ":", gap, "- Shared\n- One", "- Shared\n- Two"))
+        invalid = {
+            "same list": [pair(second="- A"), pair(second="1. A", gap="\n")],
+            "same section": [pair(heading=""), pair(heading="#not-a-heading")],
+            "prose": [pair(first="A"), pair(gap="\n\n\n"), pair("x"*80 + ":")],
+            "multi-line": [pair("An additional statement\n" + label)],
+            "substantive text": [pair(label[:-1] + suffix) for suffix in (" 12:", ".:", "。:", "%:", "￥:")],
+            "bold prose": [pair("**" + label + "** followed by a sentence.")],
+        }
+        for group, samples in invalid.items():
+            for text in samples:
+                with self.subTest(group=group, text=text):
+                    result = verify_draft(text, mode="enforce")
+                    self.assertTrue(result["blocked"])
+                    self.assertIn("repeated_paragraph", [f["rule"] for f in result["tier_a"]])
+        self.check_clean(pair("**" + label + "**", first="Context A", second="Context B"))
+        print("List introductions: 6/6 negative families, distinct lists and standalone bold labels clean")
+
+    def test_archived_list_intro(self):
+        root = ROOT / "evals/runs/v4-1-track-b"
+        if not root.exists():
+            self.skipTest("Private Track B replay unavailable")
+        from run_phase_gate import checked
+        record, _ = checked(root / "records/trackb_3_8.json")
+        self.assertEqual(record["preflights"][0]["findings"], [
+            dict(rule="repeated_paragraph", lines=[[886, 886], [900, 900], [914, 914]])])
+        self.check_clean(record["initial"])
+        print("trackb_3_8 frozen draft: repeated_paragraph 1 -> 0, preflight clean")
+
     def test_repeated_bold_labels_only(self):
         sections = "## Acquisition\n\n{0}\n\nFirst record.\n\n## Retention\n\n{0}\n\nSecond record."
         for marker in ("**", "__"):

@@ -92,6 +92,8 @@ python scripts/check_version.py --self-test
 python scripts/build_plugin.py --check
 ```
 
+从 v4.0.2 起，正式版本通过校验后，在对应标签的干净检出目录执行 `python3 scripts/build_plugin.py --package dist`。命令校验插件副本与版本信息，在 `dist/` 生成 ZIP 和 `SHA256SUMS`。发布时将两份文件一起上传到对应标签的 Release。
+
 检查不会创建标签或发布版本。预期改动合并且检查通过后，在更新后的仓库根目录运行：
 
 ```bash
