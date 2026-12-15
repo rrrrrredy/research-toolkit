@@ -77,25 +77,55 @@ Do not create a second maintained Skill repository merely for another language o
 
 ## Package version and release
 
-The [compatibility policy](compatibility.md) defines supported interfaces, historical record inspection and continuation under the current completion contract. The commands above illustrate the historical v1.0.0 release; replace its tag and note path with the version being released.
+Choose the release number using the [compatibility policy](compatibility.md). The root `VERSION` is the source for the package and both plugin manifests. Add the current entry to `CHANGELOG.md` and write `docs/releases/v<version>.md`. Keep historical entries intact.
 
-The root `VERSION` is the single current package-version source. Both plugin manifests are generated mirrors. Changelog entries and release notes describe that version; older version references describe history and must not be mass-replaced.
+### Prepare the candidate
 
-For a new version, update `VERSION`, update `CHANGELOG.md` and `docs/releases/v<version>.md`, then run:
-
-```bash
-python scripts/check_version.py --write
-python scripts/build_plugin.py
-python scripts/check_version.py --self-test
-python scripts/build_plugin.py --check
-```
-
-Starting with v4.0.2, run `python3 scripts/build_plugin.py --package dist` from a clean checkout of the verified release tag. It checks the plugin and release metadata and writes the ZIP and `SHA256SUMS` to `dist/`. Attach both files to the release for that tag.
-
-The check does not create a tag or publish a release. After the intended changes have merged and checks pass, run from the updated repository root:
+Use Python 3.10+, Git with full history and an authenticated GitHub CLI. Keep a separate [evaluation suite](https://github.com/rrrrrredy/research-toolkit-evals) checkout at `../research-toolkit-evals` or pass `--evals-repo PATH`. Keep private replay receipts outside Git in that checkout. The examples use the repository root and a POSIX shell.
 
 ```bash
-gh release create v1.0.0 --repo rrrrrredy/research-toolkit --target main --title "Research Toolkit v1.0.0" --notes-file docs/releases/v1.0.0.md --latest
+python3 -B scripts/check_version.py --write
+python3 -B scripts/build_plugin.py
 ```
 
-This explicitly selects the repository and target and creates a normal release (no `--prerelease`). If the tag already exists, verify its commit before publishing. Do not use a tag to relabel historical study versions. [GitHub CLI release options](https://cli.github.com/manual/gh_release_create).
+Commit the candidate locally. Keep both checkouts clean. First run the offline gate, including historical calibration. Strict mode fails on missing replay samples or skipped tests.
+
+```bash
+python3 -B scripts/verify_release.py --stage pre-tag --require-local-replays
+```
+
+### Verify before tagging
+
+Push the tested commit to `main` and fast-forward any branches that must stay synchronized. Wait for `validate`, `minimum-python` and `windows-runtime` to pass on that exact commit. Dispatch the evaluation workflow from its `main` branch with the full candidate SHA.
+
+```bash
+candidate=$(git rev-parse HEAD)
+gh workflow run eval-checks.yml --repo rrrrrredy/research-toolkit-evals --ref main -f toolkit_ref="$candidate"
+```
+
+Wait for the dispatch to succeed. Run the following gate on the same clean candidate. It checks both local suites, the remote branch tips, the three platform jobs and the verified checkout markers in the evaluation log. Use `--evals-run-id ID` to select a specific dispatch. Repeat `--sync-branch` for each additional branch to verify.
+
+```bash
+python3 -B scripts/verify_release.py --stage pre-tag --require-local-replays --check-remote-ci --sync-branch dev/v4.0
+```
+
+Stop on failure. Only after success, create an annotated tag on the verified commit and push it. The tag job reuses the successful main workflow and runs `verify_release.py --stage tag-ci --expected-tag "$GITHUB_REF_NAME"`. It checks metadata, builds two identical packages, validates the archive and checksum, compares the installed payload with Git and runs the isolated CLI.
+
+### Publish and verify the downloads
+
+Wait for `release-metadata` to succeed. From the clean tagged checkout, build into a new directory outside the repository and attach both files to the [GitHub release](https://cli.github.com/manual/gh_release_create).
+
+```bash
+tag="v$(cat VERSION)"
+out=$(mktemp -d)
+python3 -B scripts/build_plugin.py --package "$out"
+gh release create "$tag" --verify-tag --title "Research Toolkit $tag" --notes-file "docs/releases/$tag.md" --latest "$out/research-toolkit-plugin-$tag.zip" "$out/SHA256SUMS"
+```
+
+Update `PINNED_REF` in the evaluation suite to the published commit. Update its workflow comment and both READMEs, run `python3 -B scripts/check_evals.py --require-local-replays` there, and push the pin to its `main` branch. Wait for the pinned run to succeed. Back in this repository, run the final check.
+
+```bash
+python3 -B scripts/verify_release.py --stage post-release --tag "$tag" --sync-branch dev/v4.0 --check-evals-pinned
+```
+
+The verifier checks the annotated tag, branch tips, CI jobs and Latest release. It downloads both assets, compares them byte for byte with a fresh local build, inspects the extracted installation and verifies which commit the pinned evaluation run tested. Use `--json` for a machine-readable result. The verifier never creates refs or publishes artifacts.

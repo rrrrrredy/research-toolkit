@@ -28,6 +28,7 @@ CHECKS = (
     'scripts/check_record_workflow.py',
     'scripts/check_task_continuity.py',
     'scripts/check_release_updates.py',
+    'scripts/check_verify_release.py',
     'scripts/check_task_lock.py',
     'scripts/check_task_snapshot.py',
     'scripts/check_audit_optimizations.py',

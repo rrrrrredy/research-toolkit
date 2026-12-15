@@ -2,6 +2,14 @@
 
 Releases are grouped by tag. A -dev heading describes unpublished work.
 
+## v4.1.1 — 2026-12-15
+
+- Verify the candidate commit across both repositories before tagging. Strict local evaluation requires complete replay inputs and historical calibration.
+- Build the plugin twice, check its archive layout and run the installed CLI in isolation. Compare both published downloads with a fresh build and verify the pinned evaluation run.
+- Keep the runtime, Skills, methods and review contracts unchanged.
+
+[Release notes](docs/releases/v4.1.1.md)
+
 ## v4.1.0 — 2026-12-15
 
 - Move model benchmarks, judge calibration and public study records to [Research Toolkit Evals](https://github.com/rrrrrredy/research-toolkit-evals). Software regression inputs now live in `tests/fixtures/`.
