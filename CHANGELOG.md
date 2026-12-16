@@ -2,6 +2,16 @@
 
 Releases are grouped by tag. A -dev heading describes unpublished work.
 
+## v4.2.0 — 2026-12-16
+
+- Check explicit arithmetic in prose and tables using Decimal intervals. The preflight caught 84/84 existing mutations and 16/16 new arithmetic errors, with zero false blocks across 26 controls, 15 archived clean reports and 23 delivered Track B reports.
+- Add compact English and Chinese writer guidance for drafting and revision, including how to separate changes within groups from changes in their weights.
+- Add optional calibrated input reservations and a budget check before rewriting. All 401 historical calls with measured usage fit their reservations.
+- Three models delivered first drafts on one Chinese metric audit. Mean shadow APS rose from 0.8750 to 0.9792. The fourth unit disconnected after 18.122 seconds with unknown billing. The four-unit run remains incomplete.
+- Keep Contract 3, observe mode and strict reservations as defaults. Both Skills and standard review v3 are unchanged. All 23 saved contracts passed.
+
+[Release notes](docs/releases/v4.2.0.md)
+
 ## v4.1.1 — 2026-12-15
 
 - Verify the candidate commit across both repositories before tagging. Strict local evaluation requires complete replay inputs and historical calibration.
