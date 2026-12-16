@@ -13,7 +13,7 @@ from review_assignment import (
 )
 from review_plan import (
     CONTRACT4_GROUPS, DIMENSIONS, NATIVE_CONTRACTS, REVIEW_GROUPS, append, blind_input, current_plan,
-    frozen, historical_methods, history, layered_plan, methods, packet_for, prior_final_for_correction,
+    check_layered_plan, frozen, historical_methods, history, layered_plan, methods, packet_for, prior_final_for_correction,
     producers, reference, retained_plan_path, revision_context, run_prefix,
 )
 from review_validation import InvalidReviewResponse, checked_files, inspect, selected_results, validate_result
@@ -62,7 +62,12 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
     old = previous if previous and previous.get("contract_version") in NATIVE_CONTRACTS else None
     if previous and layered != (previous.get("contract_version") == 4):
         raise ValueError("The saved task and review plan disagree on Contract 4.")
-    if old:
+    historical = layered and old and layers.historical_preflight(old)
+    if historical:
+        check_layered_plan(root, old, prior_revision=True)
+        if scope == "full_report" and current.get("sha256") != sha256_file(safe_path(root, artifact)):
+            raise ValueError("Contract 4 manuscript changed outside the recorded revision.")
+    elif old:
         historical_methods(old)
         if layered and (not safe_path(root, retained_plan_path(old)).is_file()
                         or digest(load(root, retained_plan_path(old))) != digest(old)):
@@ -113,10 +118,28 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
                     perspectives=dimensions, domains=domains, audit_requested=audit_required, instruction_version=2,
                     language=normalize_language(progress.get("language", "en")), **({"route": "deep"} if deep else {}))
         if old:
-            if load(root, old["input"]["path"]) != packet:
+            previous_packet = load(root, old["input"]["path"])
+            if not historical:
+                # A forged switch to the current rule must not become a new
+                # revision. Check the signed identity even if the ledger changed.
+                original = layered_plan(root, old, previous_packet, old["preflight"])
+                if digest(original) != digest(old):
+                    raise ValueError("Contract 4 review version or assignments changed.")
+            if previous_packet != packet:
                 seed["revision_context"] = revision_context(root, old, packet, bindings)
-            elif old.get("revision_context"):
-                seed["revision_context"] = old["revision_context"]
+            else:
+                if old.get("revision_context"):
+                    seed["revision_context"] = old["revision_context"]
+                if historical:
+                    layers.require_current(root, progress, old, current=receipt)
+                    # Reuse the exact assignment identity only for unchanged,
+                    # admissible evidence. A formerly blocked plan has no slots.
+                    if not old["preflight"]["blocked"] and all(old.get(k) == v for k, v in seed.items()):
+                        receipt = old["preflight"]
+                        tier_a = []
+                    elif old["preflight"]["blocked"] and not receipt["blocked"]:
+                        seed["revision_context"] = revision_context(root, old, packet, bindings)
+                        revision = True
         seed = layered_plan(root, seed, packet, receipt)
         version = seed["input_version"]
     else:

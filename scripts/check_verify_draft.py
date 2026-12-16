@@ -16,7 +16,7 @@ from calc_ledger import LEDGER
 from check_research_workflow import BRIEF
 from material_calculation import calculate_in_context, draft_structure
 import research_workflow as workflow
-from verify_draft import verify_draft
+from verify_draft import SUPPORTED_RULE_VERSIONS, verify_draft
 
 
 def table(headers, *rows):
@@ -58,7 +58,7 @@ class ObserverTests(unittest.TestCase):
             report = result["preflight"]
             self.assertEqual(set(report), {"rule_version", "mode", "would_block", "elapsed_ms", "tier_a",
                                            "tier_b", "unsupported", "tier_a_count", "tier_b_count", "unsupported_count"})
-            self.assertEqual((report["rule_version"], report["mode"]), ("p2-v2", "observe"))
+            self.assertEqual((report["rule_version"], report["mode"]), ("p2-v3", "observe"))
             self.assertTrue(report["would_block"])
             self.assertEqual(report["tier_a_count"], 3)
             self.assertEqual([x["rule"] for x in report["tier_a"]], ["private_citation", "repeated_paragraph", "total"])
@@ -508,7 +508,10 @@ class PreflightGate(unittest.TestCase):
                     "40.00 / 3.00 = 13.33", "1 + 2 = 4", "1 / (8 - 8) = 42", "12 ÷ 0 = 100")
         for text in controls:
             with self.subTest(text=text):
-                self.check_clean(text)
+                self.assertTrue(verify_draft(text, mode="enforce", rule_version="p2-v2")["ok"])
+                # This one v2 rounding control is now an exact error. Exercise
+                # its approximate counterpart in the current 26 clean controls.
+                self.check_clean("1 + 2 ≈ 4" if text == "1 + 2 = 4" else text)
         for text in controls[-2:]:
             self.assertEqual(self.check_clean(text)["counts"]["unsupported_reasons"],
                              {"division_by_zero_or_uncertain": 1})
@@ -516,6 +519,47 @@ class PreflightGate(unittest.TestCase):
         self.assertTrue(report["would_block"])
         self.assertNotIn("blocked", report)
         print(f"M8: {len(bad)}/{len(bad)} inline mutations, 0/{len(controls)} false blocks")
+
+    def test_versioned_inline_boundaries(self):
+        self.assertEqual(SUPPORTED_RULE_VERSIONS, ("p2-v1", "p2-v2", "p2-v3"))
+        for text, expected in (
+                ("14 + 28 = 72", (0, 1, 1)), ("**14 + 28 = 72**", (0, 0, 1)),
+                ("1 + 2 = 4", (0, 0, 1)), ("合计（元）：20×5 = 0.1千元", (0, 1, 0)),
+                (r"\text{A}；14+28=72", (0, 0, 1)), ("14+28=72, 7+8=40", (0, 1, 2))):
+            for version, count in zip(SUPPORTED_RULE_VERSIONS, expected):
+                with self.subTest(text=text, version=version):
+                    result = verify_draft(text, mode="enforce", rule_version=version)
+                    self.assertEqual((result["rule_version"], len(result["tier_a"]), result["blocked"]),
+                                     (version, count, bool(count)))
+        for value in ("", "p2-v0", "p2-v4", True, [], {}):
+            with self.assertRaises(ValueError):
+                verify_draft("", rule_version=value)
+
+    def test_emphasis_scales_and_separators(self):
+        for text in ("14 + 28 = 72", "**14 + 28 = 72**", "*14 + 28 = 72*", "__14 + 28 = 72__",
+                     "14 + 28 = **72**", "***14+28=72***", "**_14+28=72_**", "__14*3=72__",
+                     "*14*3=72*", "1+2=4", "1,200+2,000=4,200"):
+            with self.subTest(text=text):
+                item, = verify_draft("heading\n" + text)["tier_a"]
+                self.assertEqual((item["line"], item["expression"]), (2, text))
+                self.assertEqual(item["expected_interval"][0], item["expected_interval"][1])
+        for sep in (", ", ",", "，"):
+            for first, n in (("2+3=5", 1), ("14+28=72", 2), ("**14+28=72**", 2)):
+                items = verify_draft(first + sep + "7+8=40")["tier_a"]
+                self.assertEqual(len(items), n)
+                self.assertEqual(items[-1]["expression"], "7+8=40")
+        for prefix in (r"\text{A}；", r"\cmd{14+28=72}；", r"$14+28=72$；", r"\(1+2=4\)；",
+                       r"\cmd{a{1+2=4}}；", chr(96) + "1+2=4" + chr(96) + "；", "a" * 50000 + "；"):
+            item, = verify_draft(prefix + "14+28=72")["tier_a"]
+            self.assertEqual(item["expression"], "14+28=72")
+        for unit in ("十", "百", "千", "万", "亿", "k", "K", "M", "B", "%", "％", "‰"):
+            self.assertEqual(self.check_clean("20×5 = 0.1" + unit)["unsupported"], [])
+        for text in ("合计（元）：20×5 = 0.1千元", "数量（件）：1,200 ÷ 2 = 0.6千件", "合计（元）：20×5=0.01万元",
+                     "14*3=42", "10 * 2 = 20", "1+2=" + "9"*300, "1+"*300 + "1=2"):
+            self.assertEqual(self.check_clean(text)["unsupported"], [])
+        for text in ("合计（元）：20×5=0.3千元", "数量（件）：1,200 ÷ 2 = 0.9千件"):
+            item, = verify_draft(text)["tier_a"]
+            self.assertEqual(item["expression"], text.split("：")[1])
 
     def test_mutations(self):
         scores = {f"M{i}": [] for i in range(1, 8)}
@@ -598,7 +642,9 @@ class PreflightGate(unittest.TestCase):
         for path in paths:
             text = git("show", ARCHIVE + ":" + path)
             self.assertTrue(text.strip())
-            self.check_clean(text)
+            live = self.check_clean(text)
+            prior = verify_draft(text, rule_version="p2-v2")
+            self.assertEqual(live["counts"]["unsupported_reasons"], prior["counts"]["unsupported_reasons"])
         print("Archive b88f513: 15/15 clean, false blocks 0/15 (Git objects only)")
 
     def test_historical_pairs(self):

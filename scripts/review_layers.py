@@ -1,6 +1,6 @@
 """Deterministic Contract 4 policy. No model calls or task writes."""
 from task_storage import digest
-from verify_draft import verify_draft
+import verify_draft
 
 
 CONTRACT4_GROUPS = {
@@ -11,8 +11,9 @@ HIGH_IMPACT = {"upstream_material_changed", "global_context_changed", "hub_or_pr
 COMPLEX = {"mixed_units", "ambiguous_operands", "column_mismatch"}
 
 
-def preflight(report, root, artifact):
-    checked = verify_draft(report, root=root, artifact=artifact, mode="enforce")
+def preflight(report, root, artifact, *, rule_version=None):
+    checked = verify_draft.verify_draft(report, root=root, artifact=artifact, mode="enforce",
+                                        rule_version=rule_version)
     counts = checked["counts"]
     ledger = checked["calc_ledger"]
     stale = bool(ledger and not ledger["ok"]) or any(
@@ -20,6 +21,33 @@ def preflight(report, root, artifact):
     return dict(rule_version=checked["rule_version"], blocked=checked["blocked"],
                 tier_a_count=counts["tier_a"], unsupported_count=counts["unsupported"],
                 unsupported_reasons=counts["unsupported_reasons"], calc_ledger_stale=stale), checked["tier_a"]
+
+
+def frozen_rule(plan):
+    receipt = plan.get("preflight")
+    rule = receipt.get("rule_version") if isinstance(receipt, dict) else None
+    if rule not in verify_draft.SUPPORTED_RULE_VERSIONS:
+        raise ValueError("Missing or unknown Contract 4 preflight rule version.")
+    return rule
+
+
+def historical_preflight(plan):
+    return frozen_rule(plan) != verify_draft.RULE_VERSION
+
+
+def require_current(root, progress, plan, *, current=None):
+    """Recheck an authenticated old plan before new work, never reissue a sealed receipt."""
+    if not historical_preflight(plan):
+        return
+    if progress.get("stage") == "final" and progress.get("status") == "complete":
+        return
+    if current is None:
+        from task_storage import load
+        packet = load(root, plan["input"]["path"])
+        current, _ = preflight(packet["report"], root, plan["artifact"])
+    if current["blocked"]:
+        raise ValueError(f'{current["rule_version"]} Tier A blocks delivery. Correct the draft and '
+                         'submit a new frozen review plan.')
 
 
 def escalation(triggers):

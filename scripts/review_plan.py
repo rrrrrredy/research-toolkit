@@ -431,20 +431,30 @@ def retained_plan_path(plan):
     return "reviews/plans/" + digest(plan) + ".json"
 
 
-def check_layered_plan(root, plan):
+def check_layered_plan(root, plan, *, prior_revision=False):
+    from hashlib import sha256
+    rule = layers.frozen_rule(plan)
+    historical_methods(plan)
     packet = load(root, plan["input"]["path"])
-    receipt, _ = layers.preflight(packet["report"], root, plan["artifact"])
+    receipt, _ = layers.preflight(packet["report"], root, plan["artifact"], rule_version=rule)
     rebuilt = layered_plan(root, plan, packet, receipt)
-    if (digest(rebuilt) != digest(plan) or plan.get("final_continuation") or
+    if (plan.get("contract_version") != 4 or plan.get("reviewer") != "independent"
+            or digest(rebuilt) != digest(plan) or plan.get("final_continuation") or
             plan.get("instruction_version") != 2 or type(plan["audit_requested"]) is not bool
             or (plan["scope"] == "full_report" and plan["perspectives"] != DIMENSIONS)):
         raise ValueError("Contract 4 preflight, escalation, version or required assignments changed.")
     prefix = run_prefix(rebuilt["review_version"])
-    if (plan["input"]["path"] != prefix + "/input.json" or packet["scope"] != plan["scope"]
+    if (plan["input"] != reference(root, prefix + "/input.json") or packet["scope"] != plan["scope"]
             or packet["report_path"] != plan["artifact"]
-            or plan["blind_input"]["path"] != prefix + "/blind-input.json"
+            or plan["blind_input"] != reference(root, prefix + "/blind-input.json")
             or load(root, plan["blind_input"]["path"]) != blind_input(packet)):
         raise ValueError("Contract 4 input or independent blind scope changed.")
+    # The previous revision may be superseded on disk. Its retained manuscript
+    # must still match both recorded hashes before it can inform a new review.
+    original = sha256(packet["report"].encode("utf-8")).hexdigest()
+    if (original != plan["artifact_sha256"] or original != plan["bindings"][plan["artifact"]]
+            or (not prior_revision and reference(root, plan["artifact"])["sha256"] != original)):
+        raise ValueError("Contract 4 frozen manuscript changed.")
     path = retained_plan_path(plan)
     if not safe_path(root, path).is_file() or digest(load(root, path)) != digest(plan):
         raise ValueError("Contract 4 frozen plan is missing or changed.")

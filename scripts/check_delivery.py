@@ -813,8 +813,10 @@ def evaluate_delivery(
     terminal_intent = completion_claim or terminal_state or require_complete
     if contract_version == 4 and isinstance(plan, dict) and not terminal_intent:
         from host_review import check_layered_plan
+        from review_layers import require_current
         try:
             check_layered_plan(root, plan)
+            require_current(root, progress, plan)
         except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
             add("incomplete_independent_review", str(exc))
 

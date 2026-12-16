@@ -153,21 +153,27 @@ def api(path):
 
 def workflow(repo, filename, branch, head, jobs, *, candidate=None, run_id=None):
     event = "workflow_dispatch" if candidate else "push"
+    if candidate or run_id is not None:
+        workflow_id = api(f"repos/{repo}/actions/workflows/{filename}")["id"]
     if run_id is None:
         rows = json.loads(gh(repo, "run", "list", "--workflow", filename, "--commit", head,
                              "--branch", branch, "--event", event, "--json", FIELDS, "--limit", "50"))
         if candidate:
-            rows = [r for r in rows if r["status"] == "completed" and r["conclusion"] == "success"
+            # Choose by identity and recency only. A newer failed or pending
+            # dispatch must never be hidden by an older successful one.
+            rows = [r for r in rows if r["workflowDatabaseId"] == workflow_id
+                    and (r["headBranch"], r["event"], r["headSha"]) == (branch, event, head)
                     and candidate in r["displayTitle"]]
+            rows.sort(key=lambda r: r["databaseId"], reverse=True)
         require(rows, f"No matching {filename} run for {candidate or head}")
         run_id = rows[0]["databaseId"]
         workflow_id = rows[0]["workflowDatabaseId"]
-    else:
-        workflow_id = api(f"repos/{repo}/actions/workflows/{filename}")["id"]
     run = json.loads(gh(repo, "run", "view", str(run_id), "--json", FIELDS + ",jobs"))
     require((run["databaseId"], run["workflowDatabaseId"], run["headSha"], run["headBranch"], run["event"],
              run["status"], run["conclusion"]) == (run_id, workflow_id, head, branch, event, "completed", "success"),
-            f"Wrong or unsuccessful {filename} run {run_id}")
+            f"Wrong or unsuccessful {filename} run {run_id}: {run['status']} / {run['conclusion']}")
+    if candidate:
+        require(candidate in run["displayTitle"], f"Wrong candidate for {filename} run {run_id}")
     urls = {}
     for name in jobs:
         matching = [j for j in run["jobs"] if j["name"] == name]

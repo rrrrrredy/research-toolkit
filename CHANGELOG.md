@@ -2,6 +2,14 @@
 
 Releases are grouped by tag. A -dev heading describes unpublished work.
 
+## v4.2.1 — 2026-12-16
+
+- Revalidate saved Contract 4 plans with their original rules. Check unfinished work with current rules before delivery and preserve completed receipts.
+- Fix inline arithmetic at Markdown, unit, comma and TeX boundaries. Compare exact integer sums, differences and products without rounding.
+- Require the latest matching candidate evaluation to succeed before tagging.
+
+[Release notes](docs/releases/v4.2.1.md)
+
 ## v4.2.0 — 2026-12-16
 
 - Check explicit arithmetic in prose and tables using Decimal intervals. The preflight caught 84/84 existing mutations and 16/16 new arithmetic errors, with zero false blocks across 26 controls, 15 archived clean reports and 23 delivered Track B reports.

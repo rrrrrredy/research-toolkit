@@ -20,6 +20,7 @@ from check_research_workflow import BRIEF, CONFIG
 import host_review as host
 import research_workflow as workflow
 import review_layers as layers
+import verify_draft
 from review_runner import build_review_messages
 from task_storage import digest, load, save
 
@@ -134,6 +135,131 @@ class LayerTests(unittest.TestCase):
         result = json.loads(p.stdout)
         self.assertIs(result["ok"], ok)
         return result
+
+    def test_layered_rule_upgrade(self):
+        for rule in ("p2-v1", "p2-v2", "p2-v3"):
+            with self.subTest(rule=rule):
+                self.create("local", suffix=rule)
+                self.write(self.case["report"] + "\nThe evidence is limited.")
+                with patch.object(verify_draft, "RULE_VERSION", rule):
+                    pending = self.review(audit=True)
+                frozen = self.state()["review_plan"]
+                self.assertEqual(frozen["preflight"]["rule_version"], rule)
+                self.assertTrue(pending["assignments"])
+                self.assertEqual(self.review()["input_version"], pending["input_version"])
+                replies = Responses()
+                self.assertTrue(self.execute(replies)["delivery_ready"])
+                self.assertEqual(replies.steps(), CORE + AUDIT)
+                self.assertEqual(self.state()["review_plan"], frozen)
+                self.assertTrue(self.finish())
+                self.assertTrue(self.cli(4)["ok"])
+                print(f"{rule} -> p2-v3: pending, audited, blind acceptance and delivery verified")
+
+    def test_new_hard_error_cannot_inherit_old_approval(self):
+        for rule, expr in (("p2-v1", "14 + 28 = 72"), ("p2-v2", "**14 + 28 = 72**")):
+            for sealed in (False, True):
+                with self.subTest(rule=rule, sealed=sealed):
+                    self.create("local", suffix=rule + str(sealed))
+                    self.write(self.case["report"] + "\n" + expr)
+                    with patch.object(verify_draft, "RULE_VERSION", rule):
+                        self.assertTrue(self.execute(Responses())["delivery_ready"])
+                        if sealed:
+                            self.assertTrue(self.finish())
+                    plan = self.state()["review_plan"]
+                    retained = self.root / host.check_layered_plan(self.root, plan)
+                    before = retained.read_bytes()
+                    receipt = self.root / "state/final_delivery.json"
+                    if sealed:
+                        original = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+                        self.assertTrue(self.cli(4)["ok"])
+                        self.assertEqual(original, {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()})
+                    else:
+                        with self.assertRaisesRegex(ValueError, "p2-v3 Tier A"):
+                            self.review()
+                        for result in (evaluate_delivery(self.root), self.cli(4, False)):
+                            self.assertFalse(result["ok"])
+                            self.assertIn("p2-v3 Tier A", str(result["findings"]))
+                        result = workflow.finish(self.ws, self.name, "Delivered the conservation report.")
+                        self.assertFalse(result["completed"])
+                        self.assertIn("p2-v3 Tier A", str(result))
+                        self.assertFalse(receipt.exists())
+                        self.write(self.case["report"] + "\n14 + 28 = 42")
+                        result = self.execute(Responses(), revision=True)
+                        self.assertTrue(result["delivery_ready"])
+                        self.assertEqual(result["preflight"]["rule_version"], "p2-v3")
+                        self.assertNotEqual(result["input_version"], plan["input_version"])
+                        self.assertTrue(self.finish())
+                    self.assertEqual(retained.read_bytes(), before)
+                    print(f"{rule} -> p2-v3: " + ("sealed original unchanged" if sealed else "new delivery blocked until revision"))
+
+    def test_false_block_replaced_without_overwriting_history(self):
+        self.create("local")
+        self.write(self.case["report"] + "\n合计（元）：20×5 = 0.1千元")
+        with patch.object(verify_draft, "RULE_VERSION", "p2-v2"):
+            self.assertTrue(self.review()["preflight"]["blocked"])
+        plan = self.state()["review_plan"]
+        retained = self.root / host.check_layered_plan(self.root, plan)
+        before = retained.read_bytes()
+        result = self.execute(Responses())
+        self.assertNotEqual(result["input_version"], plan["input_version"])
+        self.assertEqual(result["preflight"]["rule_version"], "p2-v3")
+        self.assertEqual(self.state()["review_plan"]["revision_context"]["input_version"], plan["input_version"])
+        self.assertTrue(result["delivery_ready"])
+        self.assertTrue(self.finish())
+        self.assertEqual(before, retained.read_bytes())
+        self.assertTrue(load(self.root, host.retained_plan_path(plan))["preflight"]["blocked"])
+        print("p2-v2 -> p2-v3: false block retained, clean replacement reviewed")
+
+    def test_old_promoted_review_retains_its_audit(self):
+        self.create("disagreement")
+        with patch.object(verify_draft, "RULE_VERSION", "p2-v2"):
+            self.execute(Responses(finding=self.case["finding"]))
+        old = self.state()["review_plan"]
+        self.assertTrue(old["audit_required"])
+        self.assertNotEqual(old["review_version"], old["input_version"])
+        self.assertEqual(self.review()["input_version"], old["input_version"])
+        self.assertEqual(self.state()["review_plan"], old)
+        self.assertFalse(self.finish())
+
+    def test_old_layered_tampering(self):
+        self.create("local")
+        with patch.object(verify_draft, "RULE_VERSION", "p2-v1"):
+            self.review()
+        state = self.state()
+        plan = state["review_plan"]
+        for field in ("unknown", "missing", "rule", "current", "count", "instructions", "blind_input", "input", "slots"):
+            with self.subTest(field=field):
+                wrong = deepcopy(plan)
+                if field == "missing":
+                    del wrong["preflight"]["rule_version"]
+                elif field in ("rule", "unknown", "current"):
+                    wrong["preflight"]["rule_version"] = {"rule": "p2-v2", "current": "p2-v3"}.get(field, "future")
+                elif field == "count":
+                    wrong["preflight"]["tier_a_count"] += 1
+                elif field == "instructions":
+                    wrong["instructions"]["reviewer"] += " "
+                elif field == "slots":
+                    wrong["slots"].pop()
+                else:
+                    wrong[field]["sha256"] = "0" * 64
+                host.frozen(self.root, host.retained_plan_path(wrong), wrong)
+                save(self.root, "state/progress.json", dict(state, review_plan=wrong))
+                with self.assertRaises(ValueError):
+                    host.check_layered_plan(self.root, wrong)
+                with self.assertRaises(ValueError):
+                    self.review()
+        save(self.root, "state/progress.json", state)
+        manuscript = self.root / "final.md"
+        original = manuscript.read_bytes()
+        manuscript.write_bytes(original + b"\nchanged")
+        with self.assertRaises(ValueError):
+            host.check_layered_plan(self.root, plan)
+        with self.assertRaises(ValueError):
+            self.review()
+        manuscript.write_bytes(original)
+        (self.root / host.retained_plan_path(plan)).unlink()
+        with self.assertRaises(ValueError):
+            self.review()
 
     def test_default_contract_and_opt_in(self):
         self.assertEqual((workflow.CURRENT_REVIEW_CONTRACT, DELIVERY_CONTRACT_VERSION), (3, 3))

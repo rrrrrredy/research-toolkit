@@ -24,7 +24,8 @@ from draft_prose import PRIVATE_CITATION, prose_lines, repeated_paragraphs, with
 from material_calculation import draft_structure, markdown_structure
 from task_storage import safe_path
 
-RULE_VERSION = "p2-v2"
+SUPPORTED_RULE_VERSIONS = ("p2-v1", "p2-v2", "p2-v3")
+RULE_VERSION = "p2-v3"
 PLACEHOLDER = re.compile(r"(?<!\w)(?:TODO|TBD)(?!\w)|\[待补充\]|\{\{[^{}\n]+\}\}")
 REFERENCE = re.compile(r"\[((?:S|CP)\d+)\](?!\(|:)")
 TOTAL = {"合计", "总计", "total", "sum"}
@@ -106,13 +107,13 @@ _DATE = re.compile(r"\b[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}\b")
 _OPS = {ast.Add: "add", ast.Sub: "subtract", ast.Mult: "multiply", ast.Div: "divide"}
 
 
-def _inline_bounds(expr):
+def _inline_bounds(expr, *, exact=False):
     """Propagate each printed literal's rounding radius with outward rounding."""
     tree = ast.parse(expr, mode="eval").body
     if sum(1 for _ in ast.walk(tree)) > 64:
         raise Unsupported("expression_limit")
-    down = Context(prec=96, rounding=ROUND_FLOOR)
-    up = Context(prec=96, rounding=ROUND_CEILING)
+    down = Context(prec=256 if exact else 96, rounding=ROUND_FLOOR)
+    up = Context(prec=down.prec, rounding=ROUND_CEILING)
 
     def visit(node, depth):
         if depth > 12:
@@ -122,7 +123,8 @@ def _inline_bounds(expr):
             literal = expr[node.col_offset:node.end_col_offset]
             if len(literal) > 40 or not _LITERAL.fullmatch(literal):
                 raise Unsupported("unsupported_literal")
-            return Cell(Decimal(literal), "").interval
+            value = Decimal(literal)
+            return (value, value) if exact else Cell(value, "").interval
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
             low, high = visit(node.operand, depth + 1)
             return (high.copy_negate(), low.copy_negate()) if isinstance(node.op, ast.USub) else (low, high)
@@ -140,7 +142,60 @@ def _inline_bounds(expr):
     return visit(tree, 0)
 
 
-def _inline_pair(text, match):
+_SCALES = {"十": 10, "百": 100, "千": 1000, "万": 10000, "亿": 10**8,
+           "k": 1000, "K": 1000, "M": 10**6, "B": 10**9}
+_BASE_UNIT = re.compile(r"[（(]\s*([^\W\d_]{1,8})\s*[）)]\s*[:：]?\s*$")
+_V3_RESULT = re.compile(r"(约为?|[=≈~])\s*([+\-−–]?\s*(?:[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|[0-9]+)(?:\.[0-9]+)?)")
+_TEX = re.compile(r"\${1,2}[^$\n]+\${1,2}|\\[([]|\\[A-Za-z]+|[_^](?=\{)")
+
+
+def _inline_text(raw):
+    """Mask TeX and paired emphasis in place. Indices still address raw."""
+    chars = list(raw)
+    end = 0
+    unmatched = set()
+    for token in _TEX.finditer(raw):
+        if token.start() < end:
+            continue
+        end = token.end()
+        if token[0] in (r"\(", r"\["):
+            if token[0] in unmatched:
+                continue
+            closing = raw.find(r"\)" if token[0] == r"\(" else r"\]", end)
+            if closing < 0:
+                unmatched.add(token[0])
+                continue
+            end = closing + 2
+        while end < len(raw) and raw[end] == "{":
+            depth = 1
+            end += 1
+            while depth and end < len(raw):
+                depth += (raw[end] == "{") - (raw[end] == "}")
+                end += 1
+        chars[token.start():end] = "\\" * (end - token.start())
+    stack = []
+    for token in re.finditer(r"\*+|_+", "".join(chars)):
+        a, b = token.span()
+        left = raw[a - 1] if a else " "
+        right = raw[b] if b < len(raw) else " "
+        if stack and stack[-1][0] == token[0] and not left.isspace() and not right.isdigit():
+            _, start = stack.pop()
+            chars[start:start + len(token[0])] = " " * len(token[0])
+            chars[a:b] = " " * len(token[0])
+        elif not right.isspace() and not left.isdigit() and left not in ".)":
+            stack.append((token[0], a))
+    text = "".join(chars)
+    # Split only after a result. Do not salvage the tail of malformed 12,34 + 50.
+    for result in _V3_RESULT.finditer(text):
+        end = result.end()
+        while end < len(text) and text[end].isspace():
+            end += 1
+        if text.startswith(",", end) and _V3_RESULT.search(text, end + 1, end + 258):
+            chars[end] = "，"
+    return "".join(chars)
+
+
+def _inline_pair(text, match, *, raw=None):
     start = match.start()
     while start and text[start - 1] in _INLINE_CHARS:
         start -= 1
@@ -150,6 +205,8 @@ def _inline_pair(text, match):
     if not left or not any(c in left for c in "+-*/×÷−–"):
         return None
     before = text[max(0, start - 256):start]
+    if raw is not None and re.search(r"\\\s*=$", before):
+        return None
     if (re.search(r"[A-Za-z0-9_\\^%％$}万亿]$|[0-9][:：]$|\^\s*$", before)
             and not text[start].isspace()):
         return None
@@ -159,7 +216,17 @@ def _inline_pair(text, match):
         return None
     if _DATE.search(left) or re.fullmatch(r"\d+(?:\.\d+)?–\d+(?:\.\d+)?", left):
         return None
-    suffix = text[match.end():].removeprefix("**").lstrip()
+    end = match.end()
+    suffix = text[end:].removeprefix("**").lstrip() if raw is None else text[end:end + 256].lstrip()
+    scale = 1
+    if raw is not None and suffix and suffix[0] in _SCALES:
+        # Only compare scaled results when the base unit is explicit on both sides.
+        unit = _BASE_UNIT.search(before)
+        if not unit or not suffix[1:].startswith(unit[1]):
+            return None
+        scale = _SCALES[suffix[0]]
+        end += len(text[end:end + 256]) - len(suffix) + 1 + len(unit[1])
+        suffix = text[end:end + 256].lstrip()
     if re.match(r"(?:[+\-*/×÷−–^%％万亿‰(\\]|[.,:]\d|[eE][+-]?\d)", suffix):
         return None
     op, right = match.groups()
@@ -170,10 +237,13 @@ def _inline_pair(text, match):
     if "," in left and any(not _LITERAL.fullmatch(n) for n in re.findall(r"[0-9.,]+", left)):
         return None
     expr = left.translate(_INLINE_OPS).replace(",", "")
-    return expr, op, right.replace(",", ""), text[start:match.end()].strip()
+    if raw is not None:
+        while end < len(raw) and raw[end] in "*_" and text[end] == " ":
+            end += 1
+    return expr, op, right.replace(",", ""), (raw if raw is not None else text)[start:end].strip(), scale
 
 
-def inline_arithmetic_checks(lines, findings, skipped):
+def inline_arithmetic_checks(lines, findings, skipped, *, legacy=False):
     """Check numeric equations within a single prose line or Markdown cell."""
     with localcontext(Context(prec=96)):
         for line, text in enumerate(lines, 1):
@@ -181,16 +251,18 @@ def inline_arithmetic_checks(lines, findings, skipped):
                 continue
             text = re.sub(r"(?:https?://|www\.)[^\s|]+", " ", text)
             text = re.sub(r"^\s*(?:[-+*]|\d+[.)])\s+", "", text)
-            for part in text.split("|"):
-                if re.search(r"\\[A-Za-z]+|[_^]\{", part):
+            for raw in text.split("|"):
+                if legacy and re.search(r"\\[A-Za-z]+|[_^]\{", raw):
                     continue
-                for match in _INLINE_RESULT.finditer(part):
-                    pair = _inline_pair(part, match)
+                part = raw if legacy else _inline_text(raw)
+                for match in (_INLINE_RESULT if legacy else _V3_RESULT).finditer(part):
+                    pair = _inline_pair(part, match, raw=None if legacy else raw)
                     if pair is None:
                         continue
-                    expr, op, right, source = pair
+                    expr, op, right, source, scale = pair
+                    exact = not legacy and op == "=" and "/" not in expr and "." not in expr + right
                     try:
-                        interval = _inline_bounds(expr)
+                        interval = _inline_bounds(expr, exact=exact)
                     except Unsupported as exc:
                         skipped.append(dict(reason=str(exc), line=line, rule="inline_arithmetic"))
                         continue
@@ -199,14 +271,16 @@ def inline_arithmetic_checks(lines, findings, skipped):
                     if interval is None:
                         continue
                     low, high = interval
-                    observed = Decimal(right)
-                    radius = Decimal("0.5").scaleb(observed.as_tuple().exponent)
+                    observed = Decimal(right) * scale
+                    radius = Decimal(0) if exact else Decimal("0.5").scaleb(observed.as_tuple().exponent) * scale
                     if op != "=":
                         radius = max(2 * radius, Decimal("0.005") * max(abs(low), abs(high)))
                         if "." not in right and observed:
                             zeros = len(right) - len(right.rstrip("0"))
                             radius = max(radius, Decimal("0.5").scaleb(zeros))
-                    elif "/" in expr:
+                    elif "/" in expr and scale == 1:
+                        # Scaled display precision already spans a multiple of
+                        # the base unit. Keep extra division tolerance unscaled.
                         radius *= 3
                     actual_low, actual_high = observed - radius, observed + radius
                     if actual_high < low or actual_low > high:
@@ -647,9 +721,13 @@ def _repeated_prose(lines):
             yield block, locations
 
 
-def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode="observe"):
+def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode="observe", rule_version=None):
     """Enforcement is opt-in. A clean preflight never certifies claims or delivery."""
     start = perf_counter()
+    if rule_version is None:
+        rule_version = RULE_VERSION
+    if rule_version not in SUPPORTED_RULE_VERSIONS:
+        raise ValueError("Unknown preflight rule version.")
     if mode not in ("observe", "enforce"):
         raise ValueError("Choose observe or enforce mode.")
     findings, notes, skipped = [], [], []
@@ -659,7 +737,8 @@ def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode
     sources = source_ids(root) if root else set()
     lines = prose_lines(text)
     prose = without_inline_code(lines).splitlines()
-    inline_arithmetic_checks(prose, findings, skipped)
+    if rule_version != "p2-v1":
+        inline_arithmetic_checks(prose, findings, skipped, legacy=rule_version == "p2-v2")
     for line, content in enumerate(prose, 1):
         for rule, pattern in (("private_citation", PRIVATE_CITATION), ("placeholder", PLACEHOLDER)):
             for match in pattern.finditer(content):
@@ -690,7 +769,7 @@ def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode
     counts = dict(tier_a=len(findings), tier_b=len(notes), unsupported=len(skipped),
                   unsupported_reasons=reasons, checked_cells=checked)
     gate = dict(blocked=bool(findings), ok=not findings) if mode == "enforce" else {}
-    return dict(rule_version=RULE_VERSION, mode=mode, artifact=str(artifact), would_block=bool(findings), **gate,
+    return dict(rule_version=rule_version, mode=mode, artifact=str(artifact), would_block=bool(findings), **gate,
                 tier_a=findings, tier_b=notes, unsupported=skipped, counts=counts, structure=structure,
                 calc_ledger=ledger, elapsed_ms=round((perf_counter() - start) * 1000, 3))
 

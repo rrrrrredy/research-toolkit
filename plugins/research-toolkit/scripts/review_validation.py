@@ -431,6 +431,8 @@ def _inspect(root, progress, artifact, *, plan, require_report_ready, walk):
                 if len([s for s in content if s.get('dimensions') == ['domain']]) != len(plan.get('domains', [])):
                     raise ValueError("Declared domain reviews are incomplete.")
             checked_files(root, plan)
+            if version == 4:
+                layers.require_current(root, progress, plan)
             if version == 4 and plan["preflight"]["blocked"]:
                 raise ValueError("Tier A preflight defects must be corrected before independent review.")
             selected = selected_results(root, plan)

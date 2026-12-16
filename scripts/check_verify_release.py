@@ -178,6 +178,29 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Wrong or unsuccessful"):
             self.pre("--evals-run-id", "4")
 
+    def test_latest_matching_candidate(self):
+        older = self.runs[3]
+        self.runs[5] = dict(older, databaseId=5)
+        self.runs[7] = dict(older, databaseId=7, displayTitle="Another candidate")
+        self.runs[8] = dict(older, databaseId=8, workflowDatabaseId=10)
+        for status, conclusion in (("completed", "failure"), ("completed", "cancelled"), ("in_progress", "")):
+            with self.subTest(status=status, conclusion=conclusion):
+                self.runs[5].update(status=status, conclusion=conclusion)
+                with self.assertRaisesRegex(ValueError, f"run 5: {status} / {conclusion}"):
+                    self.pre()
+        older["conclusion"] = "failure"
+        self.runs[5].update(status="completed", conclusion="success")
+        self.assertEqual(self.pre()["candidate_ci"]["id"], 5)
+
+    def test_explicit_candidate_identity(self):
+        with patch.dict(self.runs[3], headSha=self.obj), self.assertRaisesRegex(ValueError, "Wrong or unsuccessful"):
+            self.pre("--evals-run-id", "3")
+        with patch.dict(self.runs[3], displayTitle=self.obj), self.assertRaisesRegex(ValueError, "Wrong candidate"):
+            self.pre("--evals-run-id", "3")
+        self.log += f"VERIFIED_TOOLKIT_SHA={self.obj}\n"
+        with self.assertRaisesRegex(ValueError, "conflicting VERIFIED_TOOLKIT_SHA"):
+            self.pre("--evals-run-id", "3")
+
     def test_dirty(self):
         self.dirty = True
         with self.assertRaisesRegex(ValueError, "Uncommitted"):
