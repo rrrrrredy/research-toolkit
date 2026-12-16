@@ -2,6 +2,12 @@
 
 Releases are grouped by tag. A -dev heading describes unpublished work.
 
+## v4.4.0 — 2026-12-17
+
+- Add a Claude Code marketplace alongside Codex. Test local installation, repeat installation and removal on both CLIs. Verify the same ZIP in the Antigravity plugin layout without loading the desktop UI.
+- Check five manifests, both local sources and the packaged Skill link. Include the Claude Code manifest in reproducible release archives.
+- Align command audit hints with the accepted sample results `clear` and `defect`. Saved assignments and review defaults are unchanged. [Release notes](docs/releases/v4.4.0.md)
+
 ## v4.3.0 — 2026-12-16
 
 - Start research with a topic, write from fixed materials or request an independent opinion. The bilingual Skill now guides agents through five steps and a runnable stdin request.

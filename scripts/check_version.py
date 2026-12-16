@@ -6,9 +6,15 @@ import json
 from pathlib import Path
 import re
 import stat
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-MANIFESTS = ("plugins/research-toolkit/plugin.json", "plugins/research-toolkit/.codex-plugin/plugin.json")
+PLUGIN = "plugins/research-toolkit"
+PLUGIN_MANIFESTS = tuple(f"{PLUGIN}/{name}" for name in
+                         ("plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/plugin.json"))
+CLAUDE_MARKET = ".claude-plugin/marketplace.json"
+CODEX_MARKET = ".agents/plugins/marketplace.json"
+MANIFESTS = (*PLUGIN_MANIFESTS, CLAUDE_MARKET, CODEX_MARKET)
 
 
 def safe_repo_file(root: Path, relative: str) -> Path:
@@ -27,6 +33,46 @@ def safe_repo_file(root: Path, relative: str) -> Path:
     return path
 
 
+def version_fields(name, manifest):
+    """The Codex marketplace has no version field."""
+    if not isinstance(manifest, dict):
+        raise ValueError(f"{name}: expected a JSON object")
+    if name == CODEX_MARKET:
+        return ()
+    if name == CLAUDE_MARKET:
+        entries = manifest.get("plugins")
+        if (not isinstance(manifest.get("metadata"), dict) or not isinstance(entries, list)
+                or len(entries) != 1 or not isinstance(entries[0], dict)):
+            raise ValueError(f"{name}: expected metadata and exactly one plugin")
+        return manifest["metadata"], entries[0]
+    return (manifest,)
+
+
+def sync_versions(root, updates):
+    # Stage beside each target so replacement is atomic even across mount points.
+    # Restore already replaced files if a later replacement fails.
+    import shutil
+    from contextlib import ExitStack
+    with ExitStack() as stack:
+        staged, applied = [], []
+        for name, content in updates:
+            path = safe_repo_file(root, name)
+            tmp = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=path.parent)))
+            backup, new = tmp / "original", tmp / "updated"
+            shutil.copy2(path, backup)
+            new.write_bytes(content.encode("utf-8"))
+            shutil.copymode(path, new)
+            staged.append((name, new, backup))
+        try:
+            for name, new, backup in staged:
+                new.replace(safe_repo_file(root, name))
+                applied.append((name, backup))
+        except (OSError, ValueError):
+            for name, backup in reversed(applied):
+                backup.replace(safe_repo_file(root, name))
+            raise
+
+
 def check(root: Path, write: bool = False, *, release: bool = False) -> list[str]:
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
     number = r"(?:0|[1-9][0-9]*)"
@@ -34,14 +80,16 @@ def check(root: Path, write: bool = False, *, release: bool = False) -> list[str
     if not re.fullmatch(stable if release else stable + r"(?:-dev)?", version):
         return ["VERSION must be major.minor.patch" + ("" if release else " or major.minor.patch-dev")]
     errors = []
-    # Validate both destinations before either manifest can be changed.
+    # Preflight all paths and every version slot before replacing any file.
     paths = [(name, safe_repo_file(root, name)) for name in MANIFESTS]
     updates = []
     for name, path in paths:
         value = json.loads(path.read_text(encoding="utf-8"))
-        if value.get("version") != version:
+        fields = version_fields(name, value)
+        if any(field.get("version") != version for field in fields):
             if write:
-                value["version"] = version
+                for field in fields:
+                    field["version"] = version
                 updates.append((name, json.dumps(value, ensure_ascii=False, indent=2) + "\n"))
             else:
                 errors.append(f"{name}: version must be {version}; run --write")
@@ -53,9 +101,8 @@ def check(root: Path, write: bool = False, *, release: bool = False) -> list[str
         path = root / f"docs/releases/v{version}.md"
         if not path.is_file() or not path.read_text(encoding="utf-8").startswith(f"# Research Toolkit v{version}\n"):
             errors.append(f"Missing release notes for v{version}: {path.relative_to(root)}")
-    if not errors:
-        for name, content in updates:
-            safe_repo_file(root, name).write_text(content, encoding="utf-8")
+    if updates and not errors:
+        sync_versions(root, updates)
     return errors
 
 
@@ -100,7 +147,6 @@ def check_upgrade_support(root):
 
 
 def self_test() -> None:
-    import tempfile
     import shutil
     with tempfile.TemporaryDirectory() as tmp:
         trial = Path(tmp)
@@ -110,14 +156,21 @@ def self_test() -> None:
             shutil.copyfile(ROOT / name, dest)
         shutil.copytree(ROOT / "docs/releases", trial / "docs/releases")
         assert not check(trial)
-        path = trial / MANIFESTS[0]
-        value = json.loads(path.read_text(encoding="utf-8"))
-        value["version"] = "0.0.0"
-        path.write_text(json.dumps(value), encoding="utf-8")
-        assert check(trial)
-        assert not check(trial, write=True)
+        for name in (*PLUGIN_MANIFESTS, CLAUDE_MARKET):
+            path = trial / name
+            value = json.loads(path.read_bytes())
+            for field in version_fields(name, value):
+                original = field["version"]
+                field["version"] = "0.0.0"
+                path.write_text(json.dumps(value), encoding="utf-8")
+                assert check(trial, release=True)
+                assert not check(trial, write=True) and not check(trial)
+                field["version"] = original
+                assert json.loads(path.read_bytes()) == value
+        before = [(trial / name).read_bytes() for name in MANIFESTS]
         (trial / "CHANGELOG.md").write_text("# Missing current entry\n", encoding="utf-8")
         assert check(trial, write=True), "Writing mirrors must not invent a changelog"
+        assert before == [(trial / name).read_bytes() for name in MANIFESTS]
         (trial / "CHANGELOG.md").write_text("## v4.0.0-dev\n", encoding="utf-8")
         (trial / "VERSION").write_text("4.0.0-dev\n", encoding="utf-8")
         assert not check(trial, write=True) and not check(trial)

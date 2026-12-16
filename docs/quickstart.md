@@ -4,6 +4,10 @@
 
 Give the agent a direction. Scout primary sources and counterevidence before dividing the work. Choose `deep` for a topic or new evidence, `standard` to write or revise from fixed materials, or `review_only` to obtain an independent opinion on a read-only manuscript.
 
+## Choose one installation
+
+[Codex CLI](../agents/codex.md) and [Claude Code](../agents/claude-code.md) can install a marketplace plugin. Both CLIs passed a local install, repeat install and removal test. For [Antigravity](../agents/antigravity.md), use the complete release ZIP. We checked its layout and local commands only. If you enable a plugin, skip the project Skill steps.
+
 ## Install the Skill
 
 1. Download the plugin ZIP and `SHA256SUMS` from the [latest release](https://github.com/rrrrrredy/research-toolkit/releases/latest). [Verify the checksum and unpack the ZIP](installation-versioning.md#install-a-version-pinned-skill).
@@ -13,14 +17,13 @@ Give the agent a direction. Scout primary sources and counterevidence before div
 | Agent | Project installation path | How to confirm installation |
 | --- | --- | --- |
 | [Codex CLI / IDE](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/codex.md) | `.agents/skills/research-toolkit/` | Search the skill picker for `research-toolkit`. Codex may display `research-toolkit:research-toolkit`; the project entry points to this folder’s `SKILL.md`. |
-| [Claude Code](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/claude.md) | `.claude/skills/research-toolkit/` | Invoke `/research-toolkit` in the project session to load the Skill. |
+| [Claude Code](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/claude-code.md) | `.claude/skills/research-toolkit/` | Invoke `/research-toolkit` in the project session to load the Skill. |
 | [OpenCode](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/opencode.md) | `.opencode/skills/research-toolkit/` | With skill access allowed, ask the agent to load `research-toolkit`. It can read the instructions in this directory. |
 | [Other agents](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.md#choose-your-tool) | Use the path or file entry specified for your client. | The host can load the native Skill. File-only clients can read the supplied `SKILL.md` and references. |
 
-## Install the local tools (optional)
+## Check the local CLI (optional)
 
-- **Plugin**. Load the complete unpacked directory in a compatible host, reopen the session and select Research Toolkit. [Plugin installation](usage-modes.md#install-the-plugin)
-- **CLI**. From the unpacked directory run `python scripts/research_workflow.py --help`. Its help lists `start`, `status` and `finish`; on macOS or Linux the interpreter may be `python3`.
+From the unpacked directory run `python scripts/research_workflow.py --help`. Its help lists `start`, `status` and `finish`; on macOS or Linux the interpreter may be `python3`.
 
 Local commands need only the Python 3.10+ standard library.
 

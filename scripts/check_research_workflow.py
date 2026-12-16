@@ -1162,9 +1162,10 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(wire, audit)
         self.assertEqual(set(hints["open_issues"][0]), {"issue", "location", "required_fix"})
         sample = hints["sample_checks"][0]
-        self.assertEqual(sample["result"], "pass | defect")
+        self.assertEqual(sample["result"], "clear | defect")
         self.assertIn("open_issues: []", hints["usage"])
         self.assertIn("result 'clear'", hints["usage"])
+        self.assertIn("result 'defect'", hints["usage"])
         self.assertNotIn("response_schema_hints", audit)
         host_review.check_samples([{**sample, "result": "clear"}])
         sample = {**sample, "result": "defect"}

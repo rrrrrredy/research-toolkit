@@ -527,13 +527,14 @@ def run_reviewer(config: dict, request: dict, cwd: Path, *, budget=None, respons
     if backend == "command" and request.get("role") == "auditor" and request.get("contract_version") in (2, 3, 4):
         # Examples travel on stdin only. Saved assignments and their hashes stay valid.
         request = {**request, "response_schema_hints": {
-            "usage": "Judge each sample independently. For pass, submit result 'clear' as required by the "
-                     "assignment. For defect, document the expansion. With no open issues return open_issues: [].",
+            "usage": "Judge each sample independently. Use result 'clear' if the sample checks out. "
+                     "Use result 'defect' for a problem and record the expanded checks in expansion. "
+                     "With no open issues return open_issues: [].",
             "basis": "Give the report or source location and the basis for your judgment.",
             "open_issues": [{"issue": "Describe a remaining defect.", "location": "Point to the passage.",
                              "required_fix": "State the necessary correction."}],
             "sample_checks": [{"location": "Identify the passage.", "selection_reason": "Why check it?",
-                               "evidence": "What did the source show?", "result": "pass | defect",
+                               "evidence": "What did the source show?", "result": "clear | defect",
                                "expansion": "Name the related locations examined and what you found."}],
         }}
     timeout = None

@@ -6,6 +6,12 @@ An installation pinned to an older commit keeps that commit's content and Skill 
 
 Use one repository and one normative SKILL. A release, an installed copy, a locally edited variant and the version used by an experiment can legitimately differ; identify each separately.
 
+## Choose one installation per host
+
+[Codex](../agents/codex.md) and [Claude Code](../agents/claude-code.md) can install from a marketplace. Register the repository root, which contains both market listings. Each points to `./plugins/research-toolkit`. The CLI checks used a local checkout. To reproduce a specific release, use a checkout of that tag.
+
+[Antigravity](../agents/antigravity.md) takes the entire directory from the verified ZIP, including hidden files. Its desktop UI was not tested. The ZIP contains no marketplace. Its `skills/research-toolkit/SKILL.md` loads `../../SKILL.md` inside the plugin. Keep the directory intact for plugin use. Skip the standalone Skill installation below if you already enabled a plugin.
+
 <a id="install-a-version-pinned-skill"></a>
 
 ## Install a version-pinned Skill
@@ -77,7 +83,7 @@ Do not create a second maintained Skill repository merely for another language o
 
 ## Package version and release
 
-Choose the release number using the [compatibility policy](compatibility.md). The root `VERSION` is the source for the package and both plugin manifests. Add the current entry to `CHANGELOG.md` and write `docs/releases/v<version>.md`. Keep historical entries intact.
+Choose the release number using the [compatibility policy](compatibility.md). The root `VERSION` supplies the package, all three plugin manifests and both Claude marketplace version fields. The Codex marketplace references the plugin by local path and has no version field. Add the current entry to `CHANGELOG.md` and write `docs/releases/v<version>.md`. Keep historical entries intact.
 
 ### Prepare the candidate
 

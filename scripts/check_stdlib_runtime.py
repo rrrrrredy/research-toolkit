@@ -110,7 +110,7 @@ def isolated(root, cwd, *args, first=""):
 
 def main():
     counts = [check_tree(root) for root in (ROOT, PLUGIN)]
-    for name in ("plugin.json", ".codex-plugin/plugin.json"):
+    for name in ("plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/plugin.json"):
         json.loads((PLUGIN / name).read_bytes(), object_hook=check_keys)
     with tempfile.TemporaryDirectory() as tmp:
         isolated(ROOT, tmp)

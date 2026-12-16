@@ -21,7 +21,7 @@ class PackagedInterfaceChecks(unittest.TestCase):
                      "hooks", "scripts/usage_opencode.mjs", "scripts/usage_events.py", "scripts/usage_host.py",
                      "scripts/install_usage.py", "docs/usage-data.md", "docs/usage-data.zh-CN.md"):
             self.assertFalse((b.PLUGIN / name).exists(), name)
-        for name in ("plugin.json", ".codex-plugin/plugin.json"):
+        for name in ("plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/plugin.json"):
             def check_keys(data):
                 self.assertTrue({"hooks", "mcpServers"}.isdisjoint(data), name)
                 return data
@@ -200,6 +200,8 @@ class PluginEntrypointChecks(unittest.TestCase):
         desired = b.payload()
         for relative, content in desired.items():
             for path in (self.root / relative, self.plugin / relative):
+                if relative == b.DISCOVERY_SKILL and path == self.root / relative:
+                    continue
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(content)
         for relative in ("scripts/build_plugin.py", "scripts/check_version.py", "CHANGELOG.md"):
@@ -207,10 +209,13 @@ class PluginEntrypointChecks(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(b.ROOT / relative, path)
         shutil.copytree(b.ROOT / "docs/releases", self.root / "docs/releases")
-        for name in ("plugin.json", ".codex-plugin/plugin.json"):
-            path = self.plugin / name
+        for name in b.MANIFESTS:
+            path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps({"name": "fixture", "version": "0.0.0"}), encoding="utf-8")
+            value = json.loads((b.ROOT / name).read_bytes())
+            for field in b.version_fields(name, value):
+                field["version"] = "0.0.0"
+            path.write_text(json.dumps(value), encoding="utf-8")
         (self.plugin / b.MANIFEST).write_text(json.dumps({"schema_version": 1, "files": {
             name: b.digest(content) for name, content in desired.items()}}), encoding="utf-8")
 
@@ -261,7 +266,7 @@ class PluginEntrypointChecks(unittest.TestCase):
         result = self.command("build_plugin.py")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         version = (self.root / "VERSION").read_text().strip()
-        for name in ("plugin.json", ".codex-plugin/plugin.json"):
+        for name in ("plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/plugin.json"):
             self.assertEqual(json.loads((self.plugin / name).read_text())["version"], version)
         after = self.snapshot()
         self.assertEqual(self.command("build_plugin.py", "--check").returncode, 0)
@@ -276,7 +281,7 @@ class PluginEntrypointChecks(unittest.TestCase):
         self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
         version = (self.root / "VERSION").read_text(encoding="utf-8").strip()
         filename = f"research-toolkit-plugin-v{version}.zip"
-        files = {*b.payload(), b.MANIFEST, "README.md", "README.zh-CN.md", "plugin.json", ".codex-plugin/plugin.json"}
+        files = {*b.payload(), b.MANIFEST, "README.md", "README.zh-CN.md", "plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/plugin.json"}
         expected = ["research-toolkit/" + name for name in sorted(files)]
         outputs = []
         for i in (1, 2):

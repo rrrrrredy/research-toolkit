@@ -41,6 +41,7 @@ CHECKS = (
     'scripts/check_contract_v4.py',
     'scripts/build_plugin.py --check',
     'scripts/check_plugin_build.py',
+    'scripts/check_plugin_manifests.py',
     'scripts/check_stdlib_runtime.py',
     'scripts/check_v3_2_contract.py',
     'scripts/check_material_calculation.py',

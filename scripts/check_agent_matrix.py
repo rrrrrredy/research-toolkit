@@ -27,9 +27,14 @@ def cards(hosts, zh):
         name = host['name_'+lang]
         route = host['install_'+lang]
         label = host['guide_'+lang]
-        setup.append(f'| {name} | {route} | [{label}]({key}.md) |')
+        guide = host.get('guide_slug', key)
+        setup.append(f'| {name} | {route} | [{label}]({guide}.md) |')
         evidence = '../'+host['evidence']
         values = {k: WORDS[host[k]][int(zh)] for k in ('plugin','native_subagents')}
+        if host['plugin'] == 'exercised':
+            values['plugin'] = 'CLI 生命周期已验证' if zh else 'CLI lifecycle tested'
+        elif host['plugin'] == 'packaged':
+            values['plugin'] = 'ZIP 结构已验证' if zh else 'ZIP layout checked'
         driver = host['driver'] or '—'
         proof = '记录' if zh else 'Record'
         matrix.append(f"| {name} | {WORDS[host['status']][int(zh)]} | {values['plugin']} | {values['native_subagents']} | {driver} | [{proof}]({evidence}) |")
@@ -37,7 +42,9 @@ def cards(hosts, zh):
             card = f"**Entry**　{route}. "
             if host["driver"]:
                 card += f" Bundled dispatch driver: `{driver}`. "
-            edits[f"{key}.md"] = card + " [Host capabilities](README.md#capabilities)"
+            if guide != key:
+                edits[f"{key}.md"] = f"See the [{name} installation guide]({guide}.md)."
+            edits[f"{guide}.md"] = card + " [Host capabilities](README.md#capabilities)"
     edits[f'README{suffix}.md'] = '\n'.join(setup+['']+matrix)
     return edits
 

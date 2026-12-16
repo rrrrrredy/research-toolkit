@@ -71,7 +71,7 @@ def check_sums(archive):
 
 
 def unpack(archive, dest):
-    names = {*build_plugin.payload(), build_plugin.MANIFEST, "plugin.json", ".codex-plugin/plugin.json",
+    names = {*build_plugin.payload(), build_plugin.MANIFEST, "plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/plugin.json",
              "README.md", "README.zh-CN.md"}
     expected = {"research-toolkit/" + name for name in names}
     with zipfile.ZipFile(archive) as bundle:
@@ -92,7 +92,7 @@ def unpack(archive, dest):
             target.write_bytes(bundle.read(entry))
     plugin = dest / "research-toolkit"
     for file in ("SKILL.md", "SKILL.zh-CN.md", "VERSION", "LICENSE", "plugin.json",
-                 ".codex-plugin/plugin.json", "skills/research-toolkit/SKILL.md"):
+                 ".codex-plugin/plugin.json", ".claude-plugin/plugin.json", "skills/research-toolkit/SKILL.md"):
         require((plugin / file).is_file(), f"Missing plugin file {file}")
     for folder in ("references", "docs", "scripts"):
         require((plugin / folder).is_dir(), f"Missing plugin directory {folder}")

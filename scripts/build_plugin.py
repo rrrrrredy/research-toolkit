@@ -7,7 +7,8 @@ import json
 from pathlib import Path, PurePosixPath
 import tempfile
 import zipfile
-from check_version import check as check_version, safe_repo_file
+from check_version import (CLAUDE_MARKET, CODEX_MARKET, MANIFESTS, PLUGIN_MANIFESTS,
+                           check as check_version, safe_repo_file, version_fields)
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT/"plugins/research-toolkit"
@@ -22,6 +23,68 @@ MANIFEST = ".generated-files.json"
 DISCOVERY_SKILL = "skills/research-toolkit/SKILL.md"
 # These paths were valid in the 3.x manifest but are outside today's managed tree.
 RETIRED_MANAGED = {"requirements-mcp.txt", "scripts/usage_opencode.mjs", "hooks/hooks.json", "hooks/codex.json"}
+
+
+def validate_manifests(root: Path) -> None:
+    """Check native discovery against this project's single-plugin contract.
+
+    check_version handles stale version fields separately, including --write.
+    """
+    for name in ("plugin.json", "skills", ".agents/skills", ".cursor-plugin",
+                 ".antigravity-plugin", "gemini-extension.json", ".codex-plugin",
+                 ".claude-plugin/plugin.json"):
+        if (root / name).exists() or (root / name).is_symlink():
+            raise ValueError(f"Unexpected root discovery entry: {name}")
+    for path in root.rglob("marketplace.json"):
+        if path.relative_to(root).as_posix() not in (CODEX_MARKET, CLAUDE_MARKET):
+            raise ValueError(f"Unexpected marketplace: {path}")
+
+    docs = {}
+    for name in MANIFESTS:
+        doc = json.loads(safe_repo_file(root, name).read_bytes())
+        for item in version_fields(name, doc):
+            item.pop("version", None)
+        docs[name] = doc
+    generic, codex, claude = (docs[name] for name in PLUGIN_MANIFESTS)
+    slug = "research-toolkit"
+    owner = {"name": "rrrrrredy"}
+    url = "https://github.com/rrrrrredy/research-toolkit"
+    description = generic.get("description")
+    common = {"name": slug, "description": description, "author": owner,
+              "homepage": url, "repository": url, "license": "MIT"}
+    interface = codex.get("interface")
+    if (not isinstance(description, str) or not description.strip()
+            or not isinstance(interface, dict) or interface.get("displayName") != "Research Toolkit"
+            or interface.get("developerName") != owner["name"] or interface.get("category") != "Productivity"
+            or not all(isinstance(interface.get(k), str) and interface[k].strip()
+                       for k in ("shortDescription", "longDescription", "defaultPrompt"))
+            or interface.get("capabilities") != []):
+        raise ValueError("Missing or inconsistent plugin description or interface")
+    if generic != {**common, "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+                   "extensions": {"com.openai": {"interface": interface}}}:
+        raise ValueError("Invalid shared plugin manifest or mismatched Codex interface")
+    if claude != common or codex != {**common, "skills": "./skills/", "interface": interface}:
+        raise ValueError("Plugin metadata or Skill path differs from the shared manifest")
+
+    source = "./plugins/research-toolkit"
+    if docs[CLAUDE_MARKET] != {"name": slug, "owner": owner, "metadata": {"description": description},
+                              "plugins": [{"name": slug, "description": description, "source": source}]}:
+        raise ValueError("Invalid Claude Code marketplace entry or local source")
+    if docs[CODEX_MARKET] != {
+        "name": slug, "interface": {"displayName": interface["displayName"]},
+        "plugins": [{"name": slug, "source": {"source": "local", "path": source},
+                     "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+                     "category": interface["category"]}],
+    }:
+        raise ValueError("Invalid Codex marketplace entry or local source")
+
+    # The builder owns just one generated wrapper. Reject aliases even in untracked files.
+    plugin = root / "plugins/research-toolkit"
+    for name in (DISCOVERY_SKILL, "SKILL.md"):
+        safe_repo_file(root, (plugin / name).relative_to(root).as_posix())
+    for path in (plugin / "skills").rglob("*"):
+        if path not in (plugin / "skills/research-toolkit", plugin / DISCOVERY_SKILL):
+            raise ValueError(f"Unexpected Skill discovery entry: {path}")
 
 
 def digest(content: bytes) -> str:
@@ -133,6 +196,7 @@ def build(check=False) -> list[str]:
 
 def package(output: Path) -> Path:
     """Export only verified runtime files and the plugin's public entry points."""
+    validate_manifests(ROOT)
     different = build(check=True)
     errors = check_version(ROOT, release=True)
     if different:
@@ -143,7 +207,7 @@ def package(output: Path) -> Path:
         raise ValueError("Choose a package destination outside the plugin tree.")
 
     # Never sweep the checkout for extra files. Normalize checked text as in digest().
-    names = {*payload(), MANIFEST, "plugin.json", ".codex-plugin/plugin.json", "README.md", "README.zh-CN.md"}
+    names = {*payload(), MANIFEST, "plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/plugin.json", "README.md", "README.zh-CN.md"}
     files = {}
     for name in sorted(names):
         path = safe_repo_file(ROOT, (PLUGIN / name).relative_to(ROOT).as_posix())
@@ -191,6 +255,7 @@ def main():
             return 0
         # Validate the entire generated-file plan before version synchronization writes.
         # check_version also validates every version destination before writing any of them.
+        validate_manifests(ROOT)
         different = build(check=True)
         errors = check_version(ROOT, write=not args.check)
         if errors:

@@ -16,29 +16,30 @@
     },
     "codex": {
       "status": "released",
-      "plugin": "packaged",
+      "plugin": "exercised",
       "native_subagents": "exercised",
       "driver": "codex",
       "evidence": "agents/codex.md",
       "name_en": "Codex CLI / IDE",
-      "install_en": "Native project Skill",
+      "install_en": "Marketplace plugin or project Skill",
       "guide_en": "Install and start",
       "name_zh": "Codex CLI / IDE",
-      "install_zh": "项目级原生 Skill",
+      "install_zh": "市场插件或项目级 Skill",
       "guide_zh": "安装与开始"
     },
     "claude": {
       "status": "released",
-      "plugin": "unverified",
+      "plugin": "exercised",
       "native_subagents": "documented",
       "driver": "claude",
-      "evidence": "scripts/cli_agent_session.py",
+      "evidence": "agents/claude-code.md",
       "name_en": "Claude Code",
-      "install_en": "Native project Skill",
+      "install_en": "Marketplace plugin or project Skill",
       "guide_en": "Install and start",
       "name_zh": "Claude Code",
-      "install_zh": "项目级原生 Skill",
-      "guide_zh": "安装与开始"
+      "install_zh": "市场插件或项目级 Skill",
+      "guide_zh": "安装与开始",
+      "guide_slug": "claude-code"
     },
     "opencode": {
       "status": "released",
@@ -68,15 +69,15 @@
     },
     "antigravity": {
       "status": "released",
-      "plugin": "unverified",
+      "plugin": "packaged",
       "native_subagents": "unverified",
       "driver": "",
       "evidence": "agents/antigravity.md",
       "name_en": "Antigravity",
-      "install_en": "Native project Skill",
+      "install_en": "Plugin ZIP or project Skill",
       "guide_en": "Install and start",
       "name_zh": "Antigravity",
-      "install_zh": "项目级原生 Skill",
+      "install_zh": "插件 ZIP 或项目级 Skill",
       "guide_zh": "安装与开始"
     },
     "copilot": {

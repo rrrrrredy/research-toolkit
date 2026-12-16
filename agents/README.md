@@ -18,6 +18,8 @@ Paste text or upload attachments if the tool cannot open files. Search, file acc
 
 ## Install for repeated use
 
+Choose one installation per host. [Codex](codex.md) and [Claude Code](claude-code.md) can install the plugin from their marketplaces. We tested both CLIs with a local checkout. [Antigravity](antigravity.md) uses the complete ZIP. We verified its layout and local commands only. Other clients can use the project Skill, files or CLI below.
+
 Use the [compact release](../docs/installation-versioning.md#install-a-version-pinned-skill) or current source. Local Skill clients share these steps. The client guides give the installation path and activation instructions.
 
 1. Put the extracted `research-toolkit` directory at the location in the guide. Developers can clone directly to that location. For an existing installation, [check the version and preserve local changes](../docs/installation-versioning.md).
@@ -30,11 +32,11 @@ Use the [compact release](../docs/installation-versioning.md#install-a-version-p
 | Client | First-task route | Guide |
 | --- | --- | --- |
 | Cursor | Native project Skill | [Install and start](cursor.md) |
-| Codex CLI / IDE | Native project Skill | [Install and start](codex.md) |
-| Claude Code | Native project Skill | [Install and start](claude.md) |
+| Codex CLI / IDE | Marketplace plugin or project Skill | [Install and start](codex.md) |
+| Claude Code | Marketplace plugin or project Skill | [Install and start](claude-code.md) |
 | OpenCode | Native project Skill, with skill permission enabled | [Install and start](opencode.md) |
 | Kimi Code CLI | Native project Skill | [Install and start](kimi-code.md) |
-| Antigravity | Native project Skill | [Install and start](antigravity.md) |
+| Antigravity | Plugin ZIP or project Skill | [Install and start](antigravity.md) |
 | GitHub Copilot in VS Code | Native project Skill in Agent chat | [Install and start](copilot.md) |
 | Gemini CLI | Native project Skill | [Install and start](gemini-cli.md) |
 | ZCode | Native user Skill | [Install and start](zcode.md) |
@@ -56,11 +58,11 @@ The table lists routes with evidence for this project. A dash means this combina
 | Client | Guide status | Plugin | Host subagents | Toolkit driver | Evidence |
 | --- | --- | --- | --- | --- | --- |
 | Cursor | Released | — | — | — | [Record](../agents/cursor.md) |
-| Codex CLI / IDE | Released | Packaged | Run recorded | codex | [Record](../agents/codex.md) |
-| Claude Code | Released | — | Documented | claude | [Record](../scripts/cli_agent_session.py) |
+| Codex CLI / IDE | Released | CLI lifecycle tested | Run recorded | codex | [Record](../agents/codex.md) |
+| Claude Code | Released | CLI lifecycle tested | Documented | claude | [Record](../agents/claude-code.md) |
 | OpenCode | Released | — | Documented | opencode | [Record](../scripts/cli_agent_session.py) |
 | Kimi Code CLI | Released | — | — | — | [Record](../agents/kimi-code.md) |
-| Antigravity | Released | — | — | — | [Record](../agents/antigravity.md) |
+| Antigravity | Released | ZIP layout checked | — | — | [Record](../agents/antigravity.md) |
 | GitHub Copilot in VS Code | Released | — | — | — | [Record](../agents/copilot.md) |
 | Gemini CLI | Released | — | Documented | — | [Record](../agents/gemini-cli.md) |
 | ZCode | Released | — | — | — | [Record](../agents/zcode.md) |

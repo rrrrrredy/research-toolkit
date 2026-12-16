@@ -29,6 +29,18 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Expected tag"):
             gate.tag_ci(tag + "-wrong")
 
+    def test_zip_requires_claude_manifest(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            original = gate.build_plugin.package(root)
+            with zipfile.ZipFile(original) as src, zipfile.ZipFile(root / "old.zip", "w") as dst:
+                for item in src.infolist():
+                    if item.filename != "research-toolkit/.claude-plugin/plugin.json":
+                        dst.writestr(item, src.read(item))
+            with self.assertRaisesRegex(ValueError, "layout"):
+                gate.unpack(root / "old.zip", root / "out")
+            self.assertFalse((root / "out").exists())
+
     def test_zip_rejected_before_extraction(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "test.zip"
@@ -103,7 +115,7 @@ class ReleaseTests(unittest.TestCase):
 
     def package(self, folder, corrupt=False):
         archive = folder / self.archive
-        names = {*gate.build_plugin.payload(), ".generated-files.json", "plugin.json", ".codex-plugin/plugin.json",
+        names = {*gate.build_plugin.payload(), ".generated-files.json", "plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/plugin.json",
                  "README.md", "README.zh-CN.md"}
         with zipfile.ZipFile(archive, "w") as bundle:
             for name in sorted(names):

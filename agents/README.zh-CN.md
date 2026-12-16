@@ -16,6 +16,8 @@
 
 ## 安装后重复使用
 
+每个宿主只启用一种安装方式。[Codex](codex.md) 和 [Claude Code](claude-code.md) 可从市场安装插件，两款 CLI 都用本地仓库完成了安装与卸载实测。[Antigravity](antigravity.md) 使用完整 ZIP，已验证目录结构与本地命令，未测试桌面端加载。其他客户端可选项目级 Skill、文件或 CLI。
+
 使用[固定版本的精简包](../docs/installation-versioning.md#install-a-version-pinned-skill)或当前源码。支持本地 Skill 的工具共用以下安装方法，目录与激活方式见各工具指南。
 
 1. 将解压出的 `research-toolkit` 放到指南指定的位置。源码用户可以直接克隆到该位置。已有副本请先[核对版本并保留本地修改](../docs/installation-versioning.md)。
@@ -30,11 +32,11 @@
 | 客户端 | 首次任务入口 | 指南 |
 | --- | --- | --- |
 | Cursor | 项目级原生 Skill | [安装与开始](cursor.md) |
-| Codex CLI / IDE | 项目级原生 Skill | [安装与开始](codex.md) |
-| Claude Code | 项目级原生 Skill | [安装与开始](claude.md) |
+| Codex CLI / IDE | 市场插件或项目级 Skill | [安装与开始](codex.md) |
+| Claude Code | 市场插件或项目级 Skill | [安装与开始](claude-code.md) |
 | OpenCode | 项目级原生 Skill，需允许技能调用 | [安装与开始](opencode.md) |
 | Kimi Code CLI | 项目级原生 Skill | [安装与开始](kimi-code.md) |
-| Antigravity | 项目级原生 Skill | [安装与开始](antigravity.md) |
+| Antigravity | 插件 ZIP 或项目级 Skill | [安装与开始](antigravity.md) |
 | VS Code 中的 GitHub Copilot | Agent 聊天中的项目级原生 Skill | [安装与开始](copilot.md) |
 | Gemini CLI | 项目级原生 Skill | [安装与开始](gemini-cli.md) |
 | ZCode | 用户级原生 Skill | [安装与开始](zcode.md) |
@@ -56,11 +58,11 @@
 | 客户端 | 指南状态 | 插件 | 宿主子 Agent | Toolkit 自动派工 | 依据 |
 | --- | --- | --- | --- | --- | --- |
 | Cursor | 已发布 | — | — | — | [记录](../agents/cursor.md) |
-| Codex CLI / IDE | 已发布 | 有插件包 | 有运行记录 | codex | [记录](../agents/codex.md) |
-| Claude Code | 已发布 | — | 有接入说明 | claude | [记录](../scripts/cli_agent_session.py) |
+| Codex CLI / IDE | 已发布 | CLI 生命周期已验证 | 有运行记录 | codex | [记录](../agents/codex.md) |
+| Claude Code | 已发布 | CLI 生命周期已验证 | 有接入说明 | claude | [记录](../agents/claude-code.md) |
 | OpenCode | 已发布 | — | 有接入说明 | opencode | [记录](../scripts/cli_agent_session.py) |
 | Kimi Code CLI | 已发布 | — | — | — | [记录](../agents/kimi-code.md) |
-| Antigravity | 已发布 | — | — | — | [记录](../agents/antigravity.md) |
+| Antigravity | 已发布 | ZIP 结构已验证 | — | — | [记录](../agents/antigravity.md) |
 | VS Code 中的 GitHub Copilot | 已发布 | — | — | — | [记录](../agents/copilot.md) |
 | Gemini CLI | 已发布 | — | 有接入说明 | — | [记录](../agents/gemini-cli.md) |
 | ZCode | 已发布 | — | — | — | [记录](../agents/zcode.md) |
