@@ -2,14 +2,12 @@
 
 [English](research-workflow.md) | [简体中文](research-workflow.zh-CN.md)
 
-规划、写作或恢复中英文多领域长研究时阅读本页。
-
-接续工作见[任务接续](task-continuity.zh-CN.md)。[状态记录](#3-状态记录)说明 CLI 管理的记录格式；纯 Skill 研究不要求这些文件。
+从题目出发，按当前阶段选择研究方法。
 
 <!-- method:brief -->
 ## 1. 明确研究需求
 
-新建工具管理任务时，原稿纯审用 `review_only`，限源报告或修订用 `standard`，广泛取证的深度研究用 `deep`。常规档记录问题、交付要求和授权原件路径，随后直接落首版正式稿。纯审直接准备独立核查。以下分阶段前置条件、台账与依赖适用于深度档和已有完整流程。
+从题目出发或须新取证选 `deep`，限源撰稿或修订选 `standard`，只审原稿选 `review_only`。常规档记录问题、交付要求和授权原件路径，随后直接落首版正式稿。纯审直接准备独立核查。以下分阶段前置条件、台账与依赖适用于深度档和已有完整流程。
 
 收集资料前，依据已有对话与材料，提出具体研究哪些对象、回答哪些问题、交付什么成果。范围用实际对象说明，预期成果用需要完成的比较、解释和证据说明。方案整理与执行由 Agent 负责，用户提供取决于其实际需要的决定。
 
@@ -17,7 +15,7 @@
 
 仅对无法推断且会改变结果的决定提问。先列出实际备选及其对成果的影响，不让用户自行定义“口径”或选择抽象的“深度”。必要问题集中询问，不重复已知信息。上下文充分时，说明拟覆盖的内容后直接推进，无需额外确认。用户要求与 Agent 提出的默认选择分开记录；未解决的关键选择仍须等待答复，只推进不受影响的工作，将合理的非关键默认值保留在已有需求说明或笔记中。
 
-例如，同样是“海内外 Personal Agent 调研”，行业读者可能需要理解竞争差异与采用条件，采购读者则需要针对自己的使用和部署约束选型。已有背景明确用途时，直接据此提出研究重点；只有这项差别会改变成果且上下文无法判断时，才问用途。将“了解竞争格局”默认改成“选出最佳产品”，会改变任务。具体要求怎样影响材料取舍和正文安排，见[整篇报告示范](#示例把八家公司研究组织成完整论证)。
+用途决定取舍。除非读者要求选型，不能把理解差异改成挑选赢家。
 <!-- /method:brief -->
 
 <!-- method:spec -->
@@ -94,33 +92,7 @@ state/final_delivery.json    # finish 为已验收的最终交付生成
 ## 7. 深度规划
 
 篇幅跟着问题走。读者需要理解证据怎样改变答案，关键计算怎样推得、还有哪些解释、什么条件下判断会变。按问题的重要性和难度决定展开到哪里。
-
-需要从材料展开论证的完整示范时，阅读 [Serving 研究示例](research-workflow.zh-CN.md#示例从-serving-问题到正文论证)。
 <!-- /method:depth -->
-
-### 示例：从 Serving 问题到正文论证
-
-以下复用[八家公司管线研究](https://github.com/rrrrrredy/research-toolkit/tree/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete)中已取得的材料，示范其中一个问题的展开。该研究的[首次审阅 F02](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/reviews/01-review.json)指出：提到容器、轨迹和部署配置，仍不足以解释 Serving 在 Agent 任务中的变化。
-
-**用户问题（据原任务归纳）**：Agent 出现后，Serving 的侧重点发生什么变化？公司的具体设计怎样体现这些变化及其取舍？
-
-**可用于回答的已有证据：**
-
-| 材料中的具体事实或来源说法 | 对问题的作用 |
-| --- | --- |
-| [Gemini 2.5 技术报告 §2.5](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s03)介绍额外推理计算和可设定的思考预算，并报告预算与任务表现的关系。 | 用于解释一次回答的质量与推理计算之间怎样取舍。 |
-| [Seed2.0 模型卡 §1–2](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s07)将不同规格定位于复杂推理、通用应用或高吞吐低延迟负荷。 | 用于比较通过选择模型规格适配负荷的设计，不把官方定位当作跨公司实测排名。 |
-| [2025 年 5 月 Codex 系统卡首页](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s01)描述装有仓库和开发依赖的独立容器，以及其中的文件修改、命令执行和结果交付。 | 用于说明完整任务还包含模型生成之外的执行环节；不代表当前所有 Codex 形态。 |
-
-**如何形成论证**：前两项支持比较模型调用层面的计算选择，第三项提供任务执行层面的具体实例。综合分析说明，研究这些已记载的设计时，为什么还要考察完整任务的质量、时间与成本。跨公司的效果估计需要共同任务下的测量；判断早期系统中的工具或状态管理情况，需要相应系统的历史记录。
-
-**可写入正文的示范：**
-
-> Serving 的取舍既发生在模型调用中，也发生在完整任务中。Gemini 2.5 的思考预算允许调节一次回答投入的推理计算；Seed2.0 则用不同规格适配能力、速度与吞吐需求。前者调节思考投入，后者选择承担负荷的模型，两者提供了不同的调节方式。因此，比较方案时除了模型名称，还需结合任务需要的能力，说明采用什么推理预算或模型规格。[Gemini 技术报告](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s03)；[Seed 模型卡](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s07)
->
-> 2025 年 5 月的 Codex 把代码任务放进配置了仓库和依赖的容器，模型还要修改文件、执行命令并交付结果。本文因此认为，这类任务的 Serving 分析应覆盖完成任务所需的推理、环境准备与工具执行。如果额外纠错耗用了节省的生成时间，这部分节省就被抵消；如果主要等待来自工具，应同时比较工具执行与模型推理的调整方案。这些是比较设计时的分析条件。系统卡提供了执行方式的描述；对具体方案作总体排序，还需在满足任务质量的前提下测量整项任务的时延与成本。[Codex 系统卡](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s01)
-
-示范保留了具体设计，解释它们怎样改变比较对象，再得出有条件的判断。实际报告应使用本题证据展开相应问题，不照搬这里的 Serving 结论或段落安排。
 
 ## 8. 分阶段执行
 
@@ -136,28 +108,8 @@ state/final_delivery.json    # finish 为已验收的最终交付生成
 一个小节是否值得独立展开，取决于它能帮读者想清什么问题。单条事实可以放回它支持的判断旁。几组人研究同一项决策，正文就把差异放在一起解释，写清会改变结论的计算、反例和适用条件。
 
 通读全文，接上跨节的推理，合并反复出现的背景，保留读者要求的范围、比较与引用形式。
-
-多轮修订和旧任务恢复见[任务接续](task-continuity.zh-CN.md)，复用本任务的规格、要求与状态，不建立第二套记录。
 <!-- /method:assembly -->
 
-### 示例：把八家公司研究组织成完整论证
+## 仅在任务中断或更新时
 
-以下解说复用[管线研究归档](https://github.com/rrrrrredy/research-toolkit/tree/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete)，不是新研究或新的效果对照。问题据原任务及审阅记录归纳：八家模型公司的数据、训练、Infra、评测和组织怎样配合，Agent 又改变了什么？对象覆盖与公司差异都需要回答。
-
-[原稿](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/versions/01-report.zh-CN.md)已有管线总览、八家公司对比、数据与标注、训练／Infra／评测、Harness 与 Coding Agent 等章节。[首次审阅 F01—F03](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/reviews/01-review.json)仍发现已取得的组织职责未充分进入正文、Serving 的变化没有展开，以及任务过程话语混入正文。[修订稿](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/report.zh-CN.md)保留了原有主结构，补实这些回答。章节存在本身没有解决问题，修订也不需要换一套目录。
-
-| 原有部分 | 在整篇论证中的作用与修订落点 |
-| --- | --- |
-| 管线总览 | 先解释数据、训练、评测和部署的依赖，给后面的公司差异提供共同背景；不将技术职能直接等同于独立部门。 |
-| 八家公司对比 | 保留八家覆盖及各自节点；补入 Google 独立于开发团队的内部评测职责、Kimi 数据团队编写指令与判据等已有信息，让“组织与分工”有具体内容。 |
-| 数据与标注；训练、Infra 与评测 | 从公司事实转向交付物和协作关系：任务判据怎样进入训练反馈，发布评测怎样进入决策。工程建议与已披露的组织事实分开。 |
-| Harness 与 Coding Agent | 解释有状态执行为何使分析扩展到环境和整项任务；修订补入 Serving 的推理预算、工具等待与任务总成本，承接前文的训练和交付问题。 |
-| 核心要点与不确定性 | 回答各家的差异与可借鉴的组织安排，同时保留历史时点及未公开事项；不把这些安排写成八家公司共同采用的制度。 |
-
-例如，公司段介绍 Kimi 的任务判据后，可以连接到跨公司评测分析。下面两段是依据归档正文与[来源 S02、S05](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md)编写的教学衔接，未改写历史报告：
-
-> Kimi K2 的数据团队编写复杂条件指令和任务判据，训练端结合可验证反馈与模型评价。这让数据工作的作用延伸到“什么行为值得学习”：任务如何定义、结果如何判断，会影响哪些轨迹进入训练。[Kimi 材料](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s05)
->
-> 这些判据解决的是训练反馈问题，发布评测还要回答产品能否交付。Claude 4 公开的发布程序说明评测结论怎样进入发布责任和决策。把两者联系起来，可以区分反馈进入学习和证据进入发布判断这两种作用；不能据此推定两家公司内部的完整分工相同。对组织设计的启发，是明确评测结果由谁使用、用来作什么决定。[Claude 材料](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s02)
-
-前段提供具名机制，后段用另一项材料展开职责差异并形成建议。实际报告按自己的问题建立这种联系，不沿用本例的公司组合或章节顺序。
+接续工作见[任务接续](task-continuity.zh-CN.md)。[状态记录](#3-状态记录)说明 CLI 管理的记录格式；纯 Skill 研究不要求这些文件。

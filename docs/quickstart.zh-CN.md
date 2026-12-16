@@ -1,6 +1,8 @@
-# 快速安装 Research Toolkit
+# 从题目开始研究
 
 [English](quickstart.md) · [简体中文](quickstart.zh-CN.md)
+
+只给 Agent 一个方向就能开始。先摸底，找一手来源和反证，再拟定问题与分工。需要补查新证据选 `deep`，只用指定材料写稿或改稿选 `standard`，原稿只读、只收独立意见选 `review_only`。
 
 ## 安装 Skill
 
@@ -22,4 +24,23 @@
 
 本地命令仅使用 Python 3.10+ 标准库，无需安装依赖。
 
-安装完成后可阅读[长报告使用指南](conduct-research.md)或[完整研究案例](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/README.zh-CN.md)。
+## 新建本地任务
+
+在工具目录中任选一种终端，替换题目和唯一任务名。工作区放在工具目录外。
+
+POSIX
+
+```sh
+printf '%s\n' '{"task":"study","language":"zh","route":"deep","brief":{"question":"替换为研究题目"}}' | python3 scripts/research_workflow.py start --workspace ../research-work --request -
+```
+
+Windows PowerShell
+
+```powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+'{"task":"study","language":"zh","route":"deep","brief":{"question":"替换为研究题目"}}' | python -X utf8 scripts/research_workflow.py start --workspace ../research-work --request -
+```
+
+检查返回的 `ready_for_collection`。仅给题目时，先根据上下文补齐用途、读者、范围、交付形式、深度与证据标准，再开始正式取证。
+
+[九项操作](usage-modes.zh-CN.md#九项-cli-操作) · [研究流程](conduct-research.md)

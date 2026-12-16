@@ -38,15 +38,13 @@ As you draft and revise, cross-check key figures, units, denominators, signs and
 <!-- method:writing-examples -->
 ## Worked Choices in Research Prose
 
-These editorial examples use the [archived Chinese reports](https://github.com/rrrrrredy/research-toolkit/tree/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/). The suggested edits below leave the original manuscripts intact.
+**Match the conclusion to the evidence.** Give the reader a usable answer, identify what the original establishes and mark any inference.
 
-**Keep a section when a calculation changes the answer.** In the [warehouse scenario](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/instant_retail_warehouses_zh/final.md#L289-L303), the new location gets 500 orders a day. Of those, 300 shifted from its neighbour. Network volume rises from 900 to 1,100 while monthly profit after allocations drops from 25,340 yuan to a loss of 65,140 yuan. The calculation answers whether opening the second site helps the network. A line about order growth alone would hide the loss.
+**Keep the basis of comparison.** Give the numerator, denominator, units, period and population. Explain which differences remain comparable.
 
-**Move a fact to the decision it informs.** The [short drama report](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/microdrama_market_zh/final.md#L123-L129) asks whether ending rewards saves more than it costs in lost advertising. End that discussion with repeat visits and net ad contribution for the same cohort. Move the live-action production budget into the discussion of what the platform will commission.
+**Test the conclusion.** Show how the strongest contrary evidence affects the answer and what observation would overturn it.
 
-**Bring the comparison together.** Separate feature descriptions leave readers to compare products themselves. In the [personal agent revision](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/personal_agents_zh/final.md#L51-L58), one travel request puts Qwen, Manus and Gemini side by side. Who can enter the booking account, who can act, and what evidence of payment comes back? The comparison fits within the existing section.
-
-**Put the exception where it changes the decision.** A general warning about variable costs adds little to the [inference budget](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/test_time_compute_zh/final.md#L143). With seven candidates and two retries, the example costs $0.10020. A strict $0.10 cap requires reserving in-flight costs before another attempt. The expected success rate can then change.
+**Keep decisive conditions in the judgment.** Put a condition that changes the decision in the sentence that makes the recommendation. A footnote alone is easy to miss.
 <!-- /method:writing-examples -->
 
 <!-- method:language-style -->

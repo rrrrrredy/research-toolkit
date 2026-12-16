@@ -2,7 +2,26 @@
 
 [English](usage-modes.md) | [简体中文](usage-modes.zh-CN.md)
 
-[版本与兼容性](compatibility.zh-CN.md)说明当前完成契约和旧任务接续。保留历史原件，继续研究时复用已有材料。
+## 从题目开始
+
+只给 Agent 一个方向就能开始。先摸底，找一手来源和反证，再拟定问题与分工。需要补查新证据选 `deep`，只用指定材料写稿或改稿选 `standard`，原稿只读、只收独立意见选 `review_only`。
+
+在工具目录中任选一种终端，替换题目和唯一任务名。工作区放在工具目录外。
+
+POSIX
+
+```sh
+printf '%s\n' '{"task":"study","language":"zh","route":"deep","brief":{"question":"替换为研究题目"}}' | python3 scripts/research_workflow.py start --workspace ../research-work --request -
+```
+
+Windows PowerShell
+
+```powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+'{"task":"study","language":"zh","route":"deep","brief":{"question":"替换为研究题目"}}' | python -X utf8 scripts/research_workflow.py start --workspace ../research-work --request -
+```
+
+检查返回的 `ready_for_collection`。仅给题目时，先根据上下文补齐用途、读者、范围、交付形式、深度与证据标准，再开始正式取证。
 
 **通过仓库链接、文件、附件或粘贴文本使用研究方法。** 按宿主支持的方式选择入口。
 
@@ -19,7 +38,7 @@
 
 ## 九项 CLI 操作
 
-统一入口支持为新建工具管理任务选档。原稿纯审用 `review_only`，限源报告或修订用 `standard`，广泛取证的深度研究用 `deep`。省略 `route` 沿用任务已有流程。[研究入口](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/conduct-research.md)
+沿用首次建档的工作区和任务名。以下 JSON 结构由 Agent 维护。省略 `route` 时沿用完整流程或已存档位。
 
 下表说明[共享 CLI](#只用-skill或使用-cli) 的九个动作。纯 Skill 保留相同研究和独立审阅职责，无需创建这些登记表或回执。
 
@@ -35,6 +54,12 @@
 | `finish` | 完成本地任务：核对当前报告与任务约定的交付要求。 | 纯 Skill 完成独立审阅、审计与验收后交付报告和引用，不要求工具回执。 |
 | `check-reviewer` | 已选择自配后端时，诊断配置与依赖问题。 | Agent 工具的原生子 Agent 无需另查外部服务配置。 |
 
+## 主笔与修订预算
+
+运行 `python3 scripts/research_workflow.py guide --stage draft --role writer --language zh`。只把返回 JSON 的 `.prompt` 字段发给主笔。外层 JSON、`guidance[0].content` 和构造器的 `writing` 已含重复正文。主笔另需本题的证据与分析。
+
+自配模型后端的调用方可显式设 `prompt_reservation="calibrated"`，以校准估算替代默认 `strict` 字节预留。实际输入超过预留会以 `reservation_exceeded` 停止。负责改稿和独立出口核查的 Python 调用方可先用 `reasoning_guard.check_revision_budget()` 检查改稿额度与核查最低输出是否同时够用。它不扣费、不发请求，也不会替宿主安排改稿或增加总预算。
+
 ## 保存研究记录与稿件
 
 可选 `requirements[].unit_ids` 记录要求明确适用的研究单元，例如 `["domestic"]`；未填或 `[]` 表示全局要求，如读者、整体范围和格式。单元编号沿用 `draft.unit_id` 的写法。保留实际指令，不能因某 Agent 负责处理就把全局要求改成局部要求。`work.requirement_ids` 只选择读取的记录，不决定适用范围。
@@ -49,7 +74,7 @@ Agent 使用 `save`提交来源、主张和要求对象。用户描述研究需�
 
 ```json
 {
-  "task": "example",
+  "task": "study",
   "sources": [{"source_id":"S1","title":"来源标题","url":"https://example.org/source","source_type":"primary","read_scope":"relevant_sections","read_evidence":"sources/source.md","locator":"第2–4页，仅读取相关章节"}],
   "claims": [{"claim":"有来源支持的判断","claim_type":"fact","supporting_sources":["S1"]}],
   "requirements": [{"summary":"阅读 S1 相关章节并解释比较结果","status":"pending","reading_requirement":"relevant_sections","required_source_ids":["S1"]}],
@@ -118,36 +143,6 @@ HTML、纯文本和 Markdown 可以将日期独占一行，下一非空行写版
 
 调用不覆盖旧证据、不改变阅读状态、结论或交付记录。有变化时返回 `current_excerpt`，供 Agent 阅读后另存并通过现有 `save` 更新来源；未采纳前再次调用仍会相对旧证据报告变化。网络失败可在恢复访问后重试同一请求。
 
-## 接续已有研究
-
-提供已有报告、相关来源和新的用途即可，复用现有材料和笔记，无须先补建工具台账。支持从零研究，也支持以下两条路径：
-
-```text
-用 Research Toolkit 检查这份报告和相关来源，重点看会改变结论或行动的重要问题。
-保留原稿，定位问题与依据，做必要的最小修订，核对修改并给我变化说明。
-不为文风偏好重写整篇，不把可选建议当成必改。
-```
-
-```text
-在已有研究上加入这些新资料。说明哪些事实已过期、哪些判断需要改变、哪些仍成立。
-保留资料日期与版本，更新受影响的段落、来源和判断，不从头重做未受影响的研究。
-交付更新稿及简短变化说明；重新完成本次改动使之失效的检查。
-```
-
-接续 CLI 管理的已有任务时，先用 `status --task TASK --compact` 读取状态并保留旧稿。沿用来源、主张和要求编号及已有阅读依据；用 `save` 一并更新受影响记录，按已有路径登记稿件，未变记录无需重交。实际核对要求后，将状态和具体依据随相关更新保存。重读变化或有疑问的来源段落，复用仍有效的本地证据，无需再次获取；完成当前完整报告的独立内容审阅、审计和验收，再声明完成。[长报告实际更新案例](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/coding-benchmark-update/README.zh-CN.md)保留复用材料、来源确认的问题和实际修订。
-
-### 内容或资料变化后
-
-以下调用适用于 CLI 管理的任务。
-
-| 变化 | 复用与复验 |
-| --- | --- |
-| 恢复中断任务，输入未变 | 用 `status` 读现有状态，继续未完成工作；有效的已完成评审可复用。 |
-| 报告、需求、已绑定来源／主张改变 | 更新受影响分析。旧检查不代表当前版本通过；以 `revision=true` 对当前输入完成所需评审与交付核对。历史回执保留原样；继续研究采用当前完成契约。 |
-| 来源网页有更新，但本地保存件未变 | 工具不监控远程网页。Agent 读取并保留新版本、说明日期和结论差异后，再按输入变化处理。 |
-
-工具检查声明范围内的版本和记录一致性。研究者和独立审阅者判断来源可信度及引用是否支持正文主张。`check-draft` 的私有聊天引用提示只扫描传入稿件、忽略代码示例，提示不改变 `ok` 或历史收据含义。依据真实来源修复标记出的引用。
-
 ## 可选执行工具
 
 | 入口 | 提供的能力 | 运行条件 |
@@ -194,7 +189,7 @@ HTML、纯文本和 Markdown 可以将日期独占一行，下一非空行写版
 
 直接使用 Codex、Claude Code 等 Agent 工具的子 Agent 能力。`review` 准备任务并绑定完整需求、报告和原始证据。按当前可用名额分批完成独立审阅、审计与就绪判断。作者和统稿 Agent 不承担这些独立任务。原生委派沿用 Agent 工具已有访问权限。
 
-深度档和已有完整流程由三个独立上下文覆盖七项视角，随后完成审计及验收。常规档做一次当前版本的独立核查，纯审交付一份独立意见。[审阅契约](review-completion.zh-CN.md)
+深度档和完整流程默认采用契约 3，三组覆盖七项视角，随后独立审计及验收。显式选择[契约 4](compatibility.zh-CN.md)时，两组覆盖同样七个视角，按风险升级审计，独立验收不变。常规档做一次当前版本的独立核查，纯审交付一份独立意见。[审阅契约](review-completion.zh-CN.md)
 
 通过 `review` 提交每次真实回复与执行记录。就绪评估 Agent 先独立阅读完整报告，再核对审计结果及实际修订。审计可要求对重要未决发现独立补查。对前段研究做局部审阅时，指明对应单元，单独保存该范围的判断。
 
@@ -256,12 +251,7 @@ CLI 和 Python 操作复用已有的操作系统任务锁。同一任务的写�
 
 只用 Skill 时，查看[安装指南](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.zh-CN.md)。Agent 用自己的能力执行研究规范；单独安装指令文件不会自动完成评审。
 
-插件在根目录提供同一套 CLI。下列示例使用 JSON 文件。
-
-```bash
-python3 scripts/research_workflow.py start --workspace /path/to/tasks --request brief.json
-python3 scripts/research_workflow.py review --workspace /path/to/tasks --request review.json
-```
+插件与主仓使用同一 CLI。报告送审前执行 `python3 scripts/research_workflow.py check-draft --enforce --workspace ../research-work --task study`。不带 `--enforce` 时默认只观察。宿主自动完成流程会在送审前拦截硬错。预检通过后仍须独立审阅。传入 `--request -` 时从标准输入读取 JSON。
 
 工作流 CLI 默认输出单行 UTF-8 JSON。加 `--pretty` 可用两空格缩进，错误信息和 `review --scaffold-audit` 同样适用。
 
@@ -409,3 +399,21 @@ Claude Code 与 OpenCode 使用各自配置的工具权限。Toolkit 不另设�
 明确配置的 `generic` HTTP 审阅后端中，`api_key_env` 填环境变量名，不填密钥。`http_timeout_seconds` 默认为 1800 秒的套接字无响应时间，可按端点响应方式配置，不限制研究总时长。`max_response_bytes` 默认为 16 MiB。超时或响应超限会保留任务并报出传输错误，不接受半截结果；旧的研究运行时限字段仍不启用。
 
 离线使用时可从插件根目录打开`references/research-workflow.zh-CN.md`、`references/task-continuity.zh-CN.md`。
+
+## 接续已有研究
+
+接续 CLI 管理的已有任务时，先用 `status --task TASK --view summary` 读取状态并保留旧稿。沿用来源、主张和要求编号及已有阅读依据；用 `save` 一并更新受影响记录，按已有路径登记稿件，未变记录无需重交。实际核对要求后，将状态和具体依据随相关更新保存。重读变化或有疑问的来源段落，复用仍有效的本地证据，无需再次获取；完成当前完整报告的独立内容审阅、审计和验收，再声明完成。保留复用材料、来源确认的问题和实际修订。
+
+### 内容或资料变化后
+
+以下调用适用于 CLI 管理的任务。
+
+| 变化 | 复用与复验 |
+| --- | --- |
+| 恢复中断任务，输入未变 | 用 `status` 读现有状态，继续未完成工作；有效的已完成评审可复用。 |
+| 报告、需求、已绑定来源／主张改变 | 更新受影响分析。旧检查不代表当前版本通过；以 `revision=true` 对当前输入完成所需评审与交付核对。历史回执保留原样；继续研究采用当前完成契约。 |
+| 来源网页有更新，但本地保存件未变 | 工具不监控远程网页。Agent 读取并保留新版本、说明日期和结论差异后，再按输入变化处理。 |
+
+工具检查声明范围内的版本和记录一致性。研究者和独立审阅者判断来源可信度及引用是否支持正文主张。`check-draft` 的私有聊天引用提示只扫描传入稿件、忽略代码示例，提示不改变 `ok` 或历史收据含义。依据真实来源修复标记出的引用。
+
+[版本与兼容性](compatibility.zh-CN.md)说明当前完成契约和旧任务接续。保留历史原件，继续研究时复用已有材料。

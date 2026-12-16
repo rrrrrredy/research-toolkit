@@ -38,15 +38,13 @@
 <!-- method:writing-examples -->
 ## 研究段落的取舍示范
 
-以下取材于[归档中文报告](https://github.com/rrrrrredy/research-toolkit/tree/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/)。调整段落位置的建议是编辑示范，原稿保持原样。
+**结论与证据边界。** 先给读者能据此采取行动的判断，再交代原件能支持到哪一步，哪些仍是推断。
 
-**保留值得单独推演的小节。** [前置仓算例](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/instant_retail_warehouses_zh/final.md#L289-L303)里，新仓一天接到 500 单，其中 300 单从旧仓转来。整个网络日单从 900 增至 1,100，分摊后月利润却从 25,340 元变为亏损 65,140 元。单说新仓卖得好，会把开仓是否划算这个问题答反。这里值得留下完整推导。
+**分子、分母与口径。** 比例保留分子、分母、单位、时段和样本范围。口径不同先解释可比范围。
 
-**把事实放回它能解释的问题里。** [微短剧报告](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/microdrama_market_zh/final.md#L123-L129)讨论红果取消金币，读者要知道省下的奖励能否抵过流失的广告收益。这一节可以收在同批用户的复访和净广告贡献上。紧接着的真人剧扶持预算，移到平台会采购哪些内容时再讲。
+**反证与推翻条件。** 交代最强反证怎样改变判断，指出哪项新观察会推翻结论。
 
-**在同一任务里比较。** 逐家介绍功能，读者还得自己拼出差异。[Personal Agent 修订稿](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/personal_agents_zh/final.md#L51-L58)把同一趟旅行交给千问、Manus 和 Gemini，比较谁能进入账户、能代办到哪一步、付款后拿什么核对。原有小节里就能把差异讲清楚。
-
-**把限定写进判断。** [推理预算算例](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/studies/2026-11-09-long-research/reports/test_time_compute_zh/final.md#L143)中，只说“费用可能波动”没有交代决策后果。生成 7 个候选、工具重试 2 次就要 0.10020 美元。若每题硬上限是 0.10 美元，重试前要先扣除在途费用预留，能完成的候选数和对应成功率都会受影响。
+**把限定写进判断。** 会改变选择的前提与结论放在同一句，不能只留在脚注或文末。
 <!-- /method:writing-examples -->
 
 <!-- method:language-style -->

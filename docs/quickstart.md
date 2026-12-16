@@ -1,6 +1,8 @@
-# Quick install for Research Toolkit
+# Research a new topic
 
 [English](quickstart.md) · [简体中文](quickstart.zh-CN.md)
+
+Give the agent a direction. Scout primary sources and counterevidence before dividing the work. Choose `deep` for a topic or new evidence, `standard` to write or revise from fixed materials, or `review_only` to obtain an independent opinion on a read-only manuscript.
 
 ## Install the Skill
 
@@ -22,4 +24,23 @@
 
 Local commands need only the Python 3.10+ standard library.
 
-After installation, read the [long-report guide](conduct-research.md) or open a [complete research case](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/README.md).
+## Create the local task
+
+From the toolkit directory, choose one shell. Replace the topic and choose a fresh task name. Keep the workspace outside the toolkit.
+
+POSIX
+
+```sh
+printf '%s\n' '{"task":"study","language":"en","route":"deep","brief":{"question":"Replace with your topic"}}' | python3 scripts/research_workflow.py start --workspace ../research-work --request -
+```
+
+Windows PowerShell
+
+```powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+'{"task":"study","language":"en","route":"deep","brief":{"question":"Replace with your topic"}}' | python -X utf8 scripts/research_workflow.py start --workspace ../research-work --request -
+```
+
+Check `ready_for_collection`. With only a topic, use context to fill in the audience, purpose, scope, output, depth and evidence standard before formal collection.
+
+[Nine actions](usage-modes.md#nine-cli-actions) · [Research workflow](conduct-research.md)

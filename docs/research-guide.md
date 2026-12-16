@@ -2,23 +2,32 @@
 
 [Project overview](https://github.com/rrrrrredy/research-toolkit/blob/main/README.md) · [Start research](conduct-research.md) · [Installation and tools](usage-modes.md)
 
-Agents use Research Toolkit for long-form research and writing in English or Chinese across domains. The task defines the reader, purpose and depth; shared methods connect evidence, analysis, writing and independent assessment.
+## Start from a topic
 
-## Example tasks
+Give the agent a direction. Scout primary sources and counterevidence before dividing the work. Choose `deep` for a topic or new evidence, `standard` to write or revise from fixed materials, or `review_only` to obtain an independent opinion on a read-only manuscript.
 
-These are possible requests, not claims that each has been executed:
+From the toolkit directory, choose one shell. Replace the topic and choose a fresh task name. Keep the workspace outside the toolkit.
 
-- **Industry or policy research:** explain a sector's development or a policy's effects, comparing periods, regions and competing explanations.
-- **Scientific literature review:** synthesize studies on a defined question, comparing methods, findings, disagreements and research gaps.
-- **Technical route research:** compare RAG, long context and hybrid routes under stated document, permission and deployment conditions.
-- **Investment research:** explain category timing, defensibility, business model and counter-evidence, separating observed facts from investment assumptions.
-- **Report update:** apply new sources or requirements to a saved report, preserving still-valid reasoning and explaining changed conclusions.
+POSIX
+
+```sh
+printf '%s\n' '{"task":"study","language":"en","route":"deep","brief":{"question":"Replace with your topic"}}' | python3 scripts/research_workflow.py start --workspace ../research-work --request -
+```
+
+Windows PowerShell
+
+```powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+'{"task":"study","language":"en","route":"deep","brief":{"question":"Replace with your topic"}}' | python -X utf8 scripts/research_workflow.py start --workspace ../research-work --request -
+```
+
+Check `ready_for_collection`. With only a topic, use context to fill in the audience, purpose, scope, output, depth and evidence standard before formal collection.
 
 Simple fact queries, routine translation and a wording change often do not need a full research task. Long work benefits from explicit evidence, progressive arguments, substantive collaboration and independent assessment. A shorter deliverable can still require substantial underlying research.
 
 ## One connected research path
 
-The [quick start](conduct-research.md#research-from-scratch) shows the complete path. Four responsibilities organize the existing capabilities; they are not four agents or independent workflows.
+The [quick start](conduct-research.md#start-from-a-topic) shows the complete path. Four responsibilities organize the existing capabilities; they are not four agents or independent workflows.
 
 | Responsibility | What it owns | What the next work receives |
 | --- | --- | --- |
@@ -50,15 +59,31 @@ The same sources serve lead agents, research workers, assembling agents and revi
 
 ## Review and acceptance
 
-Use the pure review route for a supplied manuscript and a single version-bound independent check for a standard report or revision. The review sequence below applies to deep and existing full workflows. [Select a managed route](usage-modes.md#nine-cli-actions)
+Use the pure review route for a supplied manuscript and a single version-bound independent check for a standard report or revision. The following sequence covers the default full workflow. See [Contract 4](compatibility.md) for explicit risk-based audit. [Select a managed route](usage-modes.md#nine-cli-actions)
 
-<!-- current-review -->For deep research and the existing full workflow, three independent non-author review groups cover seven content perspectives.<!-- /current-review -->
+<!-- current-review -->By default, Contract 3 assigns three independent non-author groups to review seven content perspectives in deep research and the full workflow.<!-- /current-review -->
 
 See the [review contract](review-completion.md#conduct-the-independent-work). Add domain specialists as needed. A separate auditor checks substantive reviews, consequential findings and passed-content samples. On the first final check, a separate Agent makes an independent assessment of the current full report before seeing earlier verdicts, then checks the audit and actual corrections. The Agent delivers the report when the final check passes.
 
 The auditor selects samples from the whole actual report and original inputs. Decisive requirements, claims, figures, sources, counter-evidence and consequential decisions are checked fully; other selections have reasons and locations. Problems lead to follow-up on the same source, measure, branch or transformation. This work belongs to audit and acceptance, without another sampling role.
 
 The author may self-edit or explain a disagreement, but cannot replace independent review or close its own required findings. A negative review is retained and used to repair the actual report. Full details belong to the [role methods](https://github.com/rrrrrredy/research-toolkit/blob/main/references/subagents-and-review-loop.md); CLI records are explained in [review completion](review-completion.md).
+
+## What successful output contains
+
+The answer addresses the user's research questions and effective requirements with evidence, explanation, meaningful comparison and appropriately scoped conclusions. It retains necessary conditions, counter-evidence and uncertainty. The report's organization and expression serve its target readers and intended use. Source-processing notes and handoff logs stay in the working material unless the user asks for them.
+
+A source count, a full outline or a passed record check cannot replace the missing explanation in a draft. Existing mechanical tools locate record and version problems; the independent agents read the actual report and evidence. [Delivery checks](delivery-verification.md) explains the tool contract.
+
+## Evaluation evidence
+
+- [Evaluation status](https://github.com/rrrrrredy/research-toolkit-evals) separates actual studies, software checks and unmeasured effects. Earlier studies retain their own protocols, not the current default research contract.
+
+For a quality-improvement claim, identify the compared report versions and source-checked findings; retain the originals, failed attempts and revisions.
+
+## Repository and maintenance
+
+Start at [SKILL.md](../SKILL.md). See the [contribution guide](../CONTRIBUTING.md) for source layout and checks, and the [evidence index](https://github.com/rrrrrredy/research-toolkit-evals) for reports and past experiments.
 
 ## Task records and continuation
 
@@ -67,22 +92,3 @@ Skill-only work retains useful original requirements, sources, analysis, drafts 
 Tool-managed work uses the existing source/claim records, task specification, requirement log, saved artifacts and review log. `status` supplies shared work inputs; `save` retains results and dependencies; `review` connects the agent tool's independent assignments; `finish` writes the delivery receipt after current acceptance. The [usage guide](usage-modes.md) owns the concrete fields and calls.
 
 Satisfied requirements remain visible when they still apply to later edits. A new instruction changes affected requirements and work, not unrelated original objectives. Old artifacts and receipts retain their original versions; continuation develops a new current result.
-
-## What successful output contains
-
-The answer addresses the user's research questions and effective requirements with evidence, explanation, meaningful comparison and appropriately scoped conclusions. It retains necessary conditions, counter-evidence and uncertainty. The report's organization and expression serve its target readers and intended use. Source-processing notes and handoff logs stay in the working material unless the user asks for them.
-
-A source count, a full outline or a passed record check cannot replace the missing explanation in a draft. Existing mechanical tools locate record and version problems; the independent agents read the actual report and evidence. [Delivery checks](delivery-verification.md) explains the tool contract.
-
-## Reports and retained evidence
-
-- [APIs or browsers](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/api-or-browser/report.md), with [first draft, sources and review decisions](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/api-or-browser/README.md).
-- [Domestic office-agent report](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/report.zh-CN.md), with its [source and revision archive](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/office-agents/README.md).
-- [Research update case](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/coding-benchmark-update/README.md), retaining the older report and actual changed evidence.
-- [Evaluation status](https://github.com/rrrrrredy/research-toolkit-evals) separates actual studies, software checks and unmeasured effects. Earlier studies retain their own protocols, not the current default research contract.
-
-For a quality-improvement claim, identify the compared report versions and source-checked findings; retain the originals, failed attempts and revisions.
-
-## Repository and maintenance
-
-Start at [SKILL.md](../SKILL.md). See the [contribution guide](../CONTRIBUTING.md) for source layout and checks, and the [evidence index](https://github.com/rrrrrredy/research-toolkit-evals) for reports and past experiments.

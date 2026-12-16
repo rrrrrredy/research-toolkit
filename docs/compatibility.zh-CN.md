@@ -2,13 +2,13 @@
 
 [English](compatibility.md) | [简体中文](compatibility.zh-CN.md)
 
-## 升级至 v4 开发版
+## 安装或升级正式版
 
-使用 Skill、插件或 CLI。保留独立的任务目录，清理宿主中指向旧版服务和记录脚本的注册项，再将完整软件包安装到新目录。原工具调用改用同名 CLI 动作，例如 `python scripts/research_workflow.py status --workspace WORKSPACE --task TASK`。旧任务的审阅契约 1、2、3 均可续做。软件主版本 4 的新完整报告仍采用审阅契约 3，交付回执仍为 `schema_version: 1`。
+使用 Skill、插件或 CLI。保留独立的任务目录，清理宿主中指向旧版服务和记录脚本的注册项，再将完整软件包安装到新目录。原工具调用改用同名 CLI 动作，例如 `python scripts/research_workflow.py status --workspace WORKSPACE --task TASK`。旧任务的审阅契约 1、2、3、4 均可续做。软件主版本 4 的新完整报告默认采用审阅契约 3，交付回执仍为 `schema_version: 1`。
 
 ## 当前审阅契约
 
-已有完整流程及显式 `deep` 的新建报告使用审阅契约 3。显式 `standard` 和 `review_only` 使用各自的独立出口。省略 `route` 延续当前流程或已保存档位，已存计划继续按原有指派和完成规则验收。在途工作若需换档，使用新任务引用原件。
+从题目起步或须补查证据时选 `deep`。完整流程默认采用契约 3，三组非作者审阅后另有独立审计和验收。限定范围的开放研究或有成本约束的完整研究，可在新建任务时显式传入 `"review_contract": 4`。两组仍覆盖全部七个内容视角，按风险升级审计，独立验收和证据标准不变。限源撰稿 `standard` 与只审原稿 `review_only` 保留各自独立出口。已存任务沿用原分工与完成规则，换档请新建任务。
 
 ## v2 完成契约
 

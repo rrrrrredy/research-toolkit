@@ -14,7 +14,7 @@ Give your agent [SKILL.md](../SKILL.md) and the relevant files in `references/`,
 
 Paste text or upload attachments if the tool cannot open files. Search, file access and independent contexts depend on the host. If an independent check is unavailable, identify the missing work and preserve the draft and findings.
 
-<!-- current-review -->For deep research and the existing full workflow, three independent non-author review groups cover seven content perspectives.<!-- /current-review -->
+<!-- current-review -->By default, Contract 3 assigns three independent non-author groups to review seven content perspectives in deep research and the full workflow.<!-- /current-review -->
 
 ## Install for repeated use
 

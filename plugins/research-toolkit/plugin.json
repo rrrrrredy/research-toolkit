@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "research-toolkit",
-  "version": "4.2.1",
-  "description": "Complete research methods for in-depth analysis, long-form reports and revisions.",
+  "version": "4.3.0",
+  "description": "Start from a topic or raw materials, check primary sources and produce a traceable report with independent review.",
   "author": {
     "name": "rrrrrredy"
   },
@@ -13,12 +13,12 @@
     "com.openai": {
       "interface": {
         "displayName": "Research Toolkit",
-        "shortDescription": "Research, sources and updates",
-        "longDescription": "Understand the research request, develop source-backed comparisons and explanations, and deliver well-reasoned reports. Load complete methods as needed and preserve useful work across revisions.",
+        "shortDescription": "Research a topic and verify the report",
+        "longDescription": "Start from a topic or raw materials. Find primary sources, test competing explanations and check calculations. Get an independently reviewed report or a separate opinion on your draft.",
         "developerName": "rrrrrredy",
         "category": "Productivity",
         "capabilities": [],
-        "defaultPrompt": "Use Research Toolkit to research or revise this topic. Establish the requirements from context, use the complete methods as needed, and deliver a fully developed report with usable citations."
+        "defaultPrompt": "Start from my topic or raw materials. Check original evidence and figures, document gaps and obtain independent review before delivering the report."
       }
     }
   }

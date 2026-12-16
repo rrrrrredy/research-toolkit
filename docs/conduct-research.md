@@ -2,34 +2,30 @@
 
 [Research Toolkit](https://github.com/rrrrrredy/research-toolkit/blob/main/README.md)
 
-Use one entry for long-form research and writing in English or Chinese across domains, including substantial revisions and continuing updates. Agents load methods for the current work; Toolkit connects requirements, sources, analysis, writing and independent assessment. Use the local CLI when a terminal is available.
+## Start from a topic
 
-## 1. Copy the request and begin
+Give the agent a direction. Scout primary sources and counterevidence before dividing the work. Choose `deep` for a topic or new evidence, `standard` to write or revise from fixed materials, or `review_only` to obtain an independent opinion on a read-only manuscript.
 
-Describe the question, audience, intended use, available material and explicit constraints. The agents organize the work; users do not need to schedule its steps.
+From the toolkit directory, choose one shell. Replace the topic and choose a fresh task name. Keep the workspace outside the toolkit.
 
-```text
-Use Research Toolkit. Read SKILL.md:
-https://github.com/rrrrrredy/research-toolkit
+POSIX
 
-Write an English decision report for the product and technical leads
-of an enterprise knowledge assistant: when should they choose RAG,
-long context, or a hybrid?
-Cover document updates, permissions, citation location, answer quality,
-latency and cost. Read original papers and technical documentation
-available as of execution, recording the information cutoff.
-Treat unspecified organization size, budget and deployment requirements
-as assumptions to verify, and make conditional recommendations.
-Deliver final.md with 3000–4000 whitespace-delimited words across the
-whole file, including headings, Markdown, citations and references.
-
-Explain route differences and selection reasons, with concrete
-recommendations and first steps. Cite source titles and URLs.
+```sh
+printf '%s\n' '{"task":"study","language":"en","route":"deep","brief":{"question":"Replace with your topic"}}' | python3 scripts/research_workflow.py start --workspace ../research-work --request -
 ```
 
-The word range belongs to this example, not every research task. Use existing context to infer the purpose and ask only about consequential gaps. If GitHub is unavailable, provide `SKILL.md` and its references from a [downloaded copy](https://github.com/rrrrrredy/research-toolkit/archive/refs/heads/main.zip).
+Windows PowerShell
 
-## 2. Use your existing agent
+```powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+'{"task":"study","language":"en","route":"deep","brief":{"question":"Replace with your topic"}}' | python -X utf8 scripts/research_workflow.py start --workspace ../research-work --request -
+```
+
+Check `ready_for_collection`. With only a topic, use context to fill in the audience, purpose, scope, output, depth and evidence standard before formal collection.
+
+[Start request template](../examples/full/start.en.json) · [中文模板](../examples/full/start.zh.json). Adapt the fields to the question before use.
+
+## Choose an entry
 
 Choose the [entry](https://github.com/rrrrrredy/research-toolkit/blob/main/README.md#usage) your agent tool supports:
 
@@ -40,6 +36,10 @@ Choose the [entry](https://github.com/rrrrrredy/research-toolkit/blob/main/READM
 Codex, Claude Code and other capable agent tools run their own research and review agents. No separate API setup is needed for these native tasks. The same model can serve different independent contexts. [Agent tool setup](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.md) explains installation; [review completion](review-completion.md) explains native assignments and retained responses.
 
 ### Research from scratch
+
+This sequence describes the default Contract 3. With explicit [Contract 4](compatibility.md), two groups cover the same seven perspectives, audit depends on risk and independent acceptance remains mandatory.
+
+Before `review`, run `check-draft --enforce` on the saved report. Fix hard mechanical errors and check again. A passing preflight cannot replace independent content review.
 
 | Work | What the agents do | With CLI task management |
 | --- | --- | --- |
@@ -53,9 +53,11 @@ Codex, Claude Code and other capable agent tools run their own research and revi
 
 Skill-only work follows the middle column using the agent tool's files, conversation and source material; it has the same independent content responsibilities without reproducing the tools' record formats.
 
-For the knowledge-assistant question, research can be split among document updates and permissions, route-quality comparisons, and the calculation of a stated workload. The outline preserves every requested dimension; a separate assembling agent connects these results into a decision. Early review examines the comparison's assumptions and calculation method before later conclusions depend on them. Final whole-report reviewers see the assembled argument, not just branch summaries.
+## Deliver the complete work
 
-If the user adds “private deployment is required,” retain the original permission, quality and cost questions. Send the effective change to affected work, revise its analysis and then the main report. A satisfied requirement remains active when it still constrains the answer. Previously completed reading is reused, with original text available for changed or disputed points.
+Return the requested report with usable citations and, for revisions, a short change note. Keep raw research, review and execution records available for continuation; they need not occupy the reader-facing article. The report should contain the analysis, comparisons and conditions the task requires.
+
+Tool-managed work uses `finish` after independent acceptance of the current version. It writes the delivery receipt; agents do not prepare a duplicate receipt by hand.
 
 ### Revise or update a report
 
@@ -63,23 +65,4 @@ If the user adds “private deployment is required,” retain the original permi
 2. Read the current requirements, report and affected sources. Preserve still-valid explanations and change the claims, conditions or recommendations affected by the new evidence.
 3. Retain the original and hand revised analysis to the main-draft owner. Complete current-version content review, independent audit and final acceptance, then deliver the complete report and a short change note.
 
-Managed tasks resume with `status`, without another `start` or reconstructing unaffected records. A 1.x completion receipt remains historical; continued work adopts the current completion contract while reusing its materials. See [continuation calls](usage-modes.md#continue-existing-research), [compatibility](compatibility.md) and the [retained update case](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/coding-benchmark-update/README.md).
-
-## 3. Deliver the complete work
-
-Return the requested report with usable citations and, for revisions, a short change note. Keep raw research, review and execution records available for continuation; they need not occupy the reader-facing article. The report should contain the analysis, comparisons and conditions the task requires.
-
-Tool-managed work uses `finish` after independent acceptance of the current version. It writes the delivery receipt; agents do not prepare a duplicate receipt by hand. Optional `check-draft` helps inspect mechanical draft issues, but is not content review.
-
-<details>
-<summary>Optional: create a local task with the CLI</summary>
-
-From the repository root, use Python 3.10+:
-
-```bash
-python3 scripts/research_workflow.py start --workspace ../research-work --request examples/full/start.en.json
-```
-
-This creates `../research-work/knowledge-assistant-en`. The directory name is retained for existing links; it uses the unified entry. Edit the example's `brief` for a different question. Existing tasks resume through `status`. Record an explicit word range through `save.requirements` only when the task has one; the [saving guide](usage-modes.md#save-research-records-and-drafts) shows the fields. [Native review requests](usage-modes.md#reuse-task-files-and-retain-a-review-packet) retain the actual original responses.
-
-</details>
+After interruption, run `status --view summary` on the same task. See [continuation](usage-modes.md#continue-existing-research) and [compatibility](compatibility.md).

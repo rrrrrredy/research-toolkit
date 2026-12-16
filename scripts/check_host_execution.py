@@ -297,6 +297,7 @@ def check_completion(workspace):
                 result = host.complete(domains=["inventory"], writer_handoff_from=origin)
                 require(result["status"] == "completed" and result["completed"] and result["delivery_check"]["ok"], result)
                 require(result["recorded_requirements"] == ["R1", "R2"] and result["check_draft"]["ok"], result)
+                require(result["check_draft"]["preflight"]["mode"] == "enforce", result)
                 require(peak == 2 and sum(e["outcome"] == "started" for e in host.results) > 2,
                         "Active turn limit was not exercised.")
             require(Path(result["artifact"]).samefile(root / "report.md") and Path(result["receipt"]).samefile(receipt), result)
@@ -361,6 +362,19 @@ def check_completion(workspace):
 
 def check_routed_completion(workspace):
     from check_research_workflow import BRIEF
+    for route in ("deep", "standard"):
+        task = route + "-tier-a"
+        workflow.start(workspace, task, BRIEF, route=route)
+        saved = workflow.save_records(workspace, task, draft={"path": "final.md", "host_task": "author",
+                                      "main": True, "complete": True, "content": "# Findings\n\n**14 + 28 = 72**\n"})
+        require(saved["ok"], saved)
+        require(workflow.check_draft(workspace, task)["preflight"]["mode"] == "observe", route)
+        with (patch.object(agent_session, "executable_for", return_value=command("codex", "complete")),
+              research_host.ResearchHost(workspace, task, host="codex") as executor):
+            status = executor.complete()
+            require(status["reason"] == "draft_checks_failed" and status["check_draft"]["preflight"]["blocked"], status)
+            require(not executor.active and not executor.reviews and not executor.pending_reviews, status)
+            require(not (workspace / task / "state/final_delivery.json").exists(), status)
     topic = "standard-host"
     started = workflow.start(workspace, topic, BRIEF, route="standard")
     root = Path(started["task_directory"])

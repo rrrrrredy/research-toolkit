@@ -2,14 +2,12 @@
 
 [English](research-workflow.md) | [简体中文](research-workflow.zh-CN.md)
 
-Use this file when planning, writing or restarting long-form research in English or Chinese across fields.
-
-For continuation, use [task continuity](task-continuity.md). The [state reference](#3-state-system) documents CLI-managed records; Skill-only research does not require those files.
+Start with the question. Choose methods for the current stage.
 
 <!-- method:brief -->
 ## 1. Research Brief Gate
 
-For a new managed task, select `review_only` for a supplied manuscript, `standard` for a bounded report or revision, or `deep` for extensive research. Standard records the question, requested output and authorized task-relative sources, then saves the first formal draft. Pure review can go straight to its independent assignment. The staged prerequisites, registries and dependencies below apply to deep and existing full workflows.
+Choose `deep` for a topic or fresh evidence, `standard` for writing from fixed inputs, or `review_only` for an opinion on an unchanged manuscript. Standard records the question, requested output and authorized task-relative sources, then saves the first formal draft. Pure review can go straight to its independent assignment. The staged prerequisites, registries and dependencies below apply to deep and existing full workflows.
 
 Before collecting sources, use the conversation and materials to propose what the research will cover, which questions it will answer, and what the user will receive. Explain coverage with actual subjects and outcomes with concrete comparisons, explanations and evidence. The agent assembles this plan and owns execution; the user supplies decisions that depend on their needs.
 
@@ -25,7 +23,7 @@ Establish the following from context; this is an internal planning checklist, no
 
 Ask only about consequential choices that cannot be inferred. Name the actual alternatives and explain how they change the result; do not ask users to define scope or choose a depth label. Consolidate necessary questions and do not repeat answered ones. If the context is sufficient, state the proposed coverage and proceed without an extra confirmation. Keep user requirements and agent-proposed defaults distinct. An unanswered critical choice keeps dependent work pending; continue unaffected work and keep reasonable non-critical defaults with the existing brief or notes.
 
-For example, a domestic and overseas Personal Agent study may need to explain competitive differences and adoption conditions for an industry reader, or choose a product within a buyer's usage and deployment constraints. When context establishes the purpose, propose the research focus from it. Ask about intended use only when that distinction would change the result and context does not resolve it. Turning “understand the competitive landscape” into “select the best product” changes the assignment. See the [whole-report example](#example-organizing-the-eight-company-study-into-an-argument) for how requirements affect source selection and report organization.
+Let the intended use guide the analysis. Explaining differences does not authorize choosing a winner.
 <!-- /method:brief -->
 
 <!-- method:spec -->
@@ -124,33 +122,7 @@ Explain uneven evidence coverage and its conditions without forcing symmetry. Ne
 ## 7. Depth Planning
 
 Give space to the reasoning the reader needs. Explain how the evidence changes the answer, including decisive calculations, competing explanations and limits. Let the difficulty and importance of the question determine how far to go.
-
-For a complete example of developing an argument from source material, see the [serving study](research-workflow.md#example-from-a-serving-question-to-a-written-argument).
 <!-- /method:depth -->
-
-### Example: From a Serving Question to a Written Argument
-
-This example reuses material already obtained for the [eight-company pipeline study](https://github.com/rrrrrredy/research-toolkit/tree/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete) to develop one of its questions. [Finding F02 in its first review](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/reviews/01-review.json) identified the gap: mentioning containers, trajectories and deployment configuration did not adequately explain how serving changes for agent tasks.
-
-**User question, paraphrased from the original task:** How does the emphasis of serving change with agents? How do specific company designs illustrate those changes and their trade-offs?
-
-**Available evidence for the answer:**
-
-| Specific fact or source claim | Role in answering the question |
-| --- | --- |
-| [Gemini 2.5 technical report, §2.5](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s03) describes additional inference computation and a configurable thinking budget, and reports the relationship between budget and task performance. | Explains the trade-off between answer quality and inference computation within a model call. |
-| [Seed2.0 model card, §§1–2](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s07) positions different model sizes for complex reasoning, general applications, or workloads requiring high throughput and low latency. | Supports comparing a design that matches model size to workload; official positioning is not a measured ranking across companies. |
-| [May 2025 Codex system card, first page](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s01) describes isolated containers with repository code and development dependencies, file edits, command execution and result delivery. | Shows that a complete task includes execution beyond model generation; it does not describe every current Codex deployment. |
-
-**Developing the argument:** The first two sources support comparing computation choices within model calls; the third supplies a concrete example of task execution. The synthesis explains why complete-task quality, time and cost also matter for these documented designs. A cross-company performance estimate would require common task measurements; claims about tools or state management in earlier systems would require those systems' historical records.
-
-**Example passage for the report:**
-
-> Serving involves trade-offs within model calls and across complete tasks. Gemini 2.5's thinking budget adjusts the inference computation spent on an answer; Seed2.0 offers different model sizes for capability, speed and throughput needs. One adjusts thinking effort, while the other selects the model that will handle the workload. These are distinct ways to adjust a system. Comparing options therefore requires more than naming the model: it also requires explaining the chosen thinking budget or model size in relation to the task's capability needs. [Gemini technical report](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s03); [Seed model card](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s07)
->
-> In May 2025, Codex ran coding tasks in containers configured with repository code and dependencies, where the model edited files, executed commands and delivered results. For such tasks, I argue that serving analysis should cover the inference, environment preparation and tool execution needed to finish the task. If extra correction work consumes the time saved in generation, it offsets that saving; when tool waits dominate, compare changes to tool execution as well as model inference. These are analytical conditions for comparing designs. The system card supplies the execution description; an overall ranking requires complete-task time and cost measurements at the required quality. [Codex system card](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s01)
-
-The example retains specific designs, explains how they change what is being compared, and develops a conditional judgment. An actual report should develop its own questions from its own evidence, rather than copy the serving conclusion or paragraph arrangement.
 
 ## 8. Staged Execution
 
@@ -166,28 +138,8 @@ One writer reads the relevant originals and full contributions, resolves conflic
 A section earns its place when it answers a question worth exploring on its own. Fold a lone fact into the argument it supports. Where several teams studied the same decision, give the reader the comparison, including the detail that changes it. Preserve calculations, counterexamples and limits that affect the conclusion.
 
 Read the finished report as a whole. Connect reasoning that spans sections, cut repeated introductions and keep the scope, comparisons and citation format the user requested.
-
-For multi-turn revisions and stale projects, follow [task continuity](task-continuity.md), reusing this task’s specification, requirements and state without a second tracker.
 <!-- /method:assembly -->
 
-### Example: Organizing the Eight-Company Study into an Argument
+## After an interruption or requested update
 
-This explanation reuses the [archived pipeline study](https://github.com/rrrrrredy/research-toolkit/tree/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete); it is not new research or a new effect comparison. Paraphrasing the task and its review records: how do data, training, infrastructure, evaluation and organization work together in eight model companies, and what changes with agents? The answer needs both coverage of the companies and their differences.
-
-The [original draft](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/versions/01-report.zh-CN.md) already had a pipeline overview, an eight-company comparison, data and annotation, training/infrastructure/evaluation, and harness/coding-agent sections. [Findings F01–F03 of the first review](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/reviews/01-review.json) still identified omitted organizational responsibilities available in the sources, an undeveloped explanation of serving changes, and task-process narration in the body. The [revision](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/report.zh-CN.md) kept the main structure and developed those answers. Having the sections did not solve the problem, and repairing it did not require a new table of contents.
-
-| Existing part | Role in the report's argument and location of the repair |
-| --- | --- |
-| Pipeline overview | Explains dependencies among data, training, evaluation and deployment as shared background for company differences; technical functions do not automatically imply separate departments. |
-| Eight-company comparison | Retains all eight companies and their release nodes; adds existing evidence such as Google's internal evaluation responsibilities outside the development team and Kimi's data-team work on instructions and criteria, making organization and division of work concrete. |
-| Data and annotation; training, infrastructure and evaluation | Moves from company facts to handoffs and collaboration: how task criteria inform training feedback and how release evaluations inform decisions. Engineering recommendations remain distinct from disclosed organizational facts. |
-| Harness and coding agents | Explains why stateful execution extends the analysis to environments and complete tasks; the revision adds serving trade-offs involving thinking budgets, tool waits and total task cost, building on the preceding training and delivery questions. |
-| Core points and uncertainty | Answers what differentiates the companies and which organizational arrangements may be useful, retaining historical dates and undisclosed matters; it does not present the recommendations as a system shared by all eight companies. |
-
-For example, a company passage about Kimi's task criteria can lead into cross-company analysis of evaluation. The two paragraphs below are a teaching transition based on the archived report and [sources S02 and S05](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md). They do not replace the historical report:
-
-> Kimi K2's data team writes complex conditional instructions and task criteria; training combines verifiable feedback with model evaluation. Data work therefore extends to deciding which behavior is worth learning: task definitions and judgments of outcomes affect which trajectories enter training. [Kimi material](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s05)
->
-> Those criteria address training feedback. Release evaluation also has to establish whether a product can be delivered. Claude 4's disclosed release process explains how evaluation findings enter release responsibility and decisions. Read together, these materials distinguish feedback used for learning from evidence used for release decisions; they do not establish that the two companies have the same internal division of work. For organizational design, the implication is to specify who uses evaluation results and which decisions those results inform. [Claude material](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/evals/repairs/2026-10-13-pipeline-complete/sources.md#s02)
-
-The first passage supplies a named mechanism; the next uses another source to explain a difference in function and develop a recommendation. Build such relationships around the actual research question rather than copying these company pairings or section order.
+For continuation, use [task continuity](task-continuity.md). The [state reference](#3-state-system) documents CLI-managed records; Skill-only research does not require those files.

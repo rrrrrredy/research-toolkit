@@ -2,6 +2,13 @@
 
 Releases are grouped by tag. A -dev heading describes unpublished work.
 
+## v4.3.0 — 2026-12-16
+
+- Start research with a topic, write from fixed materials or request an independent opinion. The bilingual Skill now guides agents through five steps and a runnable stdin request.
+- Keep historical case reports out of active instructions and check for returning archive links. Load recovery guidance only when needed.
+- Enforce mechanical checks before host-managed report review, clarify command audit hints and isolate offline controls from the manual smoke entry.
+- Preserve the default Contract 3, opt-in Contract 4, historical assignments and saved delivery records. [Release notes](docs/releases/v4.3.0.md)
+
 ## v4.2.1 — 2026-12-16
 
 - Revalidate saved Contract 4 plans with their original rules. Check unfinished work with current rules before delivery and preserve completed receipts.

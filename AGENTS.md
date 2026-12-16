@@ -1,5 +1,7 @@
 # Working on Research Toolkit
 
+**Running research?** Start with [SKILL.md](SKILL.md) or [中文版](SKILL.zh-CN.md). **Developing or testing the toolkit?** Follow the contribution and verification rules below.
+
 Start with [CONTRIBUTING](CONTRIBUTING.md) and [REVIEW](REVIEW.md). For changes to research behavior, read [SKILL.md](SKILL.md) and the relevant method under `references/`.
 
 - Edit the source. The CLI and plugin share `scripts/research_workflow.py`. Review assignments are bound to manuscripts in `scripts/host_review.py`.

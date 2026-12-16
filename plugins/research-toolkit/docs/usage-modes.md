@@ -2,7 +2,26 @@
 
 [English](usage-modes.md) | [简体中文](usage-modes.zh-CN.md)
 
-The [compatibility policy](compatibility.md) explains the current completion contract and continuation of older tasks. Preserve original records and reuse the existing materials.
+## Start from a topic
+
+Give the agent a direction. Scout primary sources and counterevidence before dividing the work. Choose `deep` for a topic or new evidence, `standard` to write or revise from fixed materials, or `review_only` to obtain an independent opinion on a read-only manuscript.
+
+From the toolkit directory, choose one shell. Replace the topic and choose a fresh task name. Keep the workspace outside the toolkit.
+
+POSIX
+
+```sh
+printf '%s\n' '{"task":"study","language":"en","route":"deep","brief":{"question":"Replace with your topic"}}' | python3 scripts/research_workflow.py start --workspace ../research-work --request -
+```
+
+Windows PowerShell
+
+```powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+'{"task":"study","language":"en","route":"deep","brief":{"question":"Replace with your topic"}}' | python -X utf8 scripts/research_workflow.py start --workspace ../research-work --request -
+```
+
+Check `ready_for_collection`. With only a topic, use context to fill in the audience, purpose, scope, output, depth and evidence standard before formal collection.
 
 **Use the research methods through a repository link, files, attachments, or pasted text.** Choose the input method your agent supports.
 
@@ -19,7 +38,7 @@ Reading the methods needs no installation. With terminal access, use the local P
 
 ## Nine CLI actions
 
-Use the shared research entry and choose a route for new managed work. Use `review_only` for a supplied manuscript when only independent findings are requested, `standard` for a bounded report or revision, and `deep` for extensive research. Omit `route` to continue the task's existing workflow. [Research entry](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/conduct-research.md)
+Keep the same workspace and task name. The agent maintains the records below. Omitting `route` preserves the full workflow or the saved route.
 
 The table describes the nine actions of the [shared CLI](#skill-only-and-cli-fallback). Skill-only use keeps the same research and independent assessment responsibilities without creating these registries or receipts.
 
@@ -35,6 +54,12 @@ The table describes the nine actions of the [shared CLI](#skill-only-and-cli-fal
 | `finish` | Complete a managed task by checking the current report and its delivery requirements. | For Skill-only use, complete independent review, audit and acceptance and deliver the requested report and citations; no tool receipt is required. |
 | `check-reviewer` | Diagnose configuration and dependencies for an explicitly selected external backend. | Native subagents need no external service configuration check. |
 
+## Writer instructions and revision budget
+
+Run `python3 scripts/research_workflow.py guide --stage draft --role writer`. Send only the returned JSON field `.prompt` to the writer. The envelope, `guidance[0].content` and the builder's `writing` field duplicate the same prose. Supply the study's evidence and analysis separately.
+
+Callers using a configured model backend can select `prompt_reservation="calibrated"` instead of the default `strict` byte reservation. Excess reported input stops the call sequence with `reservation_exceeded`. Python callers managing both revision and independent exit review can use `reasoning_guard.check_revision_budget()` to check that the rewrite and minimum review output fit together. It spends nothing, schedules no revision and grants no extra budget.
+
 ## Save research records and drafts
 
 Optional `requirements[].unit_ids` records an explicit assignment to research units, for example `["domestic"]`; omit it or use `[]` for global requirements such as audience, overall scope and format. Unit IDs follow the same format as `draft.unit_id`. Preserve the actual instruction; do not turn a global requirement into a local one merely because one agent handles it. `work.requirement_ids` selects records to read, not their applicability.
@@ -49,7 +74,7 @@ Example request for the agent, after saving the source text in the task director
 
 ```json
 {
-  "task": "example",
+  "task": "study",
   "sources": [{"source_id":"S1","title":"Source title","url":"https://example.org/source","source_type":"primary","read_scope":"relevant_sections","read_evidence":"sources/source.md","locator":"pp. 2-4; relevant sections only"}],
   "claims": [{"claim":"The source-backed finding","claim_type":"fact","supporting_sources":["S1"]}],
   "requirements": [{"summary":"Read the relevant sections of S1 and explain the comparison","status":"pending","reading_requirement":"relevant_sections","required_source_ids":["S1"]}],
@@ -118,39 +143,6 @@ Release-log requests normalize the hostname and require every resolved address t
 
 The call does not overwrite evidence or change reading status, conclusions or delivery records. Changed results include `current_excerpt` for the agent to read, save separately and register through the existing `save` flow. Until adopted, another call still compares against the old evidence. Retry the same request after resolving a network failure.
 
-## Continue existing research
-
-Provide the report, relevant sources and intended use. Reuse existing material and notes without first reconstructing a tool ledger. Starting from a question remains supported. Two adjacent requests are:
-
-```text
-Use Research Toolkit to check this report against the related sources,
-focusing on important problems that change a conclusion or action.
-Preserve the original, locate each issue and its evidence, make the necessary
-minimal revision, check the result, and return a short change note.
-Do not rewrite for optional style preferences.
-```
-
-```text
-Update this research with the new material. Explain which facts are outdated,
-which judgments change and which still hold. Preserve source dates and versions.
-Update affected passages, sources and claims; reuse unaffected research.
-Deliver the revised report and change note, refreshing checks invalidated by the changes.
-```
-
-When continuing a CLI-managed task, start with `status --task TASK --compact` and preserve the previous report. Keep existing source, claim and requirement IDs and their reading evidence. Use `save` to update only affected records together, registering the saved draft by its existing path; unchanged records need no resubmission. After actually checking a requirement, save its status and concrete evidence with the relevant update. Recheck changed or questioned source sections; reuse still-valid local evidence without fetching it again. Complete the current report’s independent content reviews, audit and acceptance before claiming completion. See the [executed long-report update](https://github.com/rrrrrredy/research-toolkit/blob/b88f513860b339c596ca1dafa0b3fe3917a6aa3e/docs/case-study/coding-benchmark-update/README.md) for preserved materials, source-confirmed changes and revisions.
-
-### When content or sources change
-
-The following calls apply to CLI-managed tasks.
-
-| Change | Reuse and recheck |
-| --- | --- |
-| Resume interrupted work with unchanged inputs | Read `status` and continue unfinished work; completed valid reviews can be reused. |
-| Report, requirements, bound sources or claims change | Update affected analysis. Earlier checks do not approve the current version; use `revision=true` for required reviews and delivery checks of current inputs. Historical receipts remain unchanged; continued work uses the current completion contract. |
-| A source webpage changes but the saved text does not | Tools do not monitor remote pages. The agent reads and retains the new version, explains its date and effect, then handles it as changed input. |
-
-The tools check version and record consistency within the declared scope. Researchers and independent reviewers assess source credibility and whether citations support the report's claims. The private-chat-citation advisory in `check-draft` scans only the supplied report and ignores code examples; it changes neither `ok` nor historical receipt meanings. Repair flagged citations using the actual sources.
-
 ## Optional workflow tools
 
 | Entry | Capabilities | Requirements |
@@ -195,7 +187,7 @@ Reviews retain the full task, report and relevant source files, not just URLs. N
 
 Use the subagent capability already present in Codex, Claude Code or the chosen agent tool. `review` prepares assignments and binds the complete task, report and original evidence. Run independent review, audit and readiness assessment in stages that fit the available slots. The author and assembling agents stay outside these independent contexts. Native delegation uses the agent tool's existing access.
 
-Deep and existing full-workflow reports use three independent contexts covering seven perspectives, followed by audit and acceptance. Standard has one independent current-version check. Pure review uses one independent opinion. [Review contract](review-completion.md)
+Contract 3, the default for deep and full reports, uses three independent groups across seven perspectives, followed by audit and blind acceptance. Explicit [Contract 4](compatibility.md) uses two groups across all seven perspectives, risk-based audit and independent acceptance. Standard has one independent current-version check. Pure review uses one independent opinion. [Review contract](review-completion.md)
 
 Submit each actual response and execution record through `review`. The readiness agent first examines the complete report independently of the other findings and then reconciles with the audit and actual fixes. The audit may call for fresh verification of consequential unresolved findings. For an early review, identify its research unit and keep that evidence separate from whole-report assessment.
 
@@ -257,12 +249,7 @@ Instruction snapshots, original input files and input versions remain available 
 
 For Skill-only use, follow the [installation guide](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.md). The agent carries out the methods with its own capabilities; installing instructions alone does not automatically run reviews.
 
-The plugin includes the same CLI. These examples use JSON files.
-
-```bash
-python3 scripts/research_workflow.py start --workspace /path/to/tasks --request brief.json
-python3 scripts/research_workflow.py review --workspace /path/to/tasks --request review.json
-```
+The plugin uses the same CLI. Before submitting a report for review, run `python3 scripts/research_workflow.py check-draft --enforce --workspace ../research-work --task study`. Without `--enforce`, observation is the default. Host-managed completion enforces hard findings before review. A clean scan still needs independent review. Pass JSON on standard input with `--request -`.
 
 The workflow CLI prints single-line UTF-8 JSON by default. Add `--pretty` for two-space indentation, including errors and `review --scaffold-audit`.
 
@@ -410,3 +397,21 @@ Claude Code and OpenCode use their configured tool permissions. Toolkit adds no 
 For explicitly configured `generic` HTTP reviewers, `api_key_env` is an environment variable name, not a key value. `http_timeout_seconds` defaults to 1800 seconds of socket inactivity; it is configurable for the endpoint’s response behavior, not a research duration limit. `max_response_bytes` defaults to 16 MiB. Timeout and oversized-response errors retain the assignment without accepting a partial result. Old research-runtime timeout fields remain ignored.
 
 In an offline installation, open the following files from the plugin root: `references/research-workflow.md`, `references/task-continuity.md`.
+
+## Continue existing research
+
+When continuing a CLI-managed task, start with `status --task TASK --view summary` and preserve the previous report. Keep existing source, claim and requirement IDs and their reading evidence. Use `save` to update only affected records together, registering the saved draft by its existing path; unchanged records need no resubmission. After actually checking a requirement, save its status and concrete evidence with the relevant update. Recheck changed or questioned source sections; reuse still-valid local evidence without fetching it again. Complete the current report’s independent content reviews, audit and acceptance before claiming completion.
+
+### When content or sources change
+
+The following calls apply to CLI-managed tasks.
+
+| Change | Reuse and recheck |
+| --- | --- |
+| Resume interrupted work with unchanged inputs | Read `status` and continue unfinished work; completed valid reviews can be reused. |
+| Report, requirements, bound sources or claims change | Update affected analysis. Earlier checks do not approve the current version; use `revision=true` for required reviews and delivery checks of current inputs. Historical receipts remain unchanged; continued work uses the current completion contract. |
+| A source webpage changes but the saved text does not | Tools do not monitor remote pages. The agent reads and retains the new version, explains its date and effect, then handles it as changed input. |
+
+The tools check version and record consistency within the declared scope. Researchers and independent reviewers assess source credibility and whether citations support the report's claims. The private-chat-citation advisory in `check-draft` scans only the supplied report and ignores code examples; it changes neither `ok` nor historical receipt meanings. Repair flagged citations using the actual sources.
+
+The [compatibility policy](compatibility.md) explains the current completion contract and continuation of older tasks. Preserve original records and reuse the existing materials.

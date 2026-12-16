@@ -440,12 +440,22 @@ class ResearchHost:
             return requested
         return requested
 
+    def _check_report(self, progress, artifact):
+        # Reopening a sealed delivery must not apply newer rules retroactively.
+        sealed = progress.get("stage") == "final" and progress.get("status") == "complete"
+        return workflow.check_draft(self.workspace, self.task, artifact, enforce=not sealed)
+
     def review(self, artifact, evidence_paths, purpose="report_delivery", scope="full_report",
                perspectives=None, domains=None, audit=None, revision=False, host_result=None, *, fresh_final=False):
         options = {"artifact": artifact, "evidence_paths": evidence_paths, "purpose": purpose,
                    "scope": scope, "perspectives": perspectives, "domains": domains, "audit": audit}
         with self.access():
-            result = host_review.review(workflow, self.root, load(self.root, "state/progress.json"),
+            progress = load(self.root, "state/progress.json")
+            if host_result is None and purpose == "report_delivery" and scope == "full_report":
+                checks = self._check_report(progress, artifact)
+                if checks["preflight"].get("blocked"):
+                    raise ValueError("Correct Tier A errors before review: " + " ".join(checks["errors"]))
+            result = host_review.review(workflow, self.root, progress,
                 evidence_paths, artifact, purpose, revision, False, host_result, scope, perspectives, domains, audit,
                 fresh_final=fresh_final)
         self.reviews[scope] = result
@@ -597,7 +607,7 @@ class ResearchHost:
                     return {**status, "reason": "requirement_save_rejected", "requirement_save": saved}
                 progress = load(self.root, "state/progress.json")
                 review = host_review.inspect(self.root, progress, artifact)
-            draft = workflow.check_draft(self.workspace, self.task, artifact)
+            draft = self._check_report(progress, artifact)
             issues, _ = inspect_requirements(path, contract_version=plan["contract_version"])
             updated = {**status, "check_draft": draft, "recorded_requirements": [row["requirement_id"] for row in updates]}
             if not review["ok"] or draft["artifact_sha256"] != status["artifact_sha256"]:
@@ -633,6 +643,11 @@ class ResearchHost:
             if writer_handoff_from is not None or domains:
                 raise ValueError("Use the registered author and one independent exit review for standard delivery.")
             artifact = artifact or progress.get("current_artifact", {}).get("path") or "final.md"
+            with self.access():
+                checks = self._check_report(progress, artifact)
+            if checks["preflight"].get("blocked"):
+                return {"status": "blocked", "completed": False, "reason": "draft_checks_failed",
+                        "check_draft": checks}
             self.review(artifact, evidence_paths)
             self.drain()
             result = self.reviews["full_report"]
@@ -651,7 +666,7 @@ class ResearchHost:
                 artifact = artifact or current.get("path")
                 if not artifact or current.get("path") != artifact or not current.get("owner"):
                     raise ValueError("Register the prepared manuscript and its actual producer before running --complete.")
-                checks = workflow.check_draft(self.workspace, self.task, artifact)
+                checks = self._check_report(progress, artifact)
             status = {"status": "blocked", "completed": False, "artifact": artifact, "artifact_sha256": checks["artifact_sha256"],
                       "check_draft": checks}
             pending_length = {f"{row['requirement_id']}: resolve the length requirement before delivery (status: {row['status']})."

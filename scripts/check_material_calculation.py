@@ -155,7 +155,7 @@ class Calculations(unittest.TestCase):
     def test_guard_authorization_and_real_review_ledger(self):
         from check_reasoning_guard import REQUEST, Replay, answer, decode_review
         from check_research_workflow import standard_response
-        from smoke_standard_review import run
+        from standard_review_test_driver import run
 
         def tool(**args):
             return dict(id="calc", type="function", function=dict(name="calculate", arguments=json.dumps(args)))
@@ -177,8 +177,7 @@ class Calculations(unittest.TestCase):
         call = tool(**dict(args, ref="inputs/terms.md"))
         replay = Replay(answer("writer", content="The margin is 2,000 if the quote covers 76 boxes."),
                         answer("recompute", "tool_calls", None, calls=[call]), opinion)
-        with patch("review_runner.exchange_chat", replay):
-            delivered = run(self.root, 60000)
+        delivered = run(self.root, 60000, exchange_chat=replay)
         self.assertTrue(delivered["completed"])
         task = Path(delivered["task_directory"])
         self.assertEqual(verify_calc_ledger(task), dict(ok=True, total=1, fresh=1, stale=0, errors=[]))

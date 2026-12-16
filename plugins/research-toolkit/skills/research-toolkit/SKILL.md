@@ -1,6 +1,6 @@
 ---
 name: research-toolkit
-description: "Use for source-backed long-form research and writing in English or Chinese across fields, including revisions and continuation. Understand requirements, develop analysis through substantive research collaboration, and deliver a complete report after independent review, audit and acceptance."
+description: "Research a topic from scratch in English or Chinese, turn evidence into a traceable report, revise a draft or request an independent review."
 ---
 
 # Research Toolkit

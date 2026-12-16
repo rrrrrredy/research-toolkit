@@ -1,29 +1,28 @@
-# 研究工具箱插件
+# Research Toolkit 插件
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+[English](README.md) · [简体中文](README.zh-CN.md)
 
-插件包含研究 Skill、完整方法和提供九个动作的本地 CLI。Agent 使用已有能力检索、分析与写作。管理任务时，CLI 仅需 Python 3.10+ 标准库。
+给 Agent 一个方向即可从零研究，也可以指定固定材料让它撰稿，或只要求独立意见。加载[完整软件包](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/installation-versioning.md)，在新会话选择 Research Toolkit。宿主提供搜索和独立审阅上下文，本地校验需要终端和 Python 3.10+ 标准库。
 
-通过宿主的插件安装机制加载完整解压目录。[安装和更新（英文）](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/installation-versioning.md)
+## 新建研究
 
-重开会话并选择 Research Toolkit。提供研究问题或已有报告、来源和用途。需要保留可续做的任务记录时使用 CLI。
+在工具目录中任选一种终端，替换题目和唯一任务名。工作区放在工具目录外。
 
-## 包内命令
-
-在解压后的插件根目录运行。第一条命令读取简报方法。第二条需要已有任务正在等待审计，输出的模板将判断和依据留给审计者填写。
+POSIX
 
 ```sh
-python scripts/research_workflow.py guide --stage brief
-python scripts/research_workflow.py review --scaffold-audit --workspace WORKSPACE --task TASK_ID
+printf '%s\n' '{"task":"study","language":"zh","route":"deep","brief":{"question":"替换为研究题目"}}' | python3 scripts/research_workflow.py start --workspace ../research-work --request -
 ```
 
-[审计与复查](docs/review-completion.zh-CN.md) · [离线研究方法](references/research-workflow.zh-CN.md) · [评审分工](references/subagents-and-review-loop.zh-CN.md) · [接续原任务](references/task-continuity.zh-CN.md)
+Windows PowerShell
 
-**[完整安装与使用说明](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/usage-modes.zh-CN.md)** · [研究入口](SKILL.zh-CN.md) · [完整规范](references/research-standard.zh-CN.md)
+```powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+'{"task":"study","language":"zh","route":"deep","brief":{"question":"替换为研究题目"}}' | python -X utf8 scripts/research_workflow.py start --workspace ../research-work --request -
+```
 
-新建工具管理任务通过独立 Agent 分组审阅、审计和判断就绪，按宿主可用名额执行。当前报告通过独立最终复查后，`finish` 记录完成，Agent 直接交付成稿。原生委派沿用宿主已有访问权限。
+检查返回的 `ready_for_collection`。仅给题目时，先根据上下文补齐用途、读者、范围、交付形式、深度与证据标准，再开始正式取证。
 
+用 `save` 保存证据和稿件。先运行 `check-draft --enforce`，修正硬错后再发起 `review`。独立通过后用 `finish` 核验并封存交付。详见[操作指南](docs/usage-modes.zh-CN.md)、[Skill](SKILL.zh-CN.md)和[审阅规则](docs/review-completion.zh-CN.md)。
 
-维护时先修改仓库共用源码，再运行 `python scripts/build_plugin.py` 更新包内副本；`--check` 可核对一致性。
-
-生成归属保存在 `.generated-files.json`。`--check` 只读地检查内容与受管路径集合；构建仅删除仍与归属哈希匹配的过期副本。手写元数据与非受管内容保留，归属不明或已修改的过期副本须先核对。
+维护者应在主仓修改共享源文件，再执行 `python scripts/build_plugin.py`。生成清单为 `.generated-files.json`，用 `--check` 检查差异。

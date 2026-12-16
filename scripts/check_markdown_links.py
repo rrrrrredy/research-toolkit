@@ -10,6 +10,10 @@ from urllib.parse import unquote, urlsplit
 
 SKIP = {".git", ".venv", "tests/fixtures"}
 REPOSITORY = "https://github.com/rrrrrredy/research-toolkit/"
+ARCHIVE = re.compile(
+    r"https?://(?:github\.com/[^/\s]+/[^/\s]+/(?:blob|tree|raw|commit)/"
+    r"|raw\.githubusercontent\.com/[^/\s]+/[^/\s]+/)"
+    r"(?:(?:b88f5138|ce812f1b)[a-f0-9]{0,32}\b|[a-f0-9]{7,40}/evals/studies\b)", re.I)
 MAIN = re.compile(r"^/rrrrrredy/research-toolkit/(blob|tree)/main/(.*)$")
 BARE = re.compile(re.escape(REPOSITORY) + r"(?:blob|tree)/main/[^\s<>\"'()\]]+")
 LINK = re.compile(
@@ -34,22 +38,31 @@ def prose(path):
             yield number, line
 
 
-def markdown_files(root):
+def publication_files(root):
     for folder, dirs, files in os.walk(root):
         base = Path(folder)
         dirs[:] = [d for d in dirs if (base / d).relative_to(root).as_posix() not in SKIP]
         for name in files:
             path = base / name
-            if not name.endswith(".md") or path.is_symlink():
+            if path.suffix.lower() not in {".md", ".yaml", ".yml", ".json", ".jsonl", ".txt", ".py"} or path.is_symlink():
                 continue
             yield path
 
 
 def check(root):
     anchors, links = {}, []
-    for path in markdown_files(root):
+    errors = absolute = 0
+    for path in publication_files(root):
         relative = path.relative_to(root)
         history = relative == Path("CHANGELOG.md") or relative.is_relative_to("docs/releases")
+        # Publication policy includes bare links in commands, manifests and code fences.
+        if not history:
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                for match in ARCHIVE.finditer(unquote(line.replace("\\/", "/"))):
+                    print(f"{relative}:{number}: archived study URL: {match[0]}")
+                    errors += 1
+        if path.suffix.lower() != ".md":
+            continue
         ids = anchors[path] = set()
         for number, line in prose(path):
             text = CODE.sub("", line)
@@ -75,7 +88,6 @@ def check(root):
     if not anchors:
         raise ValueError(f"No Markdown files found under {root}")
     plugin = root / "plugins/research-toolkit"
-    errors = absolute = 0
     for path, number, href in links:
         url = urlsplit(href)
         local = MAIN.fullmatch(url.path) if url.scheme == "https" and url.hostname == "github.com" else None
@@ -123,6 +135,18 @@ def self_test():
         expected = (b"missing path: gone.md", b"missing anchor: #absent", b"blob/main/deleted.md#x",
                     b"blob/main/test.md#lost", b"wrong GitHub path type", b"tree/main/absent", b"6 broken links")
         if result.returncode != 1 or not all(item in result.stdout for item in expected):
+            raise RuntimeError(result)
+        archived = REPOSITORY + "blob/b88f5138/docs/case-study/a.md"
+        for archive in (root / "CHANGELOG.md", root / "docs/releases/v1.md"):
+            archive.write_text(archived, encoding="utf-8")
+        page.write_text(f"{REPOSITORY}blob/v4.3.0/guide.md\n{REPOSITORY}tree/abc1234/scripts", encoding="utf-8")
+        subprocess.run([sys.executable, "-B", __file__, folder], check=True, capture_output=True)
+        plugin = root / "plugins/research-toolkit"
+        plugin.mkdir(parents=True)
+        (plugin / "plugin.json").write_text(f'{{"url":"{REPOSITORY}tree/ce812f1b/old"}}', encoding="utf-8")
+        page.write_text(f"`{archived}`\n~~~\n{REPOSITORY}tree/1234567/evals/studies/item\n~~~", encoding="utf-8")
+        result = subprocess.run([sys.executable, "-B", __file__, folder], capture_output=True)
+        if result.returncode != 1 or result.stdout.count(b"archived study URL:") != 3:
             raise RuntimeError(result)
         print("Markdown link self-test passed.")
 

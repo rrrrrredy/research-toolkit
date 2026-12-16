@@ -1,29 +1,28 @@
 # Research Toolkit plugin
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+[English](README.md) · [简体中文](README.zh-CN.md)
 
-The plugin bundles the research Skill, detailed methods and a local CLI with nine actions. The agent uses its own research and writing capabilities. Managed tasks require only the Python 3.10+ standard library.
+Give your agent a topic. It can research from scratch, write from authorized materials or independently review a manuscript. Load the [complete package](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/installation-versioning.md) and select Research Toolkit in a new session. The host supplies search and separate reviewer contexts. Local checks need a terminal and Python 3.10+ with the standard library.
 
-Load the complete unpacked directory using the host’s plugin mechanism. See [installation and updates](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/installation-versioning.md).
+## Start a study
 
-Open a new session, select Research Toolkit and supply a question or existing report, sources and intended use. Use the CLI when you need a persistent task record.
+From the toolkit directory, choose one shell. Replace the topic and choose a fresh task name. Keep the workspace outside the toolkit.
 
-## Commands in this package
-
-Run these commands from the plugin root. The first loads brief guidance. The second needs a pending audit and leaves judgments and evidence blank for the auditor.
+POSIX
 
 ```sh
-python scripts/research_workflow.py guide --stage brief
-python scripts/research_workflow.py review --scaffold-audit --workspace WORKSPACE --task TASK_ID
+printf '%s\n' '{"task":"study","language":"en","route":"deep","brief":{"question":"Replace with your topic"}}' | python3 scripts/research_workflow.py start --workspace ../research-work --request -
 ```
 
-[Audit and final check](docs/review-completion.md) · [Offline research workflow](references/research-workflow.md) · [Review roles](references/subagents-and-review-loop.md) · [Task continuity](references/task-continuity.md)
+Windows PowerShell
 
-**[Full installation and usage guide](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/usage-modes.md)** · [Research instructions](SKILL.md) · [Complete standard](references/research-standard.md)
+```powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+'{"task":"study","language":"en","route":"deep","brief":{"question":"Replace with your topic"}}' | python -X utf8 scripts/research_workflow.py start --workspace ../research-work --request -
+```
 
-New tool-managed tasks use independent host agents for grouped review, audit and readiness assessment. Follow the host's available slots. Once the independent final check passes, `finish` records completion and the agent delivers the report. Native delegation uses the host's existing access.
+Check `ready_for_collection`. With only a topic, use context to fill in the audience, purpose, scope, output, depth and evidence standard before formal collection.
 
+Use `save` for evidence and drafts. Run `check-draft --enforce` before `review`. After independent approval, `finish` verifies and records delivery. See the [CLI guide](docs/usage-modes.md), [Skill](SKILL.md) and [review rules](docs/review-completion.md).
 
-For maintainers, the package's core files are generated from the repository with `python scripts/build_plugin.py`; `--check` detects divergence. Edit the shared source first.
-
-Generated ownership is recorded in `.generated-files.json`. Read-only `--check` compares contents and managed paths; builds delete obsolete copies only when their recorded hash still matches. Handwritten metadata and unmanaged content remain; inspect unknown ownership or modified obsolete files before proceeding.
+For maintainers, edit the shared source and run `python scripts/build_plugin.py` in the repository. The generated file list is in `.generated-files.json`. Use `--check` to detect drift.

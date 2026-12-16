@@ -543,7 +543,7 @@ class GuardTests(unittest.TestCase):
 
     def test_smoke_routes_writer_then_reviewer_with_one_shared_cap(self):
         from check_research_workflow import standard_response
-        from smoke_standard_review import run
+        from standard_review_test_driver import run
 
         def reviewer(body):
             request = decode_review(body)
@@ -554,8 +554,11 @@ class GuardTests(unittest.TestCase):
 
         replay = Replay(answer("author", content="# Revised decision\nThe verified remaining margin is 2,000.",
                                prompt=4100, completion=750, thinking=600), reviewer)
-        with tempfile.TemporaryDirectory() as folder, patch.object(review_runner, "exchange_chat", replay):
-            result = run(Path(folder), 80000)
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(RuntimeError):
+                run(Path(folder), 80000)
+            self.assertFalse(list(Path(folder).iterdir()))
+            result = run(Path(folder), 80000, exchange_chat=replay)
             self.assertTrue(result["completed"], result)
             self.assertEqual(result["budget"]["total_tokens"], 11450)
             self.assertEqual(result["budget"]["limit"], 80000)
@@ -563,7 +566,7 @@ class GuardTests(unittest.TestCase):
 
     def test_live_version_failure_retries_same_window_then_revises_and_seals(self):
         from check_research_workflow import standard_response
-        from smoke_standard_review import run
+        from standard_review_test_driver import run
 
         versions, raw = [], []
 
@@ -603,8 +606,8 @@ class GuardTests(unittest.TestCase):
         replay = Replay(answer("author", content="# Memo\nThe 76-box deal has 2,000 yuan of headroom."),
                         lambda body: finding(body, malformed=True), lambda body: finding(body, malformed=False),
                         revise, verify)
-        with tempfile.TemporaryDirectory() as folder, patch.object(review_runner, "exchange_chat", replay):
-            result = run(Path(folder), 60000)
+        with tempfile.TemporaryDirectory() as folder:
+            result = run(Path(folder), 60000, exchange_chat=replay)
             self.assertTrue(result["completed"], result)
             root = Path(result["task_directory"])
             self.assertEqual(result["revisions"], 1)
@@ -623,7 +626,7 @@ class GuardTests(unittest.TestCase):
 
     def test_one_correction_reports_both_coverage_and_calculation_path_errors(self):
         from check_research_workflow import standard_response
-        from smoke_standard_review import run
+        from standard_review_test_driver import run
 
         def first_review(body):
             request = decode_review(body)
@@ -652,8 +655,8 @@ class GuardTests(unittest.TestCase):
 
         replay = Replay(answer("author", content="# Memo\nThe margin is 2,000 if the quote covers 76 boxes."),
                         first_review, corrected_review)
-        with tempfile.TemporaryDirectory() as folder, patch.object(review_runner, "exchange_chat", replay):
-            result = run(Path(folder), 60000)
+        with tempfile.TemporaryDirectory() as folder:
+            result = run(Path(folder), 60000, exchange_chat=replay)
             self.assertTrue(result["completed"], result)
             self.assertEqual(len(replay.bodies), 3)
             root = Path(result["task_directory"])
@@ -666,7 +669,7 @@ class GuardTests(unittest.TestCase):
 
     def test_format_retry_cannot_erase_negative_or_repeat_indefinitely(self):
         from check_research_workflow import standard_response
-        from smoke_standard_review import run
+        from standard_review_test_driver import run
 
         def bad_version(body):
             request = decode_review(body)
@@ -681,15 +684,14 @@ class GuardTests(unittest.TestCase):
         for retry in (false_pass, answer("bad-json", content="{")):
             with self.subTest(retry=str(retry)), tempfile.TemporaryDirectory() as folder:
                 replay = Replay(answer("author", content="# Memo\nOriginal."), bad_version, retry)
-                with patch.object(review_runner, "exchange_chat", replay):
-                    result = run(Path(folder), 60000)
+                result = run(Path(folder), 60000, exchange_chat=replay)
                 self.assertFalse(result["completed"], result)
                 self.assertEqual(len(replay.bodies), 3)
                 self.assertFalse((Path(result["task_directory"])/"state/final_delivery.json").exists())
 
     def test_changed_frozen_file_prevents_format_retry(self):
         from check_research_workflow import standard_response
-        from smoke_standard_review import TASK, run
+        from standard_review_test_driver import TASK, run
 
         with tempfile.TemporaryDirectory() as folder:
             workspace = Path(folder)
@@ -702,8 +704,7 @@ class GuardTests(unittest.TestCase):
                 return answer("stale", content=json.dumps(opinion))
 
             replay = Replay(answer("author", content="# Memo\nOriginal."), stale_reply)
-            with patch.object(review_runner, "exchange_chat", replay):
-                result = run(workspace, 60000)
+            result = run(workspace, 60000, exchange_chat=replay)
             self.assertFalse(result["completed"], result)
             self.assertEqual(len(replay.bodies), 2)
             self.assertIn("changed", json.dumps(result))

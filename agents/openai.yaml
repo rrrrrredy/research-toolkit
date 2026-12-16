@@ -1,6 +1,4 @@
 interface:
   display_name: "Research Toolkit"
-  short_description: "Research methods and report-writing checks"
-  default_prompt: "Use $research-toolkit for industry, market, company, or technology research and updates: understand the requirements, use the complete methods as needed, develop source-backed explanations and comparisons, and deliver the requested depth."
-
-
+  short_description: "Research a topic and verify the report"
+  default_prompt: "Use $research-toolkit to start from my topic or raw materials, check primary evidence and calculations, and obtain independent review of a traceable report."

@@ -2,13 +2,13 @@
 
 [English](compatibility.md) | [简体中文](compatibility.zh-CN.md)
 
-## Moving to the v4 development build
+## Install or upgrade a release
 
-Choose Skill, Plugin or CLI. Keep the task workspace separate. Remove host registrations for the old local server and recording scripts, then install the complete package in a fresh directory. Call the corresponding CLI action, for example `python scripts/research_workflow.py status --workspace WORKSPACE --task TASK`. Saved review contracts 1, 2 and 3 can continue. Software major version 4 starts new full reports on review contract 3 and retains delivery receipt `schema_version: 1`.
+Choose Skill, Plugin or CLI. Keep the task workspace separate. Remove host registrations for the old local server and recording scripts, then install the complete package in a fresh directory. Call the corresponding CLI action, for example `python scripts/research_workflow.py status --workspace WORKSPACE --task TASK`. Saved review contracts 1, 2, 3 and 4 can continue. Version 4 uses review contract 3 by default for new full reports and retains delivery receipt `schema_version: 1`.
 
 ## Current review contract
 
-The existing full workflow and explicit `deep` use review contract 3 for new reports. Explicit `standard` and `review_only` have their own independent exit. Omit `route` to preserve the current workflow or resume the saved route. Saved plans keep their assignments and completion rules. Choose a different route by starting a separate task when review work is already in progress.
+Choose `deep` for a topic or fresh evidence. The full workflow defaults to Contract 3 with three non-author review groups, independent audit and acceptance. For bounded open research or a cost-constrained full report, select `"review_contract": 4` explicitly at creation. Two groups cover all seven perspectives, risk triggers an audit, and independent acceptance and evidence standards stay intact. Fixed-input `standard` and read-only `review_only` keep separate independent checks. Saved tasks retain their assignments and completion rules. Start a separate task to switch routes.
 
 ## The v2 completion contract
 
