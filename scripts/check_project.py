@@ -1,10 +1,15 @@
 """Run isolated repository checks with the Python 3.10+ standard library."""
+import sys
+
+if __name__ == "__main__" and sys.version_info < (3, 10):
+    raise SystemExit(f"Python {sys.version.split()[0]} detected. Research Toolkit requires Python 3.10+. "
+                     "Run with a newer interpreter such as /usr/local/bin/python3.")
+
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
 from pathlib import Path
 import subprocess
-import sys
 import tempfile
 from time import perf_counter
 

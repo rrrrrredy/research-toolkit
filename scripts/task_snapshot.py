@@ -11,7 +11,7 @@ _local = threading.local()
 
 def _fingerprint(path, *, follow=True):
     try:
-        stat = path.stat(follow_symlinks=follow)
+        stat = os.stat(path, follow_symlinks=follow)
     except FileNotFoundError:
         return None
     except OSError:

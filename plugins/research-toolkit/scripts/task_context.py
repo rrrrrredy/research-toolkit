@@ -374,7 +374,7 @@ def current_work(root, progress):
     result["scope"] = ("Current registered manuscript, effective requirements and recorded contributions."
                        if result["artifact"] else "No main manuscript is registered; select it with draft.main=true when saving.")
     if result["artifact"] and not nonempty(result["artifact"].get("owner")):
-        result["warnings"].append("Main manuscript producer is missing. Save draft.path, draft.main=true and draft.host_task with the actual producing agent's task/session ID before independent review.")
+        result["warnings"].append("Main manuscript producer is missing. Save draft: {path, content, main, host_task} with main=true and the actual writer ID in draft.host_task before review.")
     return result
 
 

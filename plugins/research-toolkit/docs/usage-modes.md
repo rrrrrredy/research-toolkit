@@ -50,13 +50,13 @@ The table describes the nine actions of the [shared CLI](#skill-only-and-cli-fal
 | `guide` | Retrieve the method for a stage when it is not already available in context. | Read the relevant `SKILL.md` and `references/` files directly. |
 | `review` | Prepare the independent assignment for the current route and retain the real response and version-bound inputs. | Reuse valid complete results for unchanged inputs or continue unfinished work. |
 | `check-updates` | Read a registered public release log and locate affected claims/report passages. | No new-source question or no registered release log. |
-| `check-draft` | Check current draft records and explicit length bounds without model calls or a delivery receipt. | Run `check-draft --enforce` and fix hard errors before review. Verify sources and meaning separately. |
+| `check-draft` | Check current draft records and explicit length bounds without model calls or a delivery receipt. | Use `save --enforce-draft` when saving, or `check-draft --enforce` separately. Fix hard errors before review. Verify sources and meaning separately. |
 | `finish` | Complete a managed task by checking the current report and its delivery requirements. | For Skill-only use, complete independent review, audit and acceptance and deliver the requested report and citations; no tool receipt is required. |
 | `check-reviewer` | Diagnose configuration and dependencies for an explicitly selected external backend. | Native subagents need no external service configuration check. |
 
 ### Fewer CLI calls
 
-Run each returned `next_command` from the toolkit directory. With `--stdin-fields`, supply the remaining fields in one JSON object on stdin, omitting arguments already present in the command. With `--request -`, supply the whole request including `task` on stdin. A file request and `--task` are mutually exclusive.
+Follow `next_command` from the toolkit directory when ready for that action. The first suggested save expects a manuscript with `draft.path`, `draft.content`, `draft.main=true` and the actual writer’s `draft.host_task`. For records alone omit `--enforce-draft`. With `--stdin-fields`, supply the remaining fields in one JSON object on stdin, omitting arguments already present in the command. With `--request -`, supply the whole request including `task` on stdin. A file request and `--task` are mutually exclusive.
 
 Use `save --check-draft` to observe or `save --enforce-draft` to enforce the preflight in the same call. JSON accepts `check_draft` or `enforce_draft`. On rejection, `saved: true` means the draft remains available for correction. Read the coverage counts even on a clean result. A Tier B `arithmetic_coverage_zero` calls for independent verification.
 
@@ -257,7 +257,7 @@ Instruction snapshots, original input files and input versions remain available 
 
 For Skill-only use, follow the [installation guide](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.md). The agent carries out the methods with its own capabilities; installing instructions alone does not automatically run reviews.
 
-The plugin uses the same CLI. Before submitting a report for review, run `python3 scripts/research_workflow.py check-draft --enforce --workspace ../research-work --task study`. Without `--enforce`, observation is the default. Host-managed completion enforces hard findings before review. A clean scan still needs independent review. Pass JSON on standard input with `--request -`.
+The plugin uses the same CLI. Use `save --enforce-draft` before review. To recheck separately run `python3 scripts/research_workflow.py check-draft --enforce --workspace ../research-work --task study`. Without `--enforce`, observation is the default. Host-managed completion enforces hard findings before review. A clean scan still needs independent review. Pass JSON on standard input with `--request -`.
 
 The workflow CLI prints single-line UTF-8 JSON by default. Add `--pretty` for two-space indentation, including errors and `review --scaffold-audit`.
 

@@ -569,14 +569,23 @@ def bound_delivery_and_batches(workspace):
     root = file_io_path(workspace / task)
     params = {"task": task, "evidence_paths": [], "include_assignment": True}
     started = call(workspace, "start", {"task": task, "route": "deep", "brief": BRIEF})
-    assert task in started["next_command"]
+    first = started["next_command"]
+    assert task in first and "save --workspace" in first and first.endswith("--stdin-fields --enforce-draft")
+    missing = call(workspace, "save", {"task": task, "draft": {"path": "report.md", "main": True}},
+                   "--enforce-draft", expected_exit=1)
+    assert "draft.host_task" in missing["error"] and "{path, content, main, host_task}" in missing["error"]
+    assert not (root / "report.md").exists()
     (root / "source.md").write_bytes(b"Twelve shipments.\n")
     draft = {"path": "report.md", "main": True, "host_task": "writer", "content": "14+28=72"}
     data = {"task": task, "sources": [{"source_id": "S1", "title": "Log", "url": "https://example.org",
             "source_type": "primary", "read_scope": "full_text", "read_evidence": "source.md"}],
             "claims": [{"claim_id": "C1", "claim": "Twelve shipments", "claim_type": "verified_fact",
                         "supporting_sources": ["S1"]}], "draft": draft}
-    denied = call(workspace, "save", data, "--enforce-draft", expected_exit=1)
+    call(workspace, "save", {k: v for k, v in data.items() if k != "draft"})
+    draft_stage = call(workspace, "status", {"task": task, "stage": "draft", "view": "summary"})
+    assert draft_stage["next_command"] == first
+    denied = call(workspace, "save", {k: v for k, v in data.items() if k != "task"},
+                  "--task", task, "--stdin-fields", "--enforce-draft", expected_exit=1)
     assert denied["saved"] and denied["preflight"]["blocked"] and not denied["ok"]
     draft["content"] = "The source reports twelve shipments.\n\nRevenue is unknown.\n"
     saved = call(workspace, "save", {"task": task, "draft": draft}, "--request", "-", "--enforce-draft")
@@ -591,6 +600,9 @@ def bound_delivery_and_batches(workspace):
     for action, req in (("check-draft", {"task": task}), ("review", params), ("finish", {"task": task, "message": "Done."})):
         rejected = call(workspace, action, {**req, "artifact": "final.md"}, expected_exit=1)
         assert "registered main draft" in rejected["error"], rejected
+    for fields in ({}, {"evidence_paths": ["missing.md"]}, {"evidence_paths": ["https://example.org"]}):
+        error = call(workspace, "review", {"task": task, **fields}, expected_exit=1)
+        assert "sources/S1.md" in error["error"] and "UTF-8" in error["error"], error
     if os.name != "nt":
         flags = shlex.split(checked["next_command"])
         pending = cli("research_workflow.py", *flags[2:], request={"evidence_paths": [], "include_assignment": True})
@@ -612,7 +624,7 @@ def bound_delivery_and_batches(workspace):
         return batch
 
     initial = replies(pending)
-    assert len(initial) == 3
+    assert len(initial) == 3 and "host_results: [...]" in pending["batch_hint"]
     originals = files(root)
     for bad in ({"host_task": "writer"}, {"execution_path": initial[0]["execution_path"]},
                 {"response_path": initial[0]["response_path"]}):

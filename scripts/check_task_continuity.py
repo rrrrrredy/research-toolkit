@@ -180,7 +180,10 @@ class ContinuityTests(unittest.TestCase):
         result = subprocess.run([sys.executable, "-X", "utf8", str(w.TOOLKIT / "scripts/research_workflow.py"),
             "save", "--workspace", str(self.workspace)], input=json.dumps(request), text=True, encoding="utf-8", capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-        self.assertEqual(json.loads(result.stdout)["current_work"]["artifact"]["kind"], "review")
+        saved = json.loads(result.stdout)
+        self.assertEqual(saved["current_work"]["artifact"]["kind"], "review")
+        self.assertIn("draft.host_task", str(saved["current_work"]["warnings"]))
+        self.assertIn("--enforce-draft", saved["next_command"])
 
     def test_full_revision_still_requires_current_complete_review(self):
         w.start(self.workspace, "full", BRIEF)

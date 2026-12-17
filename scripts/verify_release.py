@@ -1,4 +1,10 @@
 """Verify an offline tag build, a release candidate or the published release."""
+import sys
+
+if __name__ == "__main__" and sys.version_info < (3, 10):
+    raise SystemExit(f"Python {sys.version.split()[0]} detected. Research Toolkit requires Python 3.10+. "
+                     "Run with a newer interpreter such as /usr/local/bin/python3.")
+
 import argparse
 import hashlib
 import json
@@ -7,7 +13,6 @@ from pathlib import Path, PurePosixPath
 import re
 import stat
 import subprocess
-import sys
 import tempfile
 import zipfile
 

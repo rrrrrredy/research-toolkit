@@ -208,13 +208,23 @@ def packet_for(root, progress, evidence_paths, artifact, scope, previous_plan=No
     from research_workflow import required_source_inputs
     from check_delivery import sha256_file
     if not isinstance(evidence_paths, list) or not all(nonempty(x) for x in evidence_paths):
-        raise ValueError("evidence_paths must be a list of task-relative source files; registered originals are included.")
+        raise ValueError('Use evidence_paths: ["sources/S1.md"] for local UTF-8 extracts or [] for registered originals.')
     shared = task_inputs(root)
     all_outputs = research_outputs(root, [], progress)
     if scope == "full_report":
         names, binaries = required_source_inputs(root)
         files = sorted(set([*names, *evidence_paths, "data/source_registry.csv", "data/claims_registry.csv"]))
-        sources = {name: safe_path(root, name).read_text(encoding="utf-8") for name in files}
+        sources = {}
+        for name in files:
+            try:
+                sources[name] = safe_path(root, name).read_text(encoding="utf-8")
+                if name in evidence_paths and not sources[name].strip():
+                    raise ValueError("Empty source text.")
+            except (OSError, ValueError) as exc:
+                if name not in evidence_paths:
+                    raise
+                raise ValueError(f'Cannot read {name} in evidence_paths. Supply local UTF-8 extracts '
+                                 'such as ["sources/S1.md"] inside the task directory.') from exc
         outputs = all_outputs
         bindings = {name: sha256_file(safe_path(root, name)) for name in
                     [artifact, "state/task_spec.md", *files]}

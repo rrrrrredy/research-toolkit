@@ -38,7 +38,8 @@ def check(write=False):
             if stem == 'SKILL':
                 required = ('python3 scripts/research_workflow.py', 'python3 scripts/material_calculation.py',
                             'python3 scripts/check_delivery.py', 'status --view summary', 'check-draft --enforce',
-                            'start', 'save', 'review', 'finish', '--task-root')
+                            'start', 'save --enforce-draft', 'review', 'finish', '--task-root',
+                            'host_task', 'evidence_paths', 'host_results', 'delivery_message', '#fragment', 'next_command')
                 guardrails = (('Self-checks cannot replace independent review', 'Never silently downgrade',
                                'explicit user decision', 'self-selected', 'another entity')
                               if lang == 'en' else ('作者自检不能代替独立审阅', '不得静默降级', '用户明确决定',

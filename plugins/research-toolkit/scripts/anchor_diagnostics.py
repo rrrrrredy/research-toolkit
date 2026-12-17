@@ -1,4 +1,9 @@
 """Inspect table anchors or verify URL fragments in a local snapshot, offline."""
+import sys
+
+if __name__ == "__main__" and sys.version_info < (3, 10):
+    raise SystemExit(f"Python {sys.version.split()[0]} detected. Research Toolkit requires Python 3.10+. "
+                     "Run with a newer interpreter such as /usr/local/bin/python3.")
 
 from collections import defaultdict
 from html.parser import HTMLParser
@@ -53,7 +58,8 @@ def anchor_checks(text, keys):
 class _Targets(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.targets = []
+        self.ids = []
+        self.names = []
         self.script = False
         self.hidden = 0
         self.visible = False
@@ -65,11 +71,16 @@ class _Targets(HTMLParser):
             self.script = True
         if not self.hidden:
             attributes = dict(attrs)
-            target = attributes.get("id") or (tag == "a" and attributes.get("name"))
-            if target:
-                self.targets.append(target)
-            if tag == "a" and attributes.get("name") and attributes["name"] != target:
-                self.targets.append(attributes["name"])
+            if attributes.get("id"):
+                self.ids.append(attributes["id"])
+            if tag == "a" and attributes.get("name"):
+                self.names.append(attributes["name"])
+
+    @property
+    def targets(self):
+        # A legacy named anchor can alias an id. Duplicate ids remain ambiguous.
+        ids = set(self.ids)
+        return self.ids + [name for name in self.names if name not in ids]
 
     def handle_endtag(self, tag):
         if tag in {"script", "style", "template", "head", "title"}:
@@ -128,9 +139,22 @@ def check_fragment(url, content, *, kind="html"):
     if not content or not content.strip():
         return {"status": "unreachable_or_missing"}
     try:
-        fragment = unquote(urlsplit(url).fragment, errors="strict")
+        parsed = urlsplit(url)
+        fragment = unquote(parsed.fragment, errors="strict")
     except ValueError:
         return {"status": "unreachable_or_missing"}
+    # Keep the four public statuses. Recognizing a locator does not verify the target.
+    if (parsed.hostname == "github.com" and re.fullmatch(r"/[^/]+/[^/]+/blob/[^/]+/.+", parsed.path)
+            and re.fullmatch(r"L[1-9]\d*(?:-L[1-9]\d*)?", fragment)):
+        return {"status": "script_rendered_or_unverified", "locator": "github_lines"}
+    if (parsed.path.rstrip("/").lower().endswith((".pdf", "/pdf"))
+            and re.fullmatch(r"page=[1-9]\d*", fragment)):
+        return {"status": "script_rendered_or_unverified", "locator": "pdf_page"}
+    if isinstance(content, bytes):
+        try:
+            content = content.decode("utf-8")
+        except UnicodeError:
+            return {"status": "unreachable_or_missing"}
     if kind == "markdown":
         targets = list(_markdown_targets(content))
         shell = False
@@ -164,8 +188,8 @@ def main():
         parser.error("Supply either a keys file or --fragment URL.")
     if args.fragment is not None:
         try:
-            content = args.artifact.read_text(encoding="utf-8")
-        except (OSError, UnicodeError):
+            content = args.artifact.read_bytes()
+        except OSError:
             content = None
         kind = "markdown" if args.artifact.suffix.lower() in {".md", ".markdown"} else "html"
         print(json.dumps(check_fragment(args.fragment, content, kind=kind), ensure_ascii=True))

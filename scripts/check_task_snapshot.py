@@ -19,7 +19,7 @@ import record_changes as changes
 import research_workflow as workflow
 from run_observation import record_event
 from task_lock import task_lock
-from task_snapshot import current_snapshot, invalidate_path
+from task_snapshot import _fingerprint, current_snapshot, invalidate_path
 import task_storage as storage
 
 
@@ -38,6 +38,24 @@ class SnapshotTests(unittest.TestCase):
         self.workspace = Path(tmp.name).resolve()
         self.root = self.workspace / "case"
         self.root.mkdir()
+
+    def test_symlink_fingerprint(self):
+        target = self.root / "source"
+        target.write_bytes(b"content")
+        link = self.root / "alias"
+        try:
+            link.symlink_to(target)
+        except OSError as exc:
+            if os.name != "nt":
+                raise
+            self.skipTest(str(exc))
+        self.assertEqual(_fingerprint(link), _fingerprint(target))
+        direct = _fingerprint(link, follow=False)
+        self.assertIsNotNone(direct)
+        self.assertNotEqual(direct, _fingerprint(target))
+        target.unlink()
+        self.assertIsNone(_fingerprint(link))
+        self.assertEqual(_fingerprint(link, follow=False), direct)
 
     def hashes(self, path):
         data = path.read_bytes()

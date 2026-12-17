@@ -50,13 +50,13 @@ $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 | `guide` | 当前上下文尚未包含所需阶段的方法，需要读取时。 | 已直接阅读相应 `SKILL.md` 和 `references/` 文件。 |
 | `review` | 为 Agent 工具准备独立审阅、审计及验收任务，保存真实回复和输入版本。 | 未变输入已有完整有效结果时复用，继续未完成工作。 |
 | `check-updates` | 按需读取已登记公开版本日志，关联受影响主张和正文。 | 当前无更新问题或没有已登记版本日志。 |
-| `check-draft` | 无模型调用地检查当前稿件记录与显式篇幅，不生成交付凭证。 | 送审前运行 `check-draft --enforce`，修复硬错误。来源与含义仍须独立核对。 |
+| `check-draft` | 无模型调用地检查当前稿件记录与显式篇幅，不生成交付凭证。 | 用 `save --enforce-draft` 存稿预检，或单独 `check-draft --enforce`，修复硬错再送审。来源与含义仍须独立核对。 |
 | `finish` | 完成本地任务：核对当前报告与任务约定的交付要求。 | 纯 Skill 完成独立审阅、审计与验收后交付报告和引用，不要求工具回执。 |
 | `check-reviewer` | 已选择自配后端时，诊断配置与依赖问题。 | Agent 工具的原生子 Agent 无需另查外部服务配置。 |
 
 ### 减少 CLI 往返
 
-在工具包目录运行返回的 `next_command`。带 `--stdin-fields` 时，从标准输入传入只含剩余字段的 JSON 对象，勿重复命令已有参数。带 `--request -` 时传完整请求，含 `task`。不要同时传 `--request` 和 `--task`。
+准备好执行相应动作后，在工具包目录运行 `next_command`。首次建议的存稿命令需要 `draft.path`、`draft.content`、`draft.main=true` 和真实主笔的 `draft.host_task`。仅保存记录时去掉 `--enforce-draft`。带 `--stdin-fields` 时，从标准输入传入只含剩余字段的 JSON 对象，勿重复命令已有参数。带 `--request -` 时传完整请求，含 `task`。不要同时传 `--request` 和 `--task`。
 
 用 `save --check-draft` 同次保存并观察预检结果，用 `save --enforce-draft` 强制预检，JSON 对应 `check_draft` 和 `enforce_draft`。若预检拦截且 `saved: true`，稿件已保存，可直接修正。即使通过也要读取覆盖计数。Tier B 的 `arithmetic_coverage_zero` 提醒审阅者独立核实算式和表格。
 
@@ -259,7 +259,7 @@ CLI 和 Python 操作复用已有的操作系统任务锁。同一任务的写�
 
 只用 Skill 时，查看[安装指南](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.zh-CN.md)。Agent 用自己的能力执行研究规范；单独安装指令文件不会自动完成评审。
 
-插件与主仓使用同一 CLI。报告送审前执行 `python3 scripts/research_workflow.py check-draft --enforce --workspace ../research-work --task study`。不带 `--enforce` 时默认只观察。宿主自动完成流程会在送审前拦截硬错。预检通过后仍须独立审阅。传入 `--request -` 时从标准输入读取 JSON。
+插件与主仓使用同一 CLI。优先用 `save --enforce-draft` 存稿预检。单独复检可执行 `python3 scripts/research_workflow.py check-draft --enforce --workspace ../research-work --task study`。不带 `--enforce` 时默认只观察。宿主自动完成流程会在送审前拦截硬错。预检通过后仍须独立审阅。传入 `--request -` 时从标准输入读取 JSON。
 
 工作流 CLI 默认输出单行 UTF-8 JSON。加 `--pretty` 可用两空格缩进，错误信息和 `review --scaffold-audit` 同样适用。
 

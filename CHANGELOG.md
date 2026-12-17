@@ -2,6 +2,12 @@
 
 Releases are grouped by tag. A -dev heading describes unpublished work.
 
+## v4.6.0 — 2026-12-17
+
+- Explain the Python 3.10 minimum at CLI startup and preserve symlink handling in task snapshots.
+- Guide first drafts through combined save and preflight. Show the writer and evidence fields and suggest batching completed independent replies.
+- Check itemized bill totals and emphasized arithmetic in `p2-v5`. Replay all earlier rules. Distinguish HTML aliases, GitHub lines and PDF page locators. [Release notes](docs/releases/v4.6.0.md)
+
 ## v4.5.0 — 2026-12-17
 
 - Resolve the bound manuscript automatically and return the sealed message for verbatim forwarding. Compare actual replies with that message.

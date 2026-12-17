@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Shared local research workflow for the plugin and CLI."""
 from __future__ import annotations
+import sys
+
+if __name__ == "__main__" and sys.version_info < (3, 10):
+    raise SystemExit(f"Python {sys.version.split()[0]} detected. Research Toolkit requires Python 3.10+. "
+                     "Run with a newer interpreter such as /usr/local/bin/python3.")
 
 import argparse
 import json
@@ -241,7 +246,11 @@ def save_records(workspace: Path, task: str, sources=None, claims=None, requirem
     inspect = check_draft or enforce_draft
     if inspect:
         if not isinstance(draft, dict) or not nonempty(draft.get("path")):
-            raise ValueError("save with draft checks requires draft.path and a manuscript.")
+            raise ValueError("save with draft checks requires draft.path and a manuscript. "
+                             "Use draft: {path, content, main, host_task}.")
+        if enforce_draft and draft.get("main") and not nonempty(draft.get("host_task")):
+            raise ValueError("draft.host_task must identify the actual writer. "
+                             "Supply draft: {path, content, main, host_task}.")
         if not draft.get("main"):
             require_current_artifact(load(root, "state/progress.json"), draft["path"])
     result = persist(root, sources, claims, requirements, draft, replace, brief)
@@ -524,7 +533,6 @@ def scaffold_audit(workspace, task, scope="full_report"):
 
 
 def sys_module():
-    import sys
     return sys.modules[__name__]
 
 
@@ -819,8 +827,11 @@ def next_command(action, request, workspace, result):
           or action == "save" and result.get("preflight", {}).get("mode") == "enforce" and result["ok"]
           or action == "status" and state.get("stage") == "review"):
         name, options = "review", ["--artifact", artifact, "--stdin-fields"]
-    elif (result.get("action_required") == "revise" or (action in {"save", "check-draft"}
-          and result.get("ok") is False)):
+    elif (result.get("action_required") == "revise"
+          or (action == "save" and state.get("current_artifact") and not state["current_artifact"].get("owner"))
+          or (action in {"save", "check-draft"} and result.get("ok") is False)
+          or (not state.get("current_artifact") and not opinion
+              and (action == "start" or state.get("stage") == "draft" and action in {"status", "save"}))):
         name, options = "save", ["--stdin-fields", "--enforce-draft"]
     elif action in ("finish", "review"):
         name, options = "status", ["--view", "summary"]
@@ -833,6 +844,8 @@ def next_command(action, request, workspace, result):
 def cli_response(action, request, workspace, result, *, details=False):
     """Keep full attempt IDs in the audit APIs, CLI --details and on disk."""
     result = dict(result)
+    if action == "review" and len(result.get("assignments") or ()) > 1:
+        result["batch_hint"] = "Batch independent replies in host_results: [...]"
     if not details and action == "review" and "completion_check" in result:
         check = result["completion_check"]
         if check.get("ok"):
@@ -862,7 +875,7 @@ def review_summary(result: dict) -> dict:
     summary = {key: result[key] for key in (
         "ok", "error", "next_command", "submission_recorded", "submissions_recorded", "input_version", "scope", "reviews_complete",
         "delivery_ready", "unit_ready", "evaluation_complete", "evaluation_verdict",
-        "preflight", "tier_a", "escalation",
+        "preflight", "tier_a", "escalation", "batch_hint",
         "action_required", "failure", "retained_execution", "recovery", "completed", "opinion_ref", "verdict",
     ) if key in result}
     summary.update({key: check[key] for key in (
@@ -881,7 +894,6 @@ def _display(value, pretty):
 
 class WorkflowParser(argparse.ArgumentParser):
     def error(self, message):
-        import sys
         # Keep usage errors on stderr with argparse's exit code.
         self.exit(2, _display({"ok": False, "error": f"{self.prog}: error: {message}"},
                               "--pretty" in sys.argv[1:]) + "\n")
@@ -908,7 +920,6 @@ def _review_stream(workspace, stream):
 
 
 def main():
-    import sys
     # JSON requests and responses use UTF-8 even when Windows pipes default to GBK.
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):

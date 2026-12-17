@@ -60,7 +60,7 @@ class ObserverTests(unittest.TestCase):
                                            "tier_b", "unsupported", "tier_a_count", "tier_b_count", "unsupported_count",
                                            "checked_inline_equations", "checked_cells", "numeric_tables",
                                            "unresolved_equations"})
-            self.assertEqual((report["rule_version"], report["mode"]), ("p2-v4", "observe"))
+            self.assertEqual((report["rule_version"], report["mode"]), ("p2-v5", "observe"))
             self.assertTrue(report["would_block"])
             self.assertEqual(report["tier_a_count"], 3)
             self.assertEqual([x["rule"] for x in report["tier_a"]], ["private_citation", "repeated_paragraph", "total"])
@@ -523,17 +523,17 @@ class PreflightGate(unittest.TestCase):
         print(f"M8: {len(bad)}/{len(bad)} inline mutations, 0/{len(controls)} false blocks")
 
     def test_versioned_inline_boundaries(self):
-        self.assertEqual(SUPPORTED_RULE_VERSIONS, ("p2-v1", "p2-v2", "p2-v3", "p2-v4"))
+        self.assertEqual(SUPPORTED_RULE_VERSIONS, ("p2-v1", "p2-v2", "p2-v3", "p2-v4", "p2-v5"))
         for text, expected in (
                 ("20×5 = $300", (0, 0, 0, 1)), ("14 + 28 = 72", (0, 1, 1, 1)), ("**14 + 28 = 72**", (0, 0, 1, 1)),
                 ("1 + 2 = 4", (0, 0, 1, 1)), ("合计（元）：20×5 = 0.1千元", (0, 1, 0, 0)),
                 (r"\text{A}；14+28=72", (0, 0, 1, 1)), ("14+28=72, 7+8=40", (0, 1, 2, 2))):
-            for version, count in zip(SUPPORTED_RULE_VERSIONS, expected):
+            for version, count in zip(SUPPORTED_RULE_VERSIONS, (*expected, expected[-1]), strict=True):
                 with self.subTest(text=text, version=version):
                     result = verify_draft(text, mode="enforce", rule_version=version)
                     self.assertEqual((result["rule_version"], len(result["tier_a"]), result["blocked"]),
                                      (version, count, bool(count)))
-        for value in ("", "p2-v0", "p2-v5", True, [], {}):
+        for value in ("", "p2-v0", "p2-v6", True, [], {}):
             with self.assertRaises(ValueError):
                 verify_draft("", rule_version=value)
 
@@ -598,6 +598,52 @@ class PreflightGate(unittest.TestCase):
                     self.assertEqual(report["counts"]["numeric_tables"], 1)
         print(f"Open arithmetic: {len(equations)} equations, {len(examples)} tables, clean and mutated pairs")
 
+    def test_billing_rows(self):
+        variants = ("Total to cents", "Monthly total", "Total cost", "Subtotal", "总计（美元）", "月度合计", "小计")
+        for label in variants:
+            bill = table("Item|Plan A|Plan B",
+                         "Storage|(5,000 − 10) × $0.015 = $74.85|(5,000 − 10) ÷ 1,000 × $6.95 = $34.6805",
+                         "Writes|(4 − 1 free) × $4.50 = $13.50|All free, $0",
+                         "Reads|(45 − 10 free) × $0.36 = $12.60|All free, $0",
+                         "Outbound|$0|(23,000 − 3 × 5,000) × $0.01 = $80",
+                         f"**{label}**|**$100.95**|**$114.68**")
+            self.assertEqual(verify_draft(bill, rule_version="p2-v4")["counts"]["checked_cells"], 0)
+            clean = self.check_clean(bill)["counts"]
+            self.assertEqual((clean["checked_cells"], clean["checked_inline_equations"]), (2, 5))
+            for old, new in (("100.95", "100.96"), ("114.68", "114.67")):
+                result = verify_draft(bill.replace(old, new), mode="enforce")
+                self.assertTrue(result["blocked"], label)
+                self.assertEqual(len(result["tier_a"]), 1)
+                self.assertEqual(result["tier_a"][0]["rule"], "subtotal" if label in ("Subtotal", "小计") else "total")
+        for header in ("Item|Rate|Unit price|Mean|Multiple|Year|Threshold",
+                       "项目|占比|单价|均值|倍数|年份|门槛", "Scenario|Cost", "假设|月支出"):
+            n = header.count("|")
+            case = table(header, "A" + "|2" * n, "B" + "|3" * n, "Total cost" + "|99" * n)
+            self.assertEqual(self.check_clean(case)["counts"]["checked_cells"], 0)
+        print("Billing: 7 total labels, 2 checked cells, 5 equations, 14/14 cent mutations")
+
+    def test_billing_inline(self):
+        pairs = (("$74.85 + $26.10 = **$100.95**", "100.95", "100.96"),
+                 ("6 × 900 ÷ 2,400 = **2.25 秒**", "2.25", "3.25"),
+                 ("$34.6805 + $80 = __$114.6805__", "114.6805", "114.6905"),
+                 ("(4 − 1 free) × $4.50 = $13.50", "13.50", "13.51"),
+                 ("74.85 + 26.10 = $100.95 (before tax)", "100.95", "100.96"),
+                 ("780 ÷ 504 ≈ *1.548 秒*（含开销）", "1.548", "1.748"),
+                 ("4,990 × $0.0185 + $26.10 = $118.415 (about $118.42)", "118.415", "118.515"))
+        for text, value, wrong in pairs:
+            with self.subTest(text=text):
+                old = verify_draft(text, rule_version="p2-v4")
+                self.assertEqual(old["counts"]["checked_inline_equations"], 0)
+                for expr in (text, text.replace(value, wrong)):
+                    report = verify_draft(expr, mode="enforce")
+                    self.assertEqual(report["counts"]["checked_inline_equations"], 1)
+                    self.assertEqual(report["counts"]["unresolved_equations"], 0)
+                    self.assertEqual(report["blocked"], expr != text)
+        for text in ("1 + 2 = 4(x + 1)", "1 + 2 = 5 (before tax) × 2", "$14+28=72$",
+                     "€10 + $10 = **$40**", "20 GB + 10 GB = **40 秒**", "2 × free = $14"):
+            self.assertEqual(self.check_clean(text)["counts"]["checked_inline_equations"], 0)
+        print(f"Billing: {len(pairs)} equations from 0 to 1 checked, all mutations blocked")
+
     def test_coverage_disclosure(self):
         for text in ("2 GB + 4 秒 = 1 GB", "€10 + $10 = $40", "2 GB × 1024 = 2048 MB",
                      "3 × rate = $99", "2/0 = 1", table("Item|Cost", "A|14"),
@@ -610,7 +656,7 @@ class PreflightGate(unittest.TestCase):
                 self.assertIn("arithmetic_coverage_zero", [note["rule"] for note in brief["tier_b"]])
         for text in ("5 × 5 = 25", "Only text.", "https://example.org/1+2=3"):
             self.assertNotIn("arithmetic_coverage_zero", [note["rule"] for note in self.check_clean(text)["tier_b"]])
-        for version in SUPPORTED_RULE_VERSIONS[:-1]:
+        for version in SUPPORTED_RULE_VERSIONS[:3]:
             old = verify_draft("20 × 5 = $300", rule_version=version)
             self.assertNotIn("numeric_tables", old["counts"])
             self.assertNotIn("checked_inline_equations", compact_preflight(old))
@@ -635,7 +681,21 @@ class PreflightGate(unittest.TestCase):
         self.assertEqual(check_fragment("#ignored", md, kind="markdown")["status"], "fragment_mismatch")
         for text in ('<a id="section"></a>', '## Topic {#section}'):
             self.assertEqual(check_fragment("#section", text, kind="markdown")["status"], "matched")
-        print("Static fragments: 4 states, 3 unique fixes, no ambiguous suggestions")
+        alias = '<a name="recovery"></a><h1 id="recovery">WAL</h1>'
+        self.assertEqual(check_fragment("#recovery", alias), {"status": "matched"})
+        self.assertEqual(check_fragment("#recovery", alias * 2)["status"], "script_rendered_or_unverified")
+        self.assertEqual(check_fragment("#1660", html + '<p id="16-60">Alt</p>'), {"status": "fragment_mismatch"})
+        github = "https://github.com/org/repo/blob/main/source.ts"
+        for url, kind in ((github + "#L138", "github_lines"), (github + "#L138-L178", "github_lines"),
+                          ("https://example.org/a.pdf#page=14", "pdf_page"),
+                          ("https://example.org/TXT/PDF/?uri=test#page=14", "pdf_page")):
+            self.assertEqual(check_fragment(url, html), {"status": "script_rendered_or_unverified", "locator": kind})
+            self.assertEqual(check_fragment(url, None), {"status": "unreachable_or_missing"})
+        self.assertEqual(check_fragment("a.PDF#page=14", b"%PDF-\xff")["locator"], "pdf_page")
+        for url in (github.replace("github.com", "github.com.example.org") + "#L138", github + "#L0",
+                    "https://example.org/a.pdf#page=0", "https://example.org/index.html#page=14"):
+            self.assertEqual(check_fragment(url, html), {"status": "fragment_mismatch"})
+        print("Static fragments: 4 states, 3 unique fixes, id/name alias, GitHub lines and PDF pages distinguished")
 
     def test_mutations(self):
         scores = {f"M{i}": [] for i in range(1, 8)}

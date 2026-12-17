@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Check declared model-review completion without certifying model judgments."""
 from __future__ import annotations
+import sys
+
+if __name__ == "__main__" and sys.version_info < (3, 10):
+    raise SystemExit(f"Python {sys.version.split()[0]} detected. Research Toolkit requires Python 3.10+. "
+                     "Run with a newer interpreter such as /usr/local/bin/python3.")
 
 import argparse
 import json

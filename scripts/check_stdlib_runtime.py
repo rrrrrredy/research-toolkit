@@ -108,7 +108,25 @@ def isolated(root, cwd, *args, first=""):
         return json.loads(result.stdout)
 
 
+def check_python_guard():
+    entries = [p.name for p in (PLUGIN / "scripts").glob("*.py")
+               if 'if __name__ == "__main__":' in p.read_text(encoding="utf-8")]
+    entries.extend(("build_plugin.py", "verify_release.py", "check_project.py", "check_version.py",
+                    "check_installation.py", "smoke_standard_review.py"))
+    # Exercise the actual entry points before imports, including on hosts without 3.9.
+    probe = ("import runpy, sys; sys.version_info = (3, 9, 6); sys.version = '3.9.6'; "
+             "runpy.run_path(sys.argv[1], run_name='__main__')")
+    for name in entries:
+        result = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", probe, str(ROOT / "scripts" / name)],
+                                capture_output=True, timeout=10)
+        if (not result.returncode or result.stdout or len(result.stderr.splitlines()) != 1
+                or not all(s in result.stderr for s in (b"3.9.6", b"Python 3.10+", b"/usr/local/bin/python3"))):
+            raise ValueError(f"Missing early Python guard in {name}")
+    print(f"PASS: {len(entries)} CLI entry points reject unsupported Python before imports.")
+
+
 def main():
+    check_python_guard()
     counts = [check_tree(root) for root in (ROOT, PLUGIN)]
     for name in ("plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/plugin.json"):
         json.loads((PLUGIN / name).read_bytes(), object_hook=check_keys)

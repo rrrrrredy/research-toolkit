@@ -137,7 +137,7 @@ class LayerTests(unittest.TestCase):
         return result
 
     def test_layered_rule_upgrade(self):
-        for rule in ("p2-v1", "p2-v2", "p2-v3", "p2-v4"):
+        for rule in verify_draft.SUPPORTED_RULE_VERSIONS:
             with self.subTest(rule=rule):
                 self.create("local", suffix=rule)
                 self.write(self.case["report"] + "\nThe evidence is limited.")
@@ -153,11 +153,11 @@ class LayerTests(unittest.TestCase):
                 self.assertEqual(self.state()["review_plan"], frozen)
                 self.assertTrue(self.finish())
                 self.assertTrue(self.cli(4)["ok"])
-                print(f"{rule} -> p2-v4: pending, audited, blind acceptance and delivery verified")
+                print(f"{rule} -> p2-v5: pending, audited, blind acceptance and delivery verified")
 
     def test_new_hard_error_cannot_inherit_old_approval(self):
         for rule, expr in (("p2-v1", "14 + 28 = 72"), ("p2-v2", "**14 + 28 = 72**"),
-                           ("p2-v3", "20×5 = $300")):
+                           ("p2-v3", "20×5 = $300"), ("p2-v4", "20×5 = **$300**")):
             for sealed in (False, True):
                 with self.subTest(rule=rule, sealed=sealed):
                     self.create("local", suffix=rule + str(sealed))
@@ -175,23 +175,23 @@ class LayerTests(unittest.TestCase):
                         self.assertTrue(self.cli(4)["ok"])
                         self.assertEqual(original, {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()})
                     else:
-                        with self.assertRaisesRegex(ValueError, "p2-v4 Tier A"):
+                        with self.assertRaisesRegex(ValueError, "p2-v5 Tier A"):
                             self.review()
                         for result in (evaluate_delivery(self.root), self.cli(4, False)):
                             self.assertFalse(result["ok"])
-                            self.assertIn("p2-v4 Tier A", str(result["findings"]))
+                            self.assertIn("p2-v5 Tier A", str(result["findings"]))
                         result = workflow.finish(self.ws, self.name, "Delivered the conservation report.")
                         self.assertFalse(result["completed"])
-                        self.assertIn("p2-v4 Tier A", str(result))
+                        self.assertIn("p2-v5 Tier A", str(result))
                         self.assertFalse(receipt.exists())
                         self.write(self.case["report"] + "\n14 + 28 = 42")
                         result = self.execute(Responses(), revision=True)
                         self.assertTrue(result["delivery_ready"])
-                        self.assertEqual(result["preflight"]["rule_version"], "p2-v4")
+                        self.assertEqual(result["preflight"]["rule_version"], "p2-v5")
                         self.assertNotEqual(result["input_version"], plan["input_version"])
                         self.assertTrue(self.finish())
                     self.assertEqual(retained.read_bytes(), before)
-                    print(f"{rule} -> p2-v4: " + ("sealed original unchanged" if sealed else "new delivery blocked until revision"))
+                    print(f"{rule} -> p2-v5: " + ("sealed original unchanged" if sealed else "new delivery blocked until revision"))
 
     def test_false_block_replaced_without_overwriting_history(self):
         self.create("local")
@@ -203,13 +203,13 @@ class LayerTests(unittest.TestCase):
         before = retained.read_bytes()
         result = self.execute(Responses())
         self.assertNotEqual(result["input_version"], plan["input_version"])
-        self.assertEqual(result["preflight"]["rule_version"], "p2-v4")
+        self.assertEqual(result["preflight"]["rule_version"], "p2-v5")
         self.assertEqual(self.state()["review_plan"]["revision_context"]["input_version"], plan["input_version"])
         self.assertTrue(result["delivery_ready"])
         self.assertTrue(self.finish())
         self.assertEqual(before, retained.read_bytes())
         self.assertTrue(load(self.root, host.retained_plan_path(plan))["preflight"]["blocked"])
-        print("p2-v2 -> p2-v4: false block retained, clean replacement reviewed")
+        print("p2-v2 -> p2-v5: false block retained, clean replacement reviewed")
 
     def test_old_promoted_review_retains_its_audit(self):
         self.create("disagreement")
@@ -234,7 +234,7 @@ class LayerTests(unittest.TestCase):
                 if field == "missing":
                     del wrong["preflight"]["rule_version"]
                 elif field in ("rule", "unknown", "current"):
-                    wrong["preflight"]["rule_version"] = {"rule": "p2-v2", "current": "p2-v4"}.get(field, "future")
+                    wrong["preflight"]["rule_version"] = {"rule": "p2-v2", "current": "p2-v5"}.get(field, "future")
                 elif field == "count":
                     wrong["preflight"]["tier_a_count"] += 1
                 elif field == "instructions":

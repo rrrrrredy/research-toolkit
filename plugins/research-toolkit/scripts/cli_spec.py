@@ -49,8 +49,10 @@ def validate(action: str, request: dict) -> None:
         if unknown:
             problems.append("unknown fields " + ", ".join(unknown))
         import json
-        sample = {key: {"task": "study", "stage": "draft", "evidence_paths": [], "brief": {"question": "Topic"}}.get(key, "...")
+        sample = {key: {"task": "study", "stage": "draft", "evidence_paths": ["sources/S1.md"], "brief": {"question": "Topic"}}.get(key, "...")
                   for key in (*spec.required, *spec.one_of[:1])}
+        if "evidence_paths" in missing:
+            problems.append("use task-relative UTF-8 extracts, or [] for already registered originals")
         raise ValueError(f"{action}: {'; '.join(problems)}. "
                          f"Supply a JSON object using --request <file.json> or stdin. Example: {json.dumps(sample)}. "
                          f"Allowed fields: {', '.join(allowed) or '(none)'}.")
