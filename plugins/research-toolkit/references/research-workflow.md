@@ -85,6 +85,8 @@ Detailed fields, portable references and historical formats are maintained in [d
 <!-- method:sources -->
 ## 4. Source Intake
 
+Verify each URL fragment against the actual target. If you cannot confirm it, cite the page URL without the fragment and name the section. For a saved page, run `python3 scripts/anchor_diagnostics.py PAGE --fragment URL` offline.
+
 Classify sources by function:
 
 - official position: company, institution, regulator, author, or project self-description

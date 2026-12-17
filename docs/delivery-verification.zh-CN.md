@@ -103,7 +103,9 @@ Windows 可将 `python3` 替换为 `py -3` 或已有解释器路径。查看 `co
 python3 <skill-directory>/scripts/check_delivery.py <task-directory> --actual-message captured-reply.md
 ~~~
 
-新旧任务均将提供的回复记录与已绑定的拟交付说明比较，只规范换行和首尾空白。运行环境可以单独保存最终输出，在运行后调用检查器；保留原始输出并说明如何提取客户端元数据，不能悄悄删掉实质差异。
+省略 `--artifact` 时，检查器依次采用凭证的 `primary_artifact` 或 `artifact`、进度中的 `current_artifact.path`，最后回退 `final.md`。工作流操作使用已登记主稿，显式指定的稿名必须与绑定一致。报告交付成功后，将 `finish` 返回的 `delivery_message` 连同空白原样发给用户，禁止改写或扩写。终态 `status --view summary` 在 `delivery_summary` 中返回同一封存文本。
+
+保留运行环境原始输出并说明客户端元数据提取方式。Contract 3 和 4 按 UTF-8 字节比对回复记录和封存说明。历史报告契约 1 和 2 沿用换行及首尾空白规范化。`actual_message_status` 区分 `matched`、`expanded`、`truncated`、`paraphrased`、`unreadable`。通过全文包含关系判断扩写或截断，其他改动归入改写，不推测语义。
 
 `delivery_observation` 为 `not_provided`、`matched`、`mismatch` 或 `unreadable`。指定的记录缺失或不一致会失败。`not_provided` 仅表示检查了拟发送文本，不证明用户收到它。
 

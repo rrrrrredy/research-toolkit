@@ -1,6 +1,8 @@
-"""Inspect table anchors offline with explicit, caller-provided keys."""
+"""Inspect table anchors or verify URL fragments in a local snapshot, offline."""
 
 from collections import defaultdict
+from html.parser import HTMLParser
+from urllib.parse import unquote, urlsplit
 import argparse
 import json
 from pathlib import Path
@@ -48,11 +50,126 @@ def anchor_checks(text, keys):
     return results
 
 
+class _Targets(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.targets = []
+        self.script = False
+        self.hidden = 0
+        self.visible = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"script", "style", "template", "head", "title"}:
+            self.hidden += 1
+        if tag == "script":
+            self.script = True
+        if not self.hidden:
+            attributes = dict(attrs)
+            target = attributes.get("id") or (tag == "a" and attributes.get("name"))
+            if target:
+                self.targets.append(target)
+            if tag == "a" and attributes.get("name") and attributes["name"] != target:
+                self.targets.append(attributes["name"])
+
+    def handle_endtag(self, tag):
+        if tag in {"script", "style", "template", "head", "title"}:
+            self.hidden = max(0, self.hidden - 1)
+
+    def handle_data(self, data):
+        if not self.hidden and data.strip():
+            self.visible = True
+
+
+def _markdown_targets(content):
+    """Common Markdown heading slugs. Ignore fenced code, including fake headings."""
+    seen = set()
+    fence, previous = "", ""
+    for line in content.splitlines():
+        if fence:
+            if re.fullmatch(r" {0,3}" + fence + r"\s*", line):
+                fence = ""
+            continue
+        start = re.match(r" {0,3}([\x60~])\1{2,}", line)
+        if start:
+            fence = start[1] + "{" + str(len(start[0].strip())) + ",}"
+            previous = ""
+            continue
+        if re.match(r" {0,3}<\w+\s", line):
+            parser = _Targets()
+            parser.feed(line)
+            yield from parser.targets
+        title = re.match(r" {0,3}#{1,6}\s+(.+)", line)
+        label = title[1] if title else previous if re.fullmatch(r" {0,3}(?:=+|-+)\s*", line) else ""
+        previous = "" if label else line.strip()
+        if label:
+            explicit = re.search(r"\s+\{#([^{}\s]+)\}\s*$", label)
+            if explicit:
+                yield explicit[1]
+                continue
+            label = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", label)
+            slug = re.sub(r"[^\w -]", "", label.strip().lower()).strip().replace(" ", "-")
+            if not slug:
+                continue
+            target, n = slug, 0
+            while target in seen:
+                n += 1
+                target = f"{slug}-{n}"
+            seen.add(target)
+            yield target
+
+
+def _fragment_key(value):
+    value = re.sub(r"\b(?:lt|gt)\b", "", value.casefold())
+    return re.sub(r"[\W_]+", "", value)
+
+
+def check_fragment(url, content, *, kind="html"):
+    """Check one local snapshot. A suggestion never counts as a match."""
+    if not content or not content.strip():
+        return {"status": "unreachable_or_missing"}
+    try:
+        fragment = unquote(urlsplit(url).fragment, errors="strict")
+    except ValueError:
+        return {"status": "unreachable_or_missing"}
+    if kind == "markdown":
+        targets = list(_markdown_targets(content))
+        shell = False
+    elif kind == "html":
+        parser = _Targets()
+        parser.feed(content)
+        parser.close()
+        targets = parser.targets
+        shell = parser.script and not parser.visible
+    else:
+        raise ValueError("Choose html or markdown.")
+    if not fragment or shell or not targets or targets.count(fragment) > 1:
+        return {"status": "script_rendered_or_unverified"}
+    if fragment in targets:
+        return {"status": "matched"}
+    result = {"status": "fragment_mismatch"}
+    key = _fragment_key(fragment)
+    candidates = [target for target in targets if key and _fragment_key(target) == key]
+    if len(candidates) == 1:
+        result["suggested_fragment"] = candidates[0]
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("artifact", type=Path)
-    parser.add_argument("keys", type=Path, help="JSON list of anchor definitions")
+    parser.add_argument("keys", nargs="?", type=Path, help="JSON list of anchor definitions")
+    parser.add_argument("--fragment", help="URL to check against the local HTML or Markdown file")
     args = parser.parse_args()
+    if (args.fragment is None) == (args.keys is None):
+        parser.error("Supply either a keys file or --fragment URL.")
+    if args.fragment is not None:
+        try:
+            content = args.artifact.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            content = None
+        kind = "markdown" if args.artifact.suffix.lower() in {".md", ".markdown"} else "html"
+        print(json.dumps(check_fragment(args.fragment, content, kind=kind), ensure_ascii=True))
+        return
     rows = anchor_checks(args.artifact.read_text(encoding="utf-8"), json.loads(args.keys.read_text(encoding="utf-8")))
     print(json.dumps(rows, ensure_ascii=True, indent=2))
 

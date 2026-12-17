@@ -43,6 +43,6 @@ printf '%s\n' '{"task":"study","language":"zh","route":"deep","brief":{"question
 
 ## 5. 交付或报告缺口
 
-报告独立通过后向 `finish` 提供拟交付消息，再用 `python3 scripts/check_delivery.py DIR` 验收。交付报告、出处、限制与修订摘要。无终端也须使用独立原生上下文，并说明无法执行的校验。保留原始回复、失败记录与交付史，按需另附。
+报告独立通过后向 `finish` 提供拟交付消息，再用 `python3 scripts/check_delivery.py DIR` 验收。原样转发封存的 `delivery_message`，禁止改写扩写。拟稿含报告、出处、限制与修订摘要。无终端也须使用独立原生上下文，并说明无法执行的校验。保留原始回复、失败记录与交付史，按需另附。
 
 必需材料或审阅遇阻、超时、截断或不可用时，保存进度并报告缺项。不得静默降级、擅换指定模型、删减必需输入或假装完成。披露证据局限不能关闭未完成义务，豁免须用户明确决定。中断后以 `status --view summary` 按原路由、原计划[恢复](references/task-continuity.zh-CN.md)。

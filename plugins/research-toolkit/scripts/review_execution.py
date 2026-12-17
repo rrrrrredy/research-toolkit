@@ -23,7 +23,7 @@ from task_storage import digest, load, nonempty, parse_json_object, safe_path, s
 
 def review(workflow, root, progress, evidence_paths, artifact, purpose, revision, include_assignment,
            host_result=None, scope="full_report", perspectives=None, domains=None, audit=None, *,
-           fresh_final=False, allow_final_continuation=True):
+           fresh_final=False, allow_final_continuation=True, additional_results=None):
     from check_delivery import sha256_file
     layered = progress.get("review_contract") == 4
     if layered and (progress.get("route") in ("review_only", "standard") or purpose == "review_only"):
@@ -207,26 +207,33 @@ def review(workflow, root, progress, evidence_paths, artifact, purpose, revision
             progress["review_contract"] = version_number
         save(root, "state/progress.json", progress)
     selected = selected_results(root, plan)
-    if host_result is not None:
-        available = {s["slot_id"]: s for s in next_slots(plan, selected)}
-        sid = host_result.get("slot_id") if isinstance(host_result, dict) else None
-        if sid not in available:
-            raise ValueError("host_result.slot_id is not a currently outstanding assignment.")
-        request, request_ref = assignment(root, plan, available[sid], selected)
-        from host_review import accept_result
-        accept_result(root, progress, plan, available[sid], request, request_ref, host_result, selected)
-        if layered:
-            promoted = layered_plan(root, plan, packet, receipt)
-            if promoted != plan:
-                plan = promoted
-                version = plan["input_version"]
-                frozen(root, retained_plan_path(plan), plan)
-                if scope == "full_report":
-                    progress["review_plan"] = plan
-                else:
-                    progress["unit_review_plans"][scope] = plan
-                save(root, "state/progress.json", progress)
-        selected = selected_results(root, plan)
+    submissions = [host_result, *(additional_results or [])] if host_result is not None else []
+    for index, supplied in enumerate(submissions):
+        try:
+            available = {s["slot_id"]: s for s in next_slots(plan, selected)}
+            sid = supplied.get("slot_id") if isinstance(supplied, dict) else None
+            if sid not in available:
+                raise ValueError("host_result.slot_id is not a currently outstanding assignment.")
+            request, request_ref = assignment(root, plan, available[sid], selected)
+            from host_review import accept_result
+            accept_result(root, progress, plan, available[sid], request, request_ref, supplied, selected)
+            if layered:
+                promoted = layered_plan(root, plan, packet, receipt)
+                if promoted != plan:
+                    plan = promoted
+                    version = plan["input_version"]
+                    frozen(root, retained_plan_path(plan), plan)
+                    if scope == "full_report":
+                        progress["review_plan"] = plan
+                    else:
+                        progress["unit_review_plans"][scope] = plan
+                    save(root, "state/progress.json", progress)
+            selected = selected_results(root, plan)
+        except (ValueError, OSError, TypeError, KeyError) as exc:
+            if additional_results is None:
+                raise
+            reason = exc.__cause__ if isinstance(exc, InvalidReviewResponse) else exc
+            raise ValueError(f"host_results[{index}] rejected, batch rolled back: {reason}") from exc
     pending = next_slots(plan, selected)
     requests = []
     shared = {}

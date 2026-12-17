@@ -458,6 +458,10 @@ def delivery(workspace, first_report, first_log, corrected):
     short = call(workspace, "finish", None, "--task", "case", "--artifact", "final.md",
                  "--message", "The requested report is complete.")
     assert short == done
+    assert done["delivery_message"].encode() == (root / "delivery_message.md").read_bytes()
+    assert cli("check_delivery.py", root, "--require-complete", "--actual-message",
+               root / "delivery_message.md", "--json")["actual_message_status"] == "matched"
+    print("PASS bound final.md, omitted and explicit, verbatim capture")
     current = call(workspace, "status", {"task": "case"})
     assert current["progress"]["status"] == "complete" and current["delivery_check"]["ok"]
     assert (root/"first-draft.md").read_bytes() == first_report
@@ -544,6 +548,7 @@ def units_and_evaluations(workspace, first_report, corrected):
         assert cli_evaluation == {key: value for key, value in evaluation.items() if key != 'submission_recorded'}
         summary = call(workspace, "review", evaluation_args, "--summary")
         assert summary == {
+            "next_command": evaluation["next_command"],
             "input_version": evaluation["input_version"], "scope": "full_report", "reviews_complete": True,
             "delivery_ready": False, "unit_ready": False, "evaluation_complete": True, "evaluation_verdict": verdict,
             "action_required": None, "completed_slots": 6, "required_slots": 6,
@@ -558,6 +563,111 @@ def units_and_evaluations(workspace, first_report, corrected):
         assert not (evaluation_root/'state/final_delivery.json').exists()
 
 
+def bound_delivery_and_batches(workspace):
+    import shlex
+    task = "batch"
+    root = file_io_path(workspace / task)
+    params = {"task": task, "evidence_paths": [], "include_assignment": True}
+    started = call(workspace, "start", {"task": task, "route": "deep", "brief": BRIEF})
+    assert task in started["next_command"]
+    (root / "source.md").write_bytes(b"Twelve shipments.\n")
+    draft = {"path": "report.md", "main": True, "host_task": "writer", "content": "14+28=72"}
+    data = {"task": task, "sources": [{"source_id": "S1", "title": "Log", "url": "https://example.org",
+            "source_type": "primary", "read_scope": "full_text", "read_evidence": "source.md"}],
+            "claims": [{"claim_id": "C1", "claim": "Twelve shipments", "claim_type": "verified_fact",
+                        "supporting_sources": ["S1"]}], "draft": draft}
+    denied = call(workspace, "save", data, "--enforce-draft", expected_exit=1)
+    assert denied["saved"] and denied["preflight"]["blocked"] and not denied["ok"]
+    draft["content"] = "The source reports twelve shipments.\n\nRevenue is unknown.\n"
+    saved = call(workspace, "save", {"task": task, "draft": draft}, "--request", "-", "--enforce-draft")
+    assert saved["ok"] and saved["preflight"]["ok"] and not saved["preflight"]["blocked"], saved
+    size = len(json.dumps(saved, ensure_ascii=False, separators=(",", ":")).encode())
+    assert size <= 3000
+    print(f"PASS save --enforce-draft {size} B including next_command")
+    assert saved["preflight"]["artifact_sha256"] == sha256_file(root / "report.md")
+    checked = call(workspace, "check-draft", None, "--task", task, "--enforce")
+    assert checked["ok"] and checked["artifact"] == "report.md"
+    assert "report.md" in checked["next_command"] and "review" in saved["next_command"]
+    for action, req in (("check-draft", {"task": task}), ("review", params), ("finish", {"task": task, "message": "Done."})):
+        rejected = call(workspace, action, {**req, "artifact": "final.md"}, expected_exit=1)
+        assert "registered main draft" in rejected["error"], rejected
+    if os.name != "nt":
+        flags = shlex.split(checked["next_command"])
+        pending = cli("research_workflow.py", *flags[2:], request={"evidence_paths": [], "include_assignment": True})
+    else:
+        pending = call(workspace, "review", params)
+    def replies(pending):
+        batch = []
+        for job in pending["assignments"]:
+            req = expand_assignment(pending, job)
+            slot = job["slot_id"]
+            identity = "reader-" + slot
+            base = slot + "-" + req.get("phase", "content")
+            reply = base + ".json"
+            execution = base + "-execution.json"
+            (root / reply).write_bytes(json.dumps(SyntheticRunner().current_contract(req)).encode())
+            (root / execution).write_bytes(json.dumps({"host_task": identity, "status": "completed",
+                "assignment_version": req["assignment_version"], "synthetic": True}).encode())
+            batch.append(dict(slot_id=slot, host_task=identity, response_path=reply, execution_path=execution))
+        return batch
+
+    initial = replies(pending)
+    assert len(initial) == 3
+    originals = files(root)
+    for bad in ({"host_task": "writer"}, {"execution_path": initial[0]["execution_path"]},
+                {"response_path": initial[0]["response_path"]}):
+        failed = call(workspace, "review", {**params, "host_results": [initial[0], {**initial[1], **bad}]}, expected_exit=1)
+        assert "host_results[1]" in failed["error"] and files(root) == originals, failed
+    conflict = call(workspace, "review", {**params, "host_results": initial, "host_result": initial[0]}, expected_exit=1)
+    assert "never both" in conflict["error"] and files(root) == originals
+    with subprocess.Popen([sys.executable, "-B", str(SCRIPTS / "research_workflow.py"), "review",
+                           "--workspace", str(workspace), "--stream"], stdin=subprocess.PIPE,
+                           stdout=subprocess.PIPE, env=ENV) as proc:
+        groups = []
+        try:
+            for _ in range(4):
+                batch = replies(pending)
+                groups.append(len(batch))
+                proc.stdin.write(json.dumps({**params, "host_results": batch}).encode() + b"\n")
+                proc.stdin.flush()
+                pending = json.loads(proc.stdout.readline())
+                assert pending.get("submissions_recorded") == len(batch), pending
+            proc.stdin.close()
+            assert proc.wait(timeout=30) == 0
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+    assert groups == [3, 1, 1, 1] and pending["delivery_ready"], pending
+    assert "finish" in pending["next_command"]
+    assert [row["slot_id"] for row in workflow.rows_for(root)[:3]] == [x["slot_id"] for x in initial]
+    sealed = call(workspace, "finish", {"task": task, "message": "Sent the report.\nRead the limits."})
+    assert sealed["completed"] and "check_delivery.py" in sealed["next_command"]
+    assert "report.md" in sealed["next_command"] and sealed["delivery_handoff"] == "verbatim"
+    detailed = call(workspace, "finish", {"task": task, "message": sealed["message"]}, "--details")
+    assert len(detailed["delivery_check"]["review_completion"]["selected_attempts"]) == 6
+    approved = sealed["delivery_message"]
+    assert approved.encode() == (root / "delivery_message.md").read_bytes()
+    state = call(workspace, "status", None, "--task", task, "--view", "summary")
+    assert state["delivery_summary"]["delivery_message"] == approved
+    assert check_completion(root)["ok"]
+    wrong = cli("check_delivery.py", root, "--artifact", "final.md", "--json", expected_exit=1)
+    assert "delivery_receipt_artifact_mismatch" in wrong["flags"]
+    capture = workspace / "reply.txt"
+    for status, text in (("matched", approved), ("expanded", approved + " More."),
+                         ("expanded", approved + " "), ("truncated", approved[:8]),
+                         ("paraphrased", "The report was sent."), ("unreadable", None)):
+        if text is None:
+            capture.unlink()
+        else:
+            capture.write_bytes(text.encode())
+        seen = cli("check_delivery.py", root, "--actual-message", capture, "--require-complete", "--json",
+                   expected_exit=0 if status == "matched" else 1)
+        assert seen["actual_message_status"] == status
+        if status not in ("matched", "unreadable"):
+            assert "actual_delivery_mismatch" in seen["flags"]
+    print("PASS bound report.md, exact handoff and mismatch classes, atomic rollback, 6 receipts in 4 batches / 1 process")
+
+
 def public_fields(workspace):
     # Independent inventory. Both the minimal and complete request must bind to the public handler.
     expected = {
@@ -565,9 +675,9 @@ def public_fields(workspace):
         "status": ("status", "task", "language stage methods work compact view"),
         "guide": ("guidance", "stage", "language methods role"),
         "review": ("review", "task evidence_paths", "artifact purpose revision reviewer self_review "
-                   "include_assignment host_result scope perspectives domains audit"),
+                   "include_assignment host_result host_results scope perspectives domains audit"),
         "finish": ("finish", "task", "message delivery_message artifact"),
-        "save": ("save_records", "task", "sources claims requirements draft replace brief"),
+        "save": ("save_records", "task", "sources claims requirements draft replace brief check_draft enforce_draft"),
         "check-draft": ("check_draft", "task", "artifact enforce"),
         "check-reviewer": ("review_readiness", "", ""),
         "check-updates": ("check_updates", "task source_id", ""),
@@ -583,7 +693,10 @@ def public_fields(workspace):
             minimal["delivery_message"] = "value"
         positional = () if action in {"guide", "check-reviewer"} else (workspace,)
         with patch.object(workflow, handler, autospec=True) as function:
-            for request in (minimal, {**minimal, **dict.fromkeys(optional.split(), "value")}):
+            full = {**minimal, **dict.fromkeys(optional.split(), "value")}
+            if action == "review":
+                full.pop("host_results")
+            for request in (minimal, full):
                 workflow._dispatch(action, request, workspace)
                 function.assert_called_once_with(*positional, **request)
                 function.reset_mock()
@@ -717,6 +830,7 @@ def main():
         check(11, delivery, first, log, corrected)
         check(12, units_and_evaluations, first, corrected)
         public_fields(workspace)
+        bound_delivery_and_batches(workspace)
         print("PASS security: 9 public actions, workspace rejected for all, config/runner/budget rejected on both CLIs.")
         short_options(workspace)
 

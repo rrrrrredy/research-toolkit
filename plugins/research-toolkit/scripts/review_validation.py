@@ -304,7 +304,6 @@ def accept_result(root, progress, plan, slot, request, request_ref, supplied, se
     execution_raw = safe_path(root, supplied["execution_path"]).read_bytes()
     for name, content in (("response.txt", raw), ("execution.json", execution_raw)):
         target = safe_path(root, prefix + "/" + name)
-        target.parent.mkdir(parents=True, exist_ok=True)
         write_bytes(root, target, content)
     record_type = {"reviewer": "model_review", "auditor": "review_audit", "acceptance": "final_acceptance",
                    "verifier": "blind_verification"}[slot["role"]]

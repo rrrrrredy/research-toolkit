@@ -54,6 +54,14 @@ The table describes the nine actions of the [shared CLI](#skill-only-and-cli-fal
 | `finish` | Complete a managed task by checking the current report and its delivery requirements. | For Skill-only use, complete independent review, audit and acceptance and deliver the requested report and citations; no tool receipt is required. |
 | `check-reviewer` | Diagnose configuration and dependencies for an explicitly selected external backend. | Native subagents need no external service configuration check. |
 
+### Fewer CLI calls
+
+Run each returned `next_command` from the toolkit directory. With `--stdin-fields`, supply the remaining fields in one JSON object on stdin, omitting arguments already present in the command. With `--request -`, supply the whole request including `task` on stdin. A file request and `--task` are mutually exclusive.
+
+Use `save --check-draft` to observe or `save --enforce-draft` to enforce the preflight in the same call. JSON accepts `check_draft` or `enforce_draft`. On rejection, `saved: true` means the draft remains available for correction. Read the coverage counts even on a clean result. A Tier B `arithmetic_coverage_zero` calls for independent verification.
+
+For native review, submit either `host_result` or a nonempty ordered `host_results` list. A rejected entry rolls back its list. Keep the same task and inputs. With `review --workspace DIR --stream`, send a full review request with `host_results` per line, read its JSON reply, then obtain the next independent results against the new bindings. Each line commits separately. For a clean Contract 3 run this permits three reviewers, audit, blind read and reconciliation in four batches through one process. Never anticipate later assignments. Use `review --details` or `finish --details` outside the stream to include the complete selection of attempt IDs.
+
 ## Writer instructions and revision budget
 
 Run `python3 scripts/research_workflow.py guide --stage draft --role writer`. Send only the returned JSON field `.prompt` to the writer. The envelope, `guidance[0].content` and the builder's `writing` field duplicate the same prose. Supply the study's evidence and analysis separately.

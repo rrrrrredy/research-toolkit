@@ -103,7 +103,9 @@ The eval runner also checks declared length requirements at terminal delivery wh
 python3 <skill-directory>/scripts/check_delivery.py <task-directory> --actual-message captured-reply.md
 ```
 
-For current and historical tasks, the supplied capture is compared with the bound intended message, normalizing only line endings and outer whitespace. A runtime caller can retain its final-message output separately and call the checker after the run. Retain the original runtime output and document any extraction of client metadata; do not silently remove substantive differences.
+When you omit `--artifact`, the checker reads `primary_artifact` or `artifact` in the receipt, then `current_artifact.path` in progress, then `final.md`. Workflow actions use the registered draft. Explicit names must match the binding. On successful report delivery, forward `delivery_message` from `finish` verbatim, including whitespace. Do not rewrite or expand it. The terminal `status --view summary` repeats the sealed text under `delivery_summary`.
+
+Retain the runtime capture separately. Contract 3 and 4 compare its UTF-8 bytes with the sealed text. Historical report contracts 1 and 2 retain their line-ending and outer-whitespace normalization. `actual_message_status` distinguishes `matched`, `expanded`, `truncated`, `paraphrased` and `unreadable`. Containment distinguishes additions from omissions. Other edits are classified as paraphrases without judging semantic similarity. Record any extraction of client metadata.
 
 The `delivery_observation` result is `not_provided`, `matched`, `mismatch`, or `unreadable`. Missing or different supplied captures fail. `not_provided` means only the intended message was checked, not that the actual user received it.
 

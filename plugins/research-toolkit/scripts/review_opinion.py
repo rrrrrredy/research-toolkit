@@ -94,9 +94,6 @@ def checked_opinion(root, progress, plan):
 def delivery_check(root, progress, artifact=None):
     plan = progress["review_plan"]
     try:
-        if artifact == "final.md" and not safe_path(root, artifact).exists():
-            # The standalone checker uses final.md as its historical default.
-            artifact = None
         if artifact is not None and artifact not in (plan["artifact"], opinion_path(plan)):
             raise ValueError("Select the reviewed subject or its sealed independent opinion.")
         if (progress.get("stage"), progress.get("status")) != ("final", "complete"):

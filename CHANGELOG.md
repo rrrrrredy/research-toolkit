@@ -2,6 +2,12 @@
 
 Releases are grouped by tag. A -dev heading describes unpublished work.
 
+## v4.5.0 — 2026-12-17
+
+- Resolve the bound manuscript automatically and return the sealed message for verbatim forwarding. Compare actual replies with that message.
+- Return executable next steps. Save and preflight drafts in one call, then submit independent host results in ordered batches.
+- Extend arithmetic checks to prices, quantities and itemized totals. Disclose zero coverage, replay earlier rules and inspect URL fragments offline. [Release notes](docs/releases/v4.5.0.md)
+
 ## v4.4.0 — 2026-12-17
 
 - Add a Claude Code marketplace alongside Codex. Test local installation, repeat installation and removal on both CLIs. Verify the same ZIP in the Antigravity plugin layout without loading the desktop UI.

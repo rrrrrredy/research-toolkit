@@ -701,25 +701,47 @@ def assess_limitation_disclosure(message: str, limitations: list[str]) -> dict[s
             "semantic_verification": False}
 
 
-def inspect_actual_delivery(actual_message: Path | None, intended_message: str | None):
-    """Compare an optional caller capture against the recorded delivery."""
+def inspect_actual_delivery(actual_message, intended_path, add, *, legacy=False):
+    """Classify a supplied capture. Only historical diagnostics normalize newlines."""
     if actual_message is None:
-        return "not_provided", None
+        return {"delivery_observation": "not_provided"}
     try:
-        captured = Path(actual_message).read_text(encoding="utf-8")
+        captured = Path(actual_message).read_bytes().decode("utf-8")
+        intended = None
+        if intended_path is not None:
+            with open_binary(intended_path) as stream:
+                intended = stream.read().decode("utf-8")
     except (OSError, UnicodeError):
-        return "unreadable", ("missing_actual_delivery",
-                              "The caller-provided actual delivery capture is missing or unreadable.")
-    normalize = lambda text: text.replace("\r\n", "\n").replace("\r", "\n").strip()
-    if intended_message is None or normalize(captured) != normalize(intended_message):
-        return "mismatch", ("actual_delivery_mismatch",
-                            "The captured actual reply differs from the receipt-bound intended message.")
-    return "matched", None
+        add("missing_actual_delivery", "Actual or intended delivery is missing or unreadable.")
+        return {"delivery_observation": "unreadable", "actual_message_status": "unreadable"}
+    if legacy and intended is not None:
+        captured, intended = (s.replace("\r\n", "\n").replace("\r", "\n").strip()
+                              for s in (captured, intended))
+    if captured == intended:
+        return {"delivery_observation": "matched", "actual_message_status": "matched"}
+    if intended is not None and intended in captured:
+        status = "expanded"
+    elif intended is not None and captured in intended:
+        status = "truncated"
+    else:
+        status = "paraphrased"
+    add("actual_delivery_mismatch", f"Actual reply differs from the sealed message ({status}). Forward it verbatim.")
+    return {"delivery_observation": "mismatch", "actual_message_status": status}
+
+
+def bound_artifact(progress, receipt=None):
+    """Use a recorded name only for omitted arguments. Paths still pass normal validation."""
+    current = progress.get("current_artifact")
+    for record, key in ((receipt, "primary_artifact"), (receipt, "artifact"), (current, "path")):
+        name = record.get(key) if isinstance(record, dict) else None
+        if isinstance(name, str) and name.strip():
+            return name
+    return "final.md"
 
 
 def evaluate_delivery(
     project_root: Path,
-    artifact: str = "final.md",
+    artifact: str | None = None,
     delivery_message: str = "delivery_message.md",
     receipt: str = "state/final_delivery.json",
     actual_message: Path | None = None,
@@ -763,6 +785,10 @@ def evaluate_delivery(
         add("invalid_completion_status", "Status 'complete' requires stage 'final'.")
 
     plan = progress.get("review_plan")
+    opinion = isinstance(plan, dict) and plan.get("purpose") == "review_only"
+    if artifact is None and not opinion:
+        path = resolve_inside(root, receipt)
+        artifact = bound_artifact(progress, read_json_or_none(path) if path else None)
     if progress.get("route") == "standard":
         from standard_review import delivery_check
         checked = delivery_check(root, progress, artifact, receipt, delivery_message)
@@ -770,15 +796,13 @@ def evaluate_delivery(
             add(flag, finding)
         if checked["findings"] and not checked["ok"]:
             findings = [*dict.fromkeys([*findings, *checked["findings"]])]
-        intended = read_text(root / delivery_message) if checked["ok"] and actual_message is not None else None
-        observation, issue = inspect_actual_delivery(actual_message, intended)
-        if issue:
-            add(*issue)
+        intended = resolve_inside(root, delivery_message) if checked["ok"] and actual_message is not None else None
+        observation = inspect_actual_delivery(actual_message, intended, add)
         return {**checked, "ok": not flags, "flags": flags, "findings": findings,
                 "stage": stage, "status": status, "terminal_state": stage == "final" and status == "complete",
                 "delivery_contract_version": contract_version, "warnings": [],
                 "current_contract_checked": current,
-                "semantic_verification": False, "delivery_observation": observation}
+                "semantic_verification": False, **observation}
     if isinstance(plan, dict) and plan.get("purpose") == "review_only":
         from review_opinion import delivery_check, receipt_path
         checked = delivery_check(root, progress, artifact)
@@ -786,15 +810,13 @@ def evaluate_delivery(
             add("invalid_delivery_path", "Select the receipt bound to the independent opinion.")
         for flag, finding in zip(checked["flags"], checked["findings"]):
             add(flag, finding)
-        intended = read_text(Path(checked["artifact"])) if checked["ok"] and actual_message is not None else None
-        observation, issue = inspect_actual_delivery(actual_message, intended)
-        if issue:
-            add(*issue)
+        intended = Path(checked["artifact"]) if checked["ok"] and actual_message is not None else None
+        observation = inspect_actual_delivery(actual_message, intended, add)
         return {**checked, "ok": not flags, "flags": flags, "findings": findings,
                 "stage": stage, "status": status, "terminal_state": stage == "final" and status == "complete",
                 "delivery_contract_version": contract_version,
                 "current_contract_checked": current,
-                "semantic_verification": False, "delivery_observation": observation}
+                "semantic_verification": False, **observation}
 
     message_path = resolve_inside(root, delivery_message)
     receipt_path = resolve_inside(root, receipt)
@@ -873,7 +895,8 @@ def evaluate_delivery(
                 "insufficient_final_review_scope",
                 "The delivery receipt does not cover the global final delivery.",
             )
-        if receipt_data.get("artifact") != artifact:
+        if (receipt_data.get("primary_artifact", receipt_data.get("artifact")) != artifact
+                or receipt_data.get("artifact", artifact) != artifact):
             add("delivery_receipt_artifact_mismatch", "The receipt names a different primary artifact.")
         if collect_open_issues(receipt_data):
             add("invalid_delivery_receipt", "The delivery receipt records unresolved issues despite PASS status.")
@@ -989,9 +1012,8 @@ def evaluate_delivery(
             "paraphrase is not verification. Inspect limitation_disclosure.unmatched_limitations."
         )
 
-    delivery_observation, issue = inspect_actual_delivery(actual_message, message if message_exists else None)
-    if issue:
-        add(*issue)
+    observation = inspect_actual_delivery(actual_message, message_path if message_exists else None,
+                                          add, legacy=contract_version in (1, 2))
 
     return {
         "ok": not flags,
@@ -1009,14 +1031,14 @@ def evaluate_delivery(
         "accepted_limitations": accepted_limitations,
         "limitation_disclosure": disclosure,
         "warnings": warnings,
-        "delivery_observation": delivery_observation,
+        **observation,
     }
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project_root", nargs="?", default=".")
-    parser.add_argument("--artifact", default="final.md")
+    parser.add_argument("--artifact", help="Default to the bound manuscript.")
     parser.add_argument("--delivery-message", default="delivery_message.md")
     parser.add_argument("--receipt", default="state/final_delivery.json")
     parser.add_argument(

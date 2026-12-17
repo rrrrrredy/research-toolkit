@@ -11,12 +11,12 @@ import tempfile
 import time
 import unittest
 
-from anchor_diagnostics import anchor_checks
+from anchor_diagnostics import anchor_checks, check_fragment
 from calc_ledger import LEDGER
 from check_research_workflow import BRIEF
 from material_calculation import calculate_in_context, draft_structure
 import research_workflow as workflow
-from verify_draft import SUPPORTED_RULE_VERSIONS, verify_draft
+from verify_draft import SUPPORTED_RULE_VERSIONS, compact_preflight, verify_draft
 
 
 def table(headers, *rows):
@@ -57,8 +57,10 @@ class ObserverTests(unittest.TestCase):
             self.assertEqual(result["delivery_status"], "not_assessed")
             report = result["preflight"]
             self.assertEqual(set(report), {"rule_version", "mode", "would_block", "elapsed_ms", "tier_a",
-                                           "tier_b", "unsupported", "tier_a_count", "tier_b_count", "unsupported_count"})
-            self.assertEqual((report["rule_version"], report["mode"]), ("p2-v3", "observe"))
+                                           "tier_b", "unsupported", "tier_a_count", "tier_b_count", "unsupported_count",
+                                           "checked_inline_equations", "checked_cells", "numeric_tables",
+                                           "unresolved_equations"})
+            self.assertEqual((report["rule_version"], report["mode"]), ("p2-v4", "observe"))
             self.assertTrue(report["would_block"])
             self.assertEqual(report["tier_a_count"], 3)
             self.assertEqual([x["rule"] for x in report["tier_a"]], ["private_citation", "repeated_paragraph", "total"])
@@ -521,17 +523,17 @@ class PreflightGate(unittest.TestCase):
         print(f"M8: {len(bad)}/{len(bad)} inline mutations, 0/{len(controls)} false blocks")
 
     def test_versioned_inline_boundaries(self):
-        self.assertEqual(SUPPORTED_RULE_VERSIONS, ("p2-v1", "p2-v2", "p2-v3"))
+        self.assertEqual(SUPPORTED_RULE_VERSIONS, ("p2-v1", "p2-v2", "p2-v3", "p2-v4"))
         for text, expected in (
-                ("14 + 28 = 72", (0, 1, 1)), ("**14 + 28 = 72**", (0, 0, 1)),
-                ("1 + 2 = 4", (0, 0, 1)), ("合计（元）：20×5 = 0.1千元", (0, 1, 0)),
-                (r"\text{A}；14+28=72", (0, 0, 1)), ("14+28=72, 7+8=40", (0, 1, 2))):
+                ("20×5 = $300", (0, 0, 0, 1)), ("14 + 28 = 72", (0, 1, 1, 1)), ("**14 + 28 = 72**", (0, 0, 1, 1)),
+                ("1 + 2 = 4", (0, 0, 1, 1)), ("合计（元）：20×5 = 0.1千元", (0, 1, 0, 0)),
+                (r"\text{A}；14+28=72", (0, 0, 1, 1)), ("14+28=72, 7+8=40", (0, 1, 2, 2))):
             for version, count in zip(SUPPORTED_RULE_VERSIONS, expected):
                 with self.subTest(text=text, version=version):
                     result = verify_draft(text, mode="enforce", rule_version=version)
                     self.assertEqual((result["rule_version"], len(result["tier_a"]), result["blocked"]),
                                      (version, count, bool(count)))
-        for value in ("", "p2-v0", "p2-v4", True, [], {}):
+        for value in ("", "p2-v0", "p2-v5", True, [], {}):
             with self.assertRaises(ValueError):
                 verify_draft("", rule_version=value)
 
@@ -560,6 +562,80 @@ class PreflightGate(unittest.TestCase):
         for text in ("合计（元）：20×5=0.3千元", "数量（件）：1,200 ÷ 2 = 0.9千件"):
             item, = verify_draft(text)["tier_a"]
             self.assertEqual(item["expression"], text.split("：")[1])
+
+    def test_open_arithmetic(self):
+        equations = (
+            ("4,990 × 0.015 + 3 × 4.50 + 35 × 0.36", "=", "100.95", "101.95"),
+            ("4,990 GB × $0.015/GB + 3 × $4.50 + 35 GB × $0.36/GB", "=", "$100.95", "$100.96"),
+            ("3 GB × 1.50 美元/GB", "=", "4.50 美元", "5.00 美元"),
+            ("€20.30 − €11.20", "=", "€9.10", "€9.09"),
+            ("10 欧元 + 35 欧元", "=", "45 欧元", "40 欧元"),
+            ("6 × 900 ÷ 2,400", "=", "2.25 秒", "3.25 秒"),
+            ("750/504", "≈", "1.49 秒", "2.49 秒"),
+            ("1,024 GB - 20 GB", "=", "1,004 GB", "1,002 GB"),
+        )
+        for expr, op, good, bad in equations:
+            for value in (good, bad):
+                text = f"{expr} {op} {value}"
+                with self.subTest(text=text):
+                    report = verify_draft(text, mode="enforce")
+                    self.assertEqual(report["blocked"], value == bad)
+                    self.assertEqual(report["counts"]["checked_inline_equations"], 1)
+                    self.assertEqual(report["counts"]["unresolved_equations"], 0)
+        examples = (
+            ("项目|存储费（美元）|请求费（美元）|小计（美元）|流量费（美元）|合计（美元）",
+             "A|74.85|13.50|88.35|12.60|100.95", 2),
+            ("Item|Storage|Requests|Total", "A|€12.50|€0.10|€12.60", 1),
+            ("项目|容量上限 (GB)|实际用量 (GB)|差额 (GB)", "甲|2,400|1,800|600", 1),
+            ("Item|Cap|Actual|Headroom", "A|$140|$100|$40", 1),
+        )
+        for header, row, count in examples:
+            for value in (row, row.rsplit("|", 1)[0] + "|" + re.sub(r"\d.*", "999", row.split("|")[-1])):
+                with self.subTest(row=value):
+                    report = verify_draft(table(header, value), mode="enforce")
+                    self.assertEqual(report["blocked"], row != value)
+                    self.assertEqual(report["counts"]["checked_cells"], count)
+                    self.assertEqual(report["counts"]["numeric_tables"], 1)
+        print(f"Open arithmetic: {len(equations)} equations, {len(examples)} tables, clean and mutated pairs")
+
+    def test_coverage_disclosure(self):
+        for text in ("2 GB + 4 秒 = 1 GB", "€10 + $10 = $40", "2 GB × 1024 = 2048 MB",
+                     "3 × rate = $99", "2/0 = 1", table("Item|Cost", "A|14"),
+                     table("项目|单价|数量|合计", "甲|10|10|100"), table("Item|Budget|Actual|Total", "A|$30|$8|$8")):
+            with self.subTest(text=text):
+                report = self.check_clean(text)
+                brief = compact_preflight(report)
+                self.assertEqual((brief["checked_cells"], brief["checked_inline_equations"]), (0, 0))
+                self.assertGreater(brief["numeric_tables"] + brief["unresolved_equations"], 0)
+                self.assertIn("arithmetic_coverage_zero", [note["rule"] for note in brief["tier_b"]])
+        for text in ("5 × 5 = 25", "Only text.", "https://example.org/1+2=3"):
+            self.assertNotIn("arithmetic_coverage_zero", [note["rule"] for note in self.check_clean(text)["tier_b"]])
+        for version in SUPPORTED_RULE_VERSIONS[:-1]:
+            old = verify_draft("20 × 5 = $300", rule_version=version)
+            self.assertNotIn("numeric_tables", old["counts"])
+            self.assertNotIn("checked_inline_equations", compact_preflight(old))
+
+    def test_static_fragments(self):
+        html = ('<h2 id="Details">A</h2><a name="16-6-0"></a><p id="cypress-run-spec-lt-spec-gt">B</p>'
+                '<h3 id="中文">C</h3>')
+        self.assertEqual(check_fragment("#16-6-0", html), {"status": "matched"})
+        self.assertEqual(check_fragment("#%E4%B8%AD%E6%96%87", html)["status"], "matched")
+        for old, target in (("details", "Details"), ("1660", "16-6-0"),
+                            ("cypress-run---spec-spec", "cypress-run-spec-lt-spec-gt")):
+            self.assertEqual(check_fragment("https://example.org/#" + old, html),
+                             {"status": "fragment_mismatch", "suggested_fragment": target})
+        for text in (html, html + '<p id="DETAILS">D</p>'):
+            self.assertEqual(check_fragment("#unrelated", text), {"status": "fragment_mismatch"})
+        self.assertEqual(check_fragment("#details", html + '<p id="DETAILS">D</p>'), {"status": "fragment_mismatch"})
+        self.assertEqual(check_fragment("#x", '<div id="app"></div><script>run()</script>')["status"],
+                         "script_rendered_or_unverified")
+        self.assertEqual(check_fragment("#x", None)["status"], "unreachable_or_missing")
+        md = "# How to run\n\n~~~\n# Ignored\n~~~\nHow to run\n---\n"
+        self.assertEqual(check_fragment("#how-to-run-1", md, kind="markdown")["status"], "matched")
+        self.assertEqual(check_fragment("#ignored", md, kind="markdown")["status"], "fragment_mismatch")
+        for text in ('<a id="section"></a>', '## Topic {#section}'):
+            self.assertEqual(check_fragment("#section", text, kind="markdown")["status"], "matched")
+        print("Static fragments: 4 states, 3 unique fixes, no ambiguous suggestions")
 
     def test_mutations(self):
         scores = {f"M{i}": [] for i in range(1, 8)}

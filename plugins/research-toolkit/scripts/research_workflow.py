@@ -7,22 +7,23 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 from functools import wraps
 
 import cli_spec
 from delivery_overlay import delivery_target, json_bytes, original_hashes, overlay_context, text_bytes
 from draft_prose import PRIVATE_CITATION, prose_lines, repeated_paragraphs, without_inline_code
 from task_lock import task_lock
-from task_snapshot import read_text
+from task_snapshot import current_snapshot, read_bytes, read_text
 from run_observation import now, record_event
 from task_context import (current_work, runtime_identity, require_current_artifact,
                           task_inputs, source_inputs, prepare_work)
-from task_storage import nonempty, safe_path, load, save, save_text, task_root
+from task_storage import nonempty, safe_path, load, review_batch, save, save_text, task_root
 from research_guidance import BRIEF_FIELDS, BRIEF_FIELDS_ZH, STAGE_FILES, normalize_language, guidance, method_index
 from research_routes import brief_missing, routing_view, select_route, standard_work
 
 
-from check_delivery import (REQUIRED_HASH_INPUTS, OPTIONAL_HASH_INPUTS, evaluate_delivery,
+from check_delivery import (REQUIRED_HASH_INPUTS, OPTIONAL_HASH_INPUTS, bound_artifact, evaluate_delivery,
                             inspect_csv_text, inspect_jsonl, inspect_jsonl_text,
                             inspect_reading_evidence, inspect_source_reading_evidence, inspect_required_reading, reading_evidence_target,
                             inspect_length_constraints,
@@ -69,6 +70,11 @@ def _appended_review(root, row):
 
 
 def append_row(root, row):
+    snapshot = current_snapshot(root)
+    if snapshot is not None and snapshot.review_batch is not None:
+        snapshot.review_batch[0].append(row)
+        snapshot.invalidate(safe_path(root, "logs/review.jsonl"))
+        return
     save_text(root, "logs/review.jsonl", _appended_review(root, row), newline="")
 
 
@@ -76,6 +82,9 @@ def rows_for(root):
     rows, errors = inspect_jsonl(safe_path(root, "logs/review.jsonl"), "Review")
     if errors:
         raise ValueError("Review history is malformed; preserve it and resolve the record error.")
+    snapshot = current_snapshot(root)
+    if snapshot is not None and snapshot.review_batch is not None:
+        return rows + snapshot.review_batch[0]
     return rows
 
 
@@ -223,9 +232,32 @@ def start(workspace: Path, task: str, brief: dict, language="en", route=None,
 
 
 @task_operation
-def save_records(workspace: Path, task: str, sources=None, claims=None, requirements=None, draft=None, replace=None, brief=None):
+def save_records(workspace: Path, task: str, sources=None, claims=None, requirements=None, draft=None,
+                 replace=None, brief=None, *, check_draft=False, enforce_draft=False):
     from research_records import save_records as persist
-    return persist(task_root(workspace, task), sources, claims, requirements, draft, replace, brief)
+    if type(check_draft) is not bool or type(enforce_draft) is not bool:
+        raise ValueError("check_draft and enforce_draft must be booleans.")
+    root = task_root(workspace, task)
+    inspect = check_draft or enforce_draft
+    if inspect:
+        if not isinstance(draft, dict) or not nonempty(draft.get("path")):
+            raise ValueError("save with draft checks requires draft.path and a manuscript.")
+        if not draft.get("main"):
+            require_current_artifact(load(root, "state/progress.json"), draft["path"])
+    result = persist(root, sources, claims, requirements, draft, replace, brief)
+    if inspect and result.get("ok"):
+        checked = _check_draft(root, draft["path"], enforce_draft)
+        compact = checked["preflight"]
+        result.update(saved=True, ok=checked["ok"], preflight={
+            **{k: v for k, v in compact.items() if k not in ("tier_a", "tier_b", "unsupported")},
+            "artifact": checked["artifact"], "artifact_sha256": checked["artifact_sha256"],
+            "ok": checked["ok"], "error_count": len(checked["errors"])})
+        if any(note["rule"] == "arithmetic_coverage_zero" for note in compact["tier_b"]):
+            result["preflight"]["arithmetic_coverage_zero"] = True
+        if checked["errors"]:
+            result["preflight"]["first_error"] = checked["errors"][0][:160]
+            result["next_action"] = "Draft saved. Resolve errors before review. Run check-draft for details."
+    return result
 
 
 @task_operation
@@ -318,7 +350,7 @@ def _status(root, task, language, stage, methods, work, view, *, host_work=False
             try:
                 name = "state/final_delivery.json"
                 receipt = load(root, name)
-                artifact = receipt["artifact"]
+                artifact = bound_artifact(progress, receipt)
                 require_current_artifact(progress, artifact)
                 safe_path(root, artifact)
                 if progress.get("route") != "standard":
@@ -351,6 +383,13 @@ def _status(root, task, language, stage, methods, work, view, *, host_work=False
             "changes": latest_changes(root),
             **({"work_context": work_packet} if work_packet is not None else {}),
             **method_guide, **routing_view(progress)}
+
+
+def _handoff(root, progress, check):
+    # Read the exact published bytes, including any platform-specific newlines.
+    opinion = (progress.get("review_plan") or {}).get("purpose") == "review_only"
+    path = Path(check["artifact"]) if opinion else safe_path(root, "delivery_message.md")
+    return {"delivery_handoff": "verbatim", "delivery_message": read_bytes(path).decode("utf-8")}
 
 
 def _compact_status(root, view, progress, work, packet, delivery, receipt_name):
@@ -389,6 +428,8 @@ def _compact_status(root, view, progress, work, packet, delivery, receipt_name):
         result["delivery_summary"] = {"ok": check["ok"], "recorded_status": delivery["recorded_status"],
                                       "flags": blockers["delivery_flags"], "findings": blockers["delivery_findings"],
                                       "receipt_path": receipt_name}
+        if view == "summary" and check["ok"]:
+            result["delivery_summary"].update(_handoff(root, progress, check))
     if packet is not None:
         from task_storage import digest
         result["work_summary"] = {"unit_id": packet.get("unit_id"),
@@ -433,10 +474,10 @@ def completion(root, progress, artifact, *, require_report_ready=True):
                                      require_report_ready=require_report_ready)
 
 
-def review(workspace: Path, task: str, evidence_paths: list[str], artifact="final.md",
+def review(workspace: Path, task: str, evidence_paths: list[str], artifact=None,
            purpose="report_delivery", revision=False, reviewer=None, self_review=None, include_assignment=False,
            host_result=None, scope="full_report", perspectives=None, domains=None, audit=None, *, config=None,
-           runner=run_reviewer, budget=None) -> dict:
+           runner=run_reviewer, budget=None, host_results=None) -> dict:
     """Prepare or receive independent agent tool work using the existing review interface."""
     import host_review
     root = task_root(workspace, task)
@@ -448,7 +489,25 @@ def review(workspace: Path, task: str, evidence_paths: list[str], artifact="fina
         raise ValueError("reviewer must be independent or external; omit it for native agents.")
     with task_lock(root):
         progress = load(root, "state/progress.json")
-        if config is None and not backend_configured() and reviewer != "external":
+        if artifact is None:
+            artifact = bound_artifact(progress)
+        native = config is None and not backend_configured() and reviewer != "external"
+        if host_results is not None:
+            if host_result is not None:
+                raise ValueError("Use host_result for one reply or host_results for a list, never both.")
+            if not native:
+                raise ValueError("host_results requires native host review. Do not mix configured reviewers.")
+            if not isinstance(host_results, list) or not host_results or not all(isinstance(r, dict) for r in host_results):
+                raise ValueError("host_results must be a nonempty list of host result objects.")
+            if (progress.get("route") == "standard" or purpose == "review_only") and len(host_results) != 1:
+                raise ValueError("This route has only one independent assignment.")
+            with review_batch(root):
+                result = host_review.review(sys_module(), root, progress, evidence_paths, artifact, purpose,
+                    revision, include_assignment, host_results[0], scope, perspectives, domains, audit,
+                    additional_results=host_results[1:])
+                result["submissions_recorded"] = len(host_results)
+                return result
+        if native:
             return host_review.review(sys_module(), root, progress, evidence_paths, artifact, purpose,
                 revision, include_assignment, host_result, scope, perspectives, domains, audit)
         trusted = validate_review_config(config) if config is not None else load_review_config()
@@ -503,14 +562,20 @@ def repeated_paragraph_warnings(report: str) -> list[str]:
 
 
 @task_operation
-def check_draft(workspace: Path, task: str, artifact="final.md", *, enforce=False) -> dict:
+def check_draft(workspace: Path, task: str, artifact=None, *, enforce=False) -> dict:
     """Inspect current draft records and explicit length bounds without delivery or model calls."""
+    return _check_draft(task_root(workspace, task), artifact, enforce)
+
+
+def _check_draft(root, artifact, enforce):
     from verify_draft import compact_preflight, verify_draft
     if type(enforce) is not bool:
         raise ValueError("enforce must be a boolean.")
-    root = task_root(workspace, task)
-    path = safe_path(root, artifact)
     progress = load(root, "state/progress.json")
+    if artifact is None:
+        artifact = bound_artifact(progress)
+    require_current_artifact(progress, artifact)
+    path = safe_path(root, artifact)
     errors = []
     missing = brief_missing(progress)
     if missing:
@@ -565,7 +630,7 @@ def check_draft(workspace: Path, task: str, artifact="final.md", *, enforce=Fals
 
 
 @task_operation
-def finish(workspace: Path, task: str, message: str | None = None, artifact="final.md", *,
+def finish(workspace: Path, task: str, message: str | None = None, artifact=None, *,
            delivery_message: str | None = None) -> dict:
     root = task_root(workspace, task)
     progress = load(root, "state/progress.json")
@@ -573,6 +638,8 @@ def finish(workspace: Path, task: str, message: str | None = None, artifact="fin
     if progress.get("review_contract") == 4 and (reviewed_opinion or progress.get("route") == "standard"
             or progress.get("review_plan", {}).get("contract_version") != 4):
         return {"completed": False, "error": "Contract 4 requires its own current report review plan."}
+    if artifact is None and not reviewed_opinion:
+        artifact = bound_artifact(progress)
     if not reviewed_opinion:
         require_current_artifact(progress, artifact)
     if message is not None and delivery_message is not None and message != delivery_message:
@@ -583,16 +650,20 @@ def finish(workspace: Path, task: str, message: str | None = None, artifact="fin
     if reviewed_opinion:
         from review_opinion import delivery_check
         check = delivery_check(root, progress, artifact)
-        return {"completed": check["ok"], "delivery_check": check,
-                **({"artifact": check["artifact"], "opinion_ref": check["opinion_ref"],
-                    "verdict": check["verdict"], "message": intended_message} if check["ok"] else {})}
-    if progress.get("route") == "standard":
+        result = {"completed": check["ok"], "delivery_check": check,
+                  **({"artifact": check["artifact"], "opinion_ref": check["opinion_ref"],
+                      "verdict": check["verdict"], "message": intended_message} if check["ok"] else {})}
+    elif progress.get("route") == "standard":
         from standard_review import finish as finish_standard
-        return finish_standard(root, progress, artifact, intended_message)
-    if progress.get("review_plan", {}).get("contract_version") not in {2, 3, 4}:
+        result = finish_standard(root, progress, artifact, intended_message)
+    elif progress.get("review_plan", {}).get("contract_version") not in {2, 3, 4}:
         return {"completed": False, "action_required": "host_agents",
                 "error": "Continue with independent agent review, audit and acceptance. Historical receipts remain readable and unchanged."}
-    return finish_recorded(workspace, task, intended_message, artifact)
+    else:
+        result = finish_recorded(workspace, task, intended_message, artifact)
+    if result.get("completed"):
+        result.update(_handoff(root, progress, result["delivery_check"]))
+    return result
 
 
 def finish_recorded(workspace, task, message, artifact):
@@ -718,15 +789,78 @@ def _dispatch(action: str, request: dict, workspace: Path):
     return function(**request) if action in {"guide", "check-reviewer"} else function(workspace, **request)
 
 
-def dispatch(action: str, request: dict, workspace: Path):
-    return _dispatch(action, request, workspace)
+def _command(*parts):
+    # POSIX shells and PowerShell have different rules for literal arguments.
+    if os.name == "nt":
+        return " ".join(part if re.fullmatch(r"[A-Za-z0-9_./-]+", part) else
+                        "'" + part.replace("'", "''") + "'" for part in parts)
+    return shlex.join(parts)
+
+
+def next_command(action, request, workspace, result):
+    """Render a CLI continuation. Never invent evidence, a review result or a message."""
+    task = request["task"]
+    root = task_root(workspace, task)
+    state = result.get("progress") or load(root, "state/progress.json")
+    artifact = request.get("artifact") or bound_artifact(state)
+    opinion = state.get("route") == "review_only" or request.get("purpose") == "review_only"
+    if ((action == "finish" and result.get("completed"))
+            or (action == "review" and result.get("opinion_ref") and result.get("completed"))
+            or (action == "status" and result.get("delivery_summary", {}).get("ok"))):
+        args = [] if opinion else ["--artifact", artifact]
+        return _command("python3", "scripts/check_delivery.py", str(root), "--require-complete", *args)
+    name, options = "save", ["--stdin-fields"]
+    if opinion and action in {"start", "status"}:
+        name, options = "review", ["--stdin-fields"]
+    elif action == "review" and result.get("delivery_ready"):
+        name, options = "finish", ["--artifact", artifact, "--stdin-fields"]
+    elif (action == "review" and result.get("assignments")
+          or action == "check-draft" and result.get("ok") and request.get("enforce")
+          or action == "save" and result.get("preflight", {}).get("mode") == "enforce" and result["ok"]
+          or action == "status" and state.get("stage") == "review"):
+        name, options = "review", ["--artifact", artifact, "--stdin-fields"]
+    elif (result.get("action_required") == "revise" or (action in {"save", "check-draft"}
+          and result.get("ok") is False)):
+        name, options = "save", ["--stdin-fields", "--enforce-draft"]
+    elif action in ("finish", "review"):
+        name, options = "status", ["--view", "summary"]
+    elif state.get("current_artifact") or action == "check-draft":
+        name, options = "check-draft", ["--artifact", artifact, "--enforce"]
+    return _command("python3", "scripts/research_workflow.py", name, "--workspace", str(workspace),
+                    "--task", task, *options)
+
+
+def cli_response(action, request, workspace, result, *, details=False):
+    """Keep full attempt IDs in the audit APIs, CLI --details and on disk."""
+    result = dict(result)
+    if not details and action == "review" and "completion_check" in result:
+        check = result["completion_check"]
+        if check.get("ok"):
+            result["completion_check"] = {k: v for k, v in check.items() if k != "selected_attempts"}
+        if result.get("open_issues") and result["open_issues"] == check.get("findings"):
+            # Preserve the full findings once, with short slot labels in the duplicate list.
+            result["open_issues"] = [s.replace("Incomplete independent assignment: ", "Pending: ", 1)
+                                     if isinstance(s, str) else s for s in result["open_issues"]]
+    if not details and action == "finish" and result.get("completed"):
+        check = result["delivery_check"]
+        if "review_completion" in check:
+            review = {k: v for k, v in check["review_completion"].items() if k != "selected_attempts"}
+            result["delivery_check"] = {**check, "review_completion": review}
+    if action in {"start", "save", "check-draft", "review", "finish"} or (
+            action == "status" and result.get("view") == "summary"):
+        result["next_command"] = next_command(action, request, workspace, result)
+    return result
+
+
+def dispatch(action: str, request: dict, workspace: Path, *, details=False):
+    return cli_response(action, request, workspace, _dispatch(action, request, workspace), details=details)
 
 
 def review_summary(result: dict) -> dict:
     """Expose review progress without repeating assignment packets or findings."""
     check = result.get("completion_check", {})
     summary = {key: result[key] for key in (
-        "ok", "error", "submission_recorded", "input_version", "scope", "reviews_complete",
+        "ok", "error", "next_command", "submission_recorded", "submissions_recorded", "input_version", "scope", "reviews_complete",
         "delivery_ready", "unit_ready", "evaluation_complete", "evaluation_verdict",
         "preflight", "tier_a", "escalation",
         "action_required", "failure", "retained_execution", "recovery", "completed", "opinion_ref", "verdict",
@@ -753,6 +887,26 @@ class WorkflowParser(argparse.ArgumentParser):
                               "--pretty" in sys.argv[1:]) + "\n")
 
 
+def _review_stream(workspace, stream):
+    """One host process, one atomic list per line. Do not hold a lock while waiting."""
+    task = None
+    for line in stream:
+        request = json.loads(line.removeprefix("\ufeff"))
+        cli_spec.validate("review", request)
+        if task is not None and task != request["task"]:
+            raise ValueError("Keep one task per review stream.")
+        task = request["task"]
+        if "host_results" not in request:
+            raise ValueError("Supply one host_results list per line after obtaining independent assignments.")
+        result = dispatch("review", request, workspace)
+        print(_display(result, False), flush=True)
+        if result.get("ok") is False or (not result.get("action_required") and not result.get("reviews_complete")):
+            return 1
+    if task is None:
+        raise ValueError("Supply at least one review JSON object per line.")
+    return 0
+
+
 def main():
     import sys
     # JSON requests and responses use UTF-8 even when Windows pipes default to GBK.
@@ -764,6 +918,7 @@ def main():
     parser.add_argument("--workspace", type=Path, default=workspace_default())
     parser.add_argument("--request", help="Path to a JSON request file. Use - or omit for stdin.")
     parser.add_argument("--pretty", action="store_true", help="Indent JSON output by two spaces.")
+    parser.add_argument("--details", action="store_true", help="Include the full review attempt map in review or finish.")
     parser.add_argument("--summary", action="store_true", help="For review, print progress and the next action without repeating assignments.")
     parser.add_argument("--scaffold-audit", action="store_true",
                         help="Print the pending auditor's blank, version-bound response template.")
@@ -780,9 +935,31 @@ def main():
     options.add_argument("--enforce", action="store_true", default=None, help="Block on Tier A in check-draft.")
     options.add_argument("--message", help="Delivery message for finish.")
     options.add_argument("--source-id", help="Registered release source for check-updates.")
+    parser.add_argument("--check-draft", action="store_true", help="Inspect the draft in this save request.")
+    parser.add_argument("--enforce-draft", action="store_true", help="Save, then enforce the draft preflight.")
+    parser.add_argument("--stdin-fields", action="store_true",
+                        help="Supply remaining save, review or finish fields as a JSON object on stdin.")
+    parser.add_argument("--stream", action="store_true",
+                        help="Submit successive native review batches as JSON lines on stdin.")
     args = parser.parse_args()
+    if args.details and (args.action not in ("review", "finish") or args.summary or args.stream or args.scaffold_audit):
+        parser.error("use review --details or finish --details without --summary, --stream or --scaffold-audit")
+    if (args.check_draft or args.enforce_draft) and args.action != "save":
+        parser.error("use save --enforce-draft --request - with a draft JSON object")
+    if args.stdin_fields and (args.action not in ("save", "review", "finish") or not args.task
+                              or args.request is not None or args.scaffold_audit):
+        parser.error('use --stdin-fields --task TASK with save, review or finish, without --request')
     short = {key: value for key, value in vars(args).items()
              if key in cli_spec.SHORT_FIELDS and value is not None}
+    if args.stream:
+        if (args.action != "review" or args.request is not None or short or args.stdin_fields
+                or args.scaffold_audit or args.scope is not None or args.summary or args.pretty):
+            parser.error("use review --stream --workspace DIR with one JSON batch per line")
+        try:
+            return _review_stream(args.workspace, sys.stdin)
+        except (ValueError, OSError, TypeError, KeyError) as exc:
+            print(_display({"ok": False, "error": str(exc)}, False), flush=True)
+            return 1
     if args.scaffold_audit:
         if (args.action != "review" or not args.task or args.summary or args.request is not None
                 or set(short) != {"task"}):
@@ -800,24 +977,40 @@ def main():
     if args.summary and args.action != "review":
         parser.error("--summary applies to review")
     if short and args.request is not None:
-        parser.error("--request cannot be combined with action options")
+        parser.error(f"--request cannot be combined with action options. Use {args.action} --request - "
+                     "and include task and all action fields in JSON.")
     if short:
-        unexpected = sorted(set(short).difference(cli_spec.ACTIONS[args.action].short))
+        allowed = cli_spec.ACTIONS[args.action].short
+        if args.stdin_fields:
+            allowed = ("task",) if args.action == "save" else ("task", "artifact")
+        unexpected = sorted(set(short).difference(allowed))
         if unexpected:
             flags = ["--method" if key == "methods" else "--" + key.replace("_", "-") for key in unexpected]
             parser.error(f"{args.action} does not accept {', '.join(flags)}")
     try:
-        if short:
+        if short and not args.stdin_fields:
             request = short
         elif args.request is not None and args.request != "-":
             request = json.loads(Path(args.request).read_text(encoding="utf-8-sig"))
         elif args.request is None and args.action == "check-reviewer":
             request = {}
         else:
-            request = json.loads(sys.stdin.read().removeprefix("\ufeff"))
+            payload = sys.stdin.read().removeprefix("\ufeff")
+            if not payload.strip():
+                raise ValueError(f"Supply JSON on stdin. For example: {args.action} --request <file.json>.")
+            request = json.loads(payload)
         if not isinstance(request, dict):
             raise ValueError("Request must be an object.")
-        result = dispatch(args.action, request, args.workspace)
+        if args.stdin_fields:
+            if request.keys() & short.keys():
+                raise ValueError("Do not repeat --task or --artifact in stdin fields. Supply only remaining fields.")
+            request.update(short)
+        for key in ("check_draft", "enforce_draft"):
+            if getattr(args, key):
+                if key in request:
+                    raise ValueError(f"Supply {key} once, via a flag or JSON.")
+                request[key] = True
+        result = dispatch(args.action, request, args.workspace, details=args.details)
     except (ValueError, OSError, TypeError, KeyError) as exc:
         print(_display({"ok": False, "error": str(exc)}, args.pretty))
         return 1

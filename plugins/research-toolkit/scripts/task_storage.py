@@ -1,6 +1,7 @@
 """Shared task-local reads and writes; no research or orchestration decisions."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 import hashlib
 import json
 import math
@@ -127,8 +128,57 @@ def save(root, name, data):
     save_text(root, name, json.dumps(data, ensure_ascii=False, indent=2) + '\n')
 
 
+@contextmanager
+def review_batch(root):
+    """Publish the review log once, under the caller's exclusive task lock."""
+    snapshot = current_snapshot(root)
+    if snapshot is None or snapshot.review_batch is not None:
+        raise ValueError("A review batch needs its own locked task.")
+    rows, originals = [], {}
+    created = set()
+    snapshot.review_batch = rows, originals, created
+    try:
+        yield
+        snapshot.review_batch = None
+        if rows:
+            path = safe_path(root, "logs/review.jsonl")
+            prefix = path.read_bytes().decode("utf-8") if path.exists() else ""
+            if prefix and not prefix.endswith("\n"):
+                prefix += "\n"
+            save_text(root, "logs/review.jsonl", prefix + "".join(
+                json.dumps(row, ensure_ascii=False) + "\n" for row in rows), newline="")
+    except BaseException:
+        snapshot.review_batch = None
+        for path, previous in reversed(originals.items()):
+            if previous is None:
+                path.unlink(missing_ok=True)
+            else:
+                save_text(root, path.relative_to(root).as_posix(), previous.decode("utf-8"), newline="")
+        for parent in sorted(created, key=lambda path: len(path.parts), reverse=True):
+            if parent.is_dir() and not any(parent.iterdir()):
+                parent.rmdir()
+        snapshot.invalidate()
+        raise
+    finally:
+        snapshot.review_batch = None
+
+
+def _remember(root, path):
+    snapshot = current_snapshot(root)
+    if snapshot is not None and snapshot.review_batch is not None:
+        _, originals, created = snapshot.review_batch
+        parent = path.parent
+        while parent != root and parent.is_relative_to(root) and not parent.exists():
+            created.add(parent)
+            parent = parent.parent
+        if path not in originals:
+            originals[path] = path.read_bytes() if path.exists() else None
+
+
 def write_bytes(root, path, data):
     require_writable(root)
+    _remember(root, path)
+    path.parent.mkdir(parents=True, exist_ok=True)
     try:
         path.write_bytes(data)
     finally:
@@ -138,6 +188,7 @@ def write_bytes(root, path, data):
 def save_text(root, name, content, *, newline=None):
     require_writable(root)
     path = safe_path(root, name)
+    _remember(root, path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
     try:

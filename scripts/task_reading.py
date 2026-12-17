@@ -29,7 +29,6 @@ def reading_view(root, value):
             if path.read_bytes() != data:
                 raise ValueError('Retained reading view changed: ' + name)
         else:
-            path.parent.mkdir(parents=True, exist_ok=True)
             write_bytes(root, path, data)
         return {'path': name, 'sha256': checksum}
 

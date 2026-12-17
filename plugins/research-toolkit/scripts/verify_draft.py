@@ -24,8 +24,8 @@ from draft_prose import PRIVATE_CITATION, prose_lines, repeated_paragraphs, with
 from material_calculation import draft_structure, markdown_structure
 from task_storage import safe_path
 
-SUPPORTED_RULE_VERSIONS = ("p2-v1", "p2-v2", "p2-v3")
-RULE_VERSION = "p2-v3"
+SUPPORTED_RULE_VERSIONS = ("p2-v1", "p2-v2", "p2-v3", "p2-v4")
+RULE_VERSION = "p2-v4"
 PLACEHOLDER = re.compile(r"(?<!\w)(?:TODO|TBD)(?!\w)|\[待补充\]|\{\{[^{}\n]+\}\}")
 REFERENCE = re.compile(r"\[((?:S|CP)\d+)\](?!\(|:)")
 TOTAL = {"合计", "总计", "total", "sum"}
@@ -195,7 +195,65 @@ def _inline_text(raw):
     return "".join(chars)
 
 
-def _inline_pair(text, match, *, raw=None):
+# Keep character offsets while making prices, quantities and unit rates
+# readable by the same bounded numeric parser. Do not evaluate conversions.
+_AMOUNTS = {"$": "usd", "美元": "usd", "usd": "usd", "€": "eur", "欧元": "eur", "eur": "eur",
+            "gb": "gb", "秒": "s", "s": "s", "second": "s", "seconds": "s"}
+_CURRENCY = r"[$€]|美元|欧元|(?:usd|eur)(?![a-z])"
+_QUANTITY = r"gb(?![a-z])|秒|s(?:econds?)?(?![a-z])"
+_V4_SUFFIX = re.compile(rf"(?<=\d)\s*({_CURRENCY}|{_QUANTITY})(?:\s*/\s*({_QUANTITY}))?", re.I)
+_V4_RATE = re.compile(rf"(?<=\d)\s*/\s*({_QUANTITY})", re.I)
+_V4_PREFIX = re.compile(r"[$€]|(?<![a-z])(?:usd|eur)", re.I)
+_SUSPECT = re.compile(r"约为?|[=≈~]")
+
+
+def _amount_text(raw):
+    # A closing dollar delimiter can mark TeX. Keep such pairs opaque.
+    if re.search(r"\$(?!\s*[+\-−]?\d)", raw):
+        return _inline_text(raw)
+    def mask(match):
+        return " " * len(match[0])
+    text = re.sub(rf"(?:{_V4_PREFIX.pattern})(?=\s*[+\-−]?\d)", mask, raw, flags=re.I)
+    text = _V4_RATE.sub(mask, _V4_SUFFIX.sub(mask, text))
+    return _inline_text(text)
+
+
+def _compatible_units(source):
+    """Accept a single family or a price times its matching quantity."""
+    amounts = {_AMOUNTS[m[0].casefold()] for m in _V4_PREFIX.finditer(source)}
+    quantities, rates = set(), set()
+    for m in _V4_SUFFIX.finditer(source):
+        unit = _AMOUNTS[m[1].casefold()]
+        (amounts if unit in {"usd", "eur"} else quantities).add(unit)
+        if m[2]:
+            rates.add(_AMOUNTS[m[2].casefold()])
+    rates.update(_AMOUNTS[m[1].casefold()] for m in _V4_RATE.finditer(source))
+    if len(amounts) > 1 or len(quantities | rates) > 1:
+        return False
+    if rates and (not amounts or rates != quantities):
+        return False
+    if amounts and quantities:
+        # No implicit price/size conversion or adding unlike dimensions.
+        if not rates or not re.search(r"[×*]", source):
+            return False
+        for term in re.split(r"[+−=≈~\-]", source):
+            if (_V4_RATE.search(term) or any(m[2] for m in _V4_SUFFIX.finditer(term))) and not re.search(r"[×*]", term):
+                return False
+    return True
+
+
+def _suspects(part):
+    """Count possible calculations, including formulas we cannot evaluate."""
+    start = 0
+    for token in _SUSPECT.finditer(part):
+        left = part[max(start, token.start() - 256):token.start()]
+        start = token.end()
+        if (re.search(r"[+*/×÷−–-]", left) and re.search(r"\d", left)
+                and not _DATE.search(left)):
+            yield token.start()
+
+
+def _inline_pair(text, match, *, raw=None, extended=False):
     start = match.start()
     while start and text[start - 1] in _INLINE_CHARS:
         start -= 1
@@ -240,10 +298,20 @@ def _inline_pair(text, match, *, raw=None):
     if raw is not None:
         while end < len(raw) and raw[end] in "*_" and text[end] == " ":
             end += 1
-    return expr, op, right.replace(",", ""), (raw if raw is not None else text)[start:end].strip(), scale
+    if extended:
+        suffix = _V4_SUFFIX.match(raw, end)
+        if suffix:
+            end = suffix.end()
+    source = (raw if raw is not None else text)[start:end].strip()
+    if extended and re.match(r"\s*(?:[kmgt]i?b|ms|min|hours?|[千百]?万|亿|分钟|小时|分币|美分|英镑)\b",
+                             text[end:end + 32], re.I):
+        return None
+    if extended and not _compatible_units(source):
+        return None
+    return expr, op, right.replace(",", ""), source, scale
 
 
-def inline_arithmetic_checks(lines, findings, skipped, *, legacy=False):
+def inline_arithmetic_checks(lines, findings, skipped, *, legacy=False, coverage=None):
     """Check numeric equations within a single prose line or Markdown cell."""
     with localcontext(Context(prec=96)):
         for line, text in enumerate(lines, 1):
@@ -254,15 +322,24 @@ def inline_arithmetic_checks(lines, findings, skipped, *, legacy=False):
             for raw in text.split("|"):
                 if legacy and re.search(r"\\[A-Za-z]+|[_^]\{", raw):
                     continue
-                part = raw if legacy else _inline_text(raw)
+                if coverage is None:
+                    part = raw if legacy else _inline_text(raw)
+                else:
+                    part = _amount_text(raw)
+                    pending = set(_suspects(part))
+                    coverage["unresolved_equations"] += len(pending)
                 for match in (_INLINE_RESULT if legacy else _V3_RESULT).finditer(part):
-                    pair = _inline_pair(part, match, raw=None if legacy else raw)
+                    pair = _inline_pair(part, match, raw=None if legacy else raw, extended=coverage is not None)
                     if pair is None:
                         continue
                     expr, op, right, source, scale = pair
                     exact = not legacy and op == "=" and "/" not in expr and "." not in expr + right
                     try:
-                        interval = _inline_bounds(expr, exact=exact)
+                        # In an itemized price calculation, use the printed rates.
+                        # Only the final displayed amount gets a rounding allowance.
+                        priced = (coverage is not None and op == "=" and "/" not in expr
+                                  and (re.search(_CURRENCY, source, re.I) or expr.count("*") >= 2))
+                        interval = _inline_bounds(expr, exact=exact or priced)
                     except Unsupported as exc:
                         skipped.append(dict(reason=str(exc), line=line, rule="inline_arithmetic"))
                         continue
@@ -270,6 +347,10 @@ def inline_arithmetic_checks(lines, findings, skipped, *, legacy=False):
                         continue
                     if interval is None:
                         continue
+                    if coverage is not None:
+                        coverage["checked_inline_equations"] += 1
+                        if match.start() in pending:
+                            coverage["unresolved_equations"] -= 1
                     low, high = interval
                     observed = Decimal(right) * scale
                     radius = Decimal(0) if exact else Decimal("0.5").scaleb(observed.as_tuple().exponent) * scale
@@ -310,7 +391,7 @@ def cell(raw, header_unit):
 
 
 def bounds(kind, inputs):
-    if kind == "total":
+    if kind in ("total", "subtotal"):
         return tuple(sum(column) for column in zip(*(x.interval for x in inputs)))
     (low, high), (base_low, base_high) = (x.interval for x in inputs)
     if kind == "relative_change":
@@ -383,9 +464,61 @@ def relation(columns, target, unit):
     return match
 
 
-def table_checks(index, table, findings, skipped, facts):
+_V4_UNITS = re.compile(rf"(?:\s*\(|\s+|(?<=[\u4e00-\u9fff]))({_CURRENCY}|{_QUANTITY})\)?$")
+_SUBTOTAL = {"小计", "subtotal"}
+_COMPONENT = re.compile(r"(?:费|费用|金额|成本|支出|税|用量|流量|容量|时长|耗时)$|\b(?:costs?|fees?|charges?|amount|tax|storage|egress|requests|transfer|duration)$")
+
+
+def _v4_heading(raw):
+    text = normalize(raw)
+    unit = _V4_UNITS.search(text)
+    if unit:
+        name, scale = text[:unit.start()].strip(), _AMOUNTS[unit[1]]
+    else:
+        name, scale = heading(raw)
+    aliases = {"容量上限": "上限", "实际用量": "实际", "已用": "实际", "可用余量": "余量",
+               "capacity limit": "limit", "usage": "used", "remaining capacity": "headroom"}
+    return aliases.get(name, name), scale
+
+
+def _v4_cell(raw, unit):
+    text = normalize(raw)
+    prefix = re.match(r"([+-]?)(€|eur|usd)\s*(?=[+\-]?\d)", text)
+    suffix = re.search(rf"(?<=\d)\s*({_CURRENCY}|{_QUANTITY})$", text)
+    if not prefix and not suffix:
+        return cell(raw, unit)
+    if suffix:
+        text = text[:suffix.start()]
+    if prefix:
+        text = prefix[1] + text[prefix.end():]
+    value = cell(text, "")
+    units = {unit, value.unit, _AMOUNTS[prefix[2]] if prefix else "", _AMOUNTS[suffix[1]] if suffix else ""} - {""}
+    if len(units) != 1:
+        raise Unsupported("mixed_units")
+    return Cell(value.value, units.pop())
+
+
+def _sum_columns(columns, labels):
+    """Only sum named components. A subtotal replaces the preceding group."""
+    indexes = []
+    for col, (title, unit) in enumerate(columns):
+        if title in labels | {"plan", "service", "服务", "套餐", "类别", "category", "费项", "费用项"}:
+            continue
+        if title in TOTAL | _SUBTOTAL:
+            if len(indexes) >= 2:
+                yield col, indexes
+            indexes = [col]
+        elif (not title or NON_ADDITIVE.search(title) or title in CAP | ACTUAL | PRIOR | CURRENT | REVENUE
+              or not (_COMPONENT.search(title) or unit in {"usd", "eur", "gb", "s", "元"})):
+            break
+        else:
+            indexes.append(col)
+
+
+def table_checks(index, table, findings, skipped, facts, *, extended=False):
     first, width, headers, rows = table
-    columns = [heading(raw) for raw in headers]
+    parse = _v4_cell if extended else cell
+    columns = [(_v4_heading if extended else heading)(raw) for raw in headers]
     names = [title for title, _ in columns]
     checked = 0
     initial = len(skipped)
@@ -434,7 +567,7 @@ def table_checks(index, table, findings, skipped, facts):
                 try:
                     values = []
                     for line, row in enumerate(rows, first + 2):
-                        values.append(cell(row[col], unit))
+                        values.append(parse(row[col], unit))
                     if NON_ADDITIVE.search(name) or any(x.unit in ("%", "pp") for x in values):
                         skip("non_additive", first, col)
                         continue
@@ -443,6 +576,17 @@ def table_checks(index, table, findings, skipped, facts):
                     skip(exc, line, col)
 
     labels = {"对象", "站点", "站", "方案", "名称", "项目", "指标", "site", "option", "name", "item", "metric"}
+    if extended:
+        for col, operands in _sum_columns(columns, labels):
+            for line, row in enumerate(rows, first + 2):
+                try:
+                    inputs = [parse(row[i], columns[i][1]) for i in operands]
+                    result = parse(row[col], columns[col][1])
+                    if result.unit in ("%", "pp"):
+                        raise Unsupported("non_additive")
+                    verify("subtotal" if names[col] in _SUBTOTAL else "total", inputs, result, line, col)
+                except Unsupported as exc:
+                    skip(exc, line, col)
     identity = next((i for i, name in enumerate(names) if name in labels - {"指标", "metric"}), None)
     indicator = next((i for i, name in enumerate(names) if name in {"指标", "metric"}), None)
     if identity is None and (names[0] not in CAP | ACTUAL | REVENUE | PRIOR | CURRENT | COST
@@ -456,7 +600,7 @@ def table_checks(index, table, findings, skipped, facts):
         pairs = {}
         for line, row in enumerate(rows, first + 2):
             try:
-                result = cell(row[col], unit or ("pp" if label == "pp" else ""))
+                result = parse(row[col], unit or ("pp" if label == "pp" else ""))
                 if result.unit not in pairs:
                     pairs[result.unit] = relation(columns, col, result.unit)
                 pair = pairs[result.unit]
@@ -464,7 +608,7 @@ def table_checks(index, table, findings, skipped, facts):
                 if pair:
                     kind, left, right = pair
                     subject = subject or metric(names[left]) or metric(names[right])
-                    inputs = [cell(row[i], columns[i][1]) for i in (left, right)]
+                    inputs = [parse(row[i], columns[i][1]) for i in (left, right)]
                     if not verify(kind, inputs, result, line, col):
                         continue
                 else:
@@ -737,8 +881,11 @@ def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode
     sources = source_ids(root) if root else set()
     lines = prose_lines(text)
     prose = without_inline_code(lines).splitlines()
+    extended = rule_version == "p2-v4"
+    coverage = dict(checked_inline_equations=0, numeric_tables=0, unresolved_equations=0) if extended else {}
     if rule_version != "p2-v1":
-        inline_arithmetic_checks(prose, findings, skipped, legacy=rule_version == "p2-v2")
+        inline_arithmetic_checks(prose, findings, skipped, legacy=rule_version == "p2-v2",
+                                 coverage=coverage if extended else None)
     for line, content in enumerate(prose, 1):
         for rule, pattern in (("private_citation", PRIVATE_CITATION), ("placeholder", PLACEHOLDER)):
             for match in pattern.finditer(content):
@@ -759,15 +906,23 @@ def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode
     headings, tables = markdown_structure("".join(lines), locations=True)
     facts = defaultdict(list)
     with localcontext(Context(prec=96)):
-        checked = sum(table_checks(i, table, findings, skipped, facts) for i, table in enumerate(tables))
+        checked = sum(table_checks(i, table, findings, skipped, facts, extended=extended)
+                      for i, table in enumerate(tables))
         direction_checks(prose, facts, findings, skipped)
+    if extended:
+        coverage["numeric_tables"] = sum(any(re.search(r"\d", value) for row in rows for value in row)
+                                         for _, _, _, rows in tables)
+        if (not checked and not coverage["checked_inline_equations"]
+                and (coverage["numeric_tables"] or coverage["unresolved_equations"])):
+            notes.insert(0, dict(rule="arithmetic_coverage_zero",
+                                 message="No arithmetic verified. Check numeric tables and equations independently."))
     reasons = dict(Counter(row["reason"] for row in skipped))
     if reasons:
         notes.append(dict(rule="unsupported_summary", reasons=reasons))
     parsed = headings, [(h, rows) for _, width, h, rows in tables if width == len(h)]
     structure = draft_structure(text, parsed=parsed)
     counts = dict(tier_a=len(findings), tier_b=len(notes), unsupported=len(skipped),
-                  unsupported_reasons=reasons, checked_cells=checked)
+                  unsupported_reasons=reasons, checked_cells=checked, **coverage)
     gate = dict(blocked=bool(findings), ok=not findings) if mode == "enforce" else {}
     return dict(rule_version=rule_version, mode=mode, artifact=str(artifact), would_block=bool(findings), **gate,
                 tier_a=findings, tier_b=notes, unsupported=skipped, counts=counts, structure=structure,
@@ -777,6 +932,9 @@ def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode
 def compact_preflight(report):
     """Show at most eight examples per list. Counts always cover the whole draft."""
     result = {key: report[key] for key in ("rule_version", "mode", "would_block", "elapsed_ms")}
+    if "checked_inline_equations" in report["counts"]:
+        for key in ("checked_cells", "checked_inline_equations", "numeric_tables", "unresolved_equations"):
+            result[key] = report["counts"][key]
     if report["mode"] == "enforce":
         result["blocked"] = report["blocked"]
     for key in ("tier_a", "tier_b", "unsupported"):

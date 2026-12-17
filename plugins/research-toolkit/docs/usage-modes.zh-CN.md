@@ -54,6 +54,14 @@ $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 | `finish` | 完成本地任务：核对当前报告与任务约定的交付要求。 | 纯 Skill 完成独立审阅、审计与验收后交付报告和引用，不要求工具回执。 |
 | `check-reviewer` | 已选择自配后端时，诊断配置与依赖问题。 | Agent 工具的原生子 Agent 无需另查外部服务配置。 |
 
+### 减少 CLI 往返
+
+在工具包目录运行返回的 `next_command`。带 `--stdin-fields` 时，从标准输入传入只含剩余字段的 JSON 对象，勿重复命令已有参数。带 `--request -` 时传完整请求，含 `task`。不要同时传 `--request` 和 `--task`。
+
+用 `save --check-draft` 同次保存并观察预检结果，用 `save --enforce-draft` 强制预检，JSON 对应 `check_draft` 和 `enforce_draft`。若预检拦截且 `saved: true`，稿件已保存，可直接修正。即使通过也要读取覆盖计数。Tier B 的 `arithmetic_coverage_zero` 提醒审阅者独立核实算式和表格。
+
+宿主审阅可选单条 `host_result` 或有序非空列表 `host_results`，任一项非法则整批回滚。保持任务与输入一致。使用 `review --workspace DIR --stream` 时，每行提交含 `host_results` 的完整审阅请求。先读该行的 JSON 回包，再按新绑定取得后续独立结果。各行独立提交。常规 Contract 3 可在一个进程中分四批提交三位审阅者、审计、盲读和对账结果。禁止提前填报后续槽位。流式模式外，用 `review --details` 或 `finish --details` 获取完整入选尝试 ID。
+
 ## 主笔与修订预算
 
 运行 `python3 scripts/research_workflow.py guide --stage draft --role writer --language zh`。只把返回 JSON 的 `.prompt` 字段发给主笔。外层 JSON、`guidance[0].content` 和构造器的 `writing` 已含重复正文。主笔另需本题的证据与分析。

@@ -15,7 +15,7 @@ PLUGIN = ROOT / "plugins/research-toolkit"
 STDLIB_310 = frozenset("""
 __future__ argparse ast base64 builtins codecs collections concurrent contextlib copy csv ctypes decimal
 dataclasses datetime difflib fcntl functools gc hashlib html http io ipaddress itertools json
-keyword math msvcrt os pathlib posixpath queue random re resource runpy shutil signal socket sqlite3 ssl
+keyword math msvcrt os pathlib posixpath queue random re resource runpy shlex shutil signal socket sqlite3 ssl
 stat statistics subprocess sys tempfile threading time tracemalloc types typing unicodedata unittest
 urllib uuid zipfile
 """.split())

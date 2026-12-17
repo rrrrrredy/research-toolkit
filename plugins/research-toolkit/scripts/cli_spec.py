@@ -16,10 +16,11 @@ ACTIONS = {
     "guide": Action(("stage",), ("language", "methods", "role"), short=("stage", "language", "methods", "role")),
     "review": Action(("task", "evidence_paths"),
                      ("artifact", "purpose", "revision", "reviewer", "self_review", "include_assignment",
-                      "host_result", "scope", "perspectives", "domains", "audit")),
+                      "host_result", "host_results", "scope", "perspectives", "domains", "audit")),
     "finish": Action(("task",), ("message", "delivery_message", "artifact"),
                      one_of=("message", "delivery_message"), short=("task", "message", "artifact")),
-    "save": Action(("task",), ("sources", "claims", "requirements", "draft", "replace", "brief")),
+    "save": Action(("task",), ("sources", "claims", "requirements", "draft", "replace", "brief",
+                             "check_draft", "enforce_draft")),
     "check-draft": Action(("task",), ("artifact", "enforce"), short=("task", "artifact", "enforce")),
     "check-reviewer": Action(),
     "check-updates": Action(("task", "source_id"), short=("task", "source_id")),
@@ -32,6 +33,11 @@ def validate(action: str, request: dict) -> None:
         raise ValueError("Unknown workflow action. Use " + ", ".join(ACTIONS) + ".")
     if not isinstance(request, dict) or any(not isinstance(key, str) for key in request):
         raise ValueError(f"{action}: provide a JSON object with named arguments.")
+    if action == "review":
+        if "host_results" in request and "host_result" in request:
+            raise ValueError("Use host_result for one reply or host_results for a list, never both.")
+        if "host_results" in request and not isinstance(request["host_results"], list):
+            raise ValueError("host_results must be a nonempty list.")
     spec = ACTIONS[action]
     allowed = spec.required + spec.optional
     missing = [key for key in spec.required if key not in request]
@@ -42,6 +48,9 @@ def validate(action: str, request: dict) -> None:
         problems = ["missing " + ", ".join(missing)] if missing else []
         if unknown:
             problems.append("unknown fields " + ", ".join(unknown))
+        import json
+        sample = {key: {"task": "study", "stage": "draft", "evidence_paths": [], "brief": {"question": "Topic"}}.get(key, "...")
+                  for key in (*spec.required, *spec.one_of[:1])}
         raise ValueError(f"{action}: {'; '.join(problems)}. "
-                         "Supply a JSON object using --request <file.json> or stdin. "
+                         f"Supply a JSON object using --request <file.json> or stdin. Example: {json.dumps(sample)}. "
                          f"Allowed fields: {', '.join(allowed) or '(none)'}.")

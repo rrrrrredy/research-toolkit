@@ -73,14 +73,14 @@ def measure(counts, label, function, *args, **kwargs):
     return result
 
 
-def benchmark(base):
+def benchmark(base, cli_sizes=None):
     fixed_inputs()
     import research_workflow as w
     from check_research_workflow import BRIEF
     responses, counts = {}, {}
     workspace = base / "work"
 
-    def record(label, result):
+    def record(label, result, *, cli_only=False):
         def canonical(value):
             if isinstance(value, dict):
                 return {key: canonical(item) for key, item in value.items()}
@@ -92,6 +92,15 @@ def benchmark(base):
                         return name + value[len(str(path)):].replace("\\", "/")
             return value
 
+        if cli_sizes is not None and label.startswith("B.") and (
+                ".status." not in label or label.endswith(".True")):
+            action = label.split(".")[1]
+            rendered = w.cli_response(action, {"task": "B"}, workspace, result)
+            # Canonicalize the embedded workspace as for ordinary path fields.
+            rendered["next_command"] = rendered["next_command"].replace(str(workspace), "$WORKSPACE")
+            cli_sizes[label] = len(json.dumps(canonical(rendered), ensure_ascii=False, separators=(",", ":")).encode())
+        if cli_only:
+            return
         value = canonical(result)
         responses[label] = {"compact_json": len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()),
                             "indent_2": len(json.dumps(value, ensure_ascii=False, indent=2).encode())}
@@ -156,6 +165,14 @@ def benchmark(base):
         for i in range(140))
     draft = dict(path="final.md", content=report, main=True, complete=True, host_task="writer")
     w.status(workspace, "B", stage="draft")
+    if cli_sizes is not None:
+        # A separate copy preserves the original operation and payload measurements.
+        batch = base / "checked"
+        shutil.copytree(root, batch / "B")
+        saved = w.save_records(batch, "B", draft=draft, enforce_draft=True)
+        if not saved["ok"] or not saved["preflight"]["ok"]:
+            raise ValueError("Expected a clean enforced draft")
+        record("B.save.enforced", saved, cli_only=True)
     receipt = measure(counts, "save", w.save_records, workspace, "B", draft=draft)
     if receipt["changes"].get("scope") != "draft_only" or receipt["draft_structure"].get("heading_count") != 141:
         raise ValueError("Expected a draft-only receipt with the original heading count")
@@ -215,7 +232,8 @@ def main():
     args = parser.parse_args()
     baseline = json.loads(BASELINE.read_bytes())["b1_measured_offline"]
     with tempfile.TemporaryDirectory() as tmp:
-        metrics, elapsed = benchmark(Path(tmp).resolve())
+        cli_sizes = {}
+        metrics, elapsed = benchmark(Path(tmp).resolve(), cli_sizes)
     caps = baseline["ceilings"]
     errors = list(differences(caps, limits(baseline["metrics"])))
     if not (ROOT / "scripts/research_mcp.py").exists():
@@ -227,11 +245,15 @@ def main():
     for key, limit in P1_RESPONSES.items():
         size = metrics["responses"].get(key, {}).get("compact_json")
         errors.extend(differences(size, limit, f"/responses/{key}/compact_json"))
+    for key, size in cli_sizes.items():
+        source = key.removesuffix(".enforced")
+        limit = min(caps["responses"][source]["compact_json"], P1_RESPONSES.get(source, sys.maxsize))
+        errors.extend(differences(size, limit, f"/cli_compact_json/{key}"))
     for key, limit in P1_SKILLS.items():
         errors.extend(differences(metrics["files"]["skills"].get(key), limit, f"/files/skills/{key}"))
     if args.report:
         print(json.dumps({"metrics": metrics, "p1_ceilings": {**P1_RESPONSES, **P1_SKILLS},
-                          "finish_ms": elapsed, "violations": errors},
+                          "cli_compact_json": cli_sizes, "finish_ms": elapsed, "violations": errors},
                          ensure_ascii=False, indent=2))
     elif errors:
         print(*errors, sep="\n", file=sys.stderr)

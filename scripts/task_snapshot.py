@@ -22,6 +22,7 @@ def _fingerprint(path, *, follow=True):
 
 class TaskSnapshot:
     overlay = None
+    review_batch = None
 
     def __init__(self, root):
         self.root = root

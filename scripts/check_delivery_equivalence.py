@@ -274,7 +274,11 @@ class EquivalenceTests(unittest.TestCase):
             def run():
                 if oracle:
                     with task_lock(root):
-                        return copy_reference(root.parent, root.name, message, "final.md")
+                        reference = copy_reference(root.parent, root.name, message, "final.md")
+                        if reference["completed"] and case != "summary":
+                            reference.update(delivery_handoff="verbatim",
+                                             delivery_message=(root / "delivery_message.md").read_bytes().decode("utf-8"))
+                        return reference
                 return run_finish(root, legacy=case == "summary", message=message)
 
             module = sys.modules[__name__] if oracle else workflow

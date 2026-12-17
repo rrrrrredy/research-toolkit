@@ -43,6 +43,6 @@ For Contract 3, require an independent audit that samples passed sections. A sep
 
 ## 5. Deliver or report gaps
 
-For reports after approval, use `finish` with the intended message and verify via `python3 scripts/check_delivery.py DIR`. Deliver the report, sources, limits and revision summary. Without a terminal use independent native contexts and disclose unavailable checks. Preserve original replies, attempts and deliveries. Share records on request.
+For reports after approval, use `finish` with the intended message and verify via `python3 scripts/check_delivery.py DIR`. Forward the sealed `delivery_message` verbatim. Never rewrite or expand it. Include the report, sources, limits and revision summary in the intended message. Without a terminal use independent native contexts and disclose unavailable checks. Preserve original replies, attempts and deliveries. Share records on request.
 
 On blocked inputs, timeout, truncation or unavailable review, save progress and identify gaps. Never silently downgrade, switch specified models, drop inputs or claim success. Only an explicit user decision can waive unfinished work. Stating a limitation cannot. After interruption, use `status --view summary` to [resume the saved plan](references/task-continuity.md).
