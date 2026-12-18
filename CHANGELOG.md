@@ -2,6 +2,12 @@
 
 Releases are grouped by tag. A -dev heading describes unpublished work.
 
+## v4.7.0 — 2026-12-18
+
+- Follow five research steps in English or Chinese. Use native agents for lightweight work or the local CLI for traceable records and sealed delivery.
+- Find shell examples, combined saves, review batches and final checks on the bilingual CLI quick cards.
+- Start research from `AGENTS.md` or the short `CLAUDE.md` pointer. Review contracts, Python modules and preflight rules are unchanged. [Release notes](docs/releases/v4.7.0.md)
+
 ## v4.6.1 — 2026-12-18
 
 - Apply English scale words and abbreviations on both sides of inline equations in `p2-v6`. Keep earlier rules available for replay.

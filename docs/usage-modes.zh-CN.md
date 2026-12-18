@@ -2,30 +2,37 @@
 
 [English](usage-modes.md) | [简体中文](usage-modes.zh-CN.md)
 
-## 从题目开始
+<a id="从题目开始"></a>
 
-只给 Agent 一个方向就能开始。先摸底，找一手来源和反证，再拟定问题与分工。需要补查新证据选 `deep`，只用指定材料写稿或改稿选 `standard`，原稿只读、只收独立意见选 `review_only`。
+## CLI 速查卡
 
-在工具目录中任选一种终端，替换题目和唯一任务名。工作区放在工具目录外。
+要启动深度研究，在工具目录任选一种终端，换上题目和新任务名。工作区放在仓库外。
 
-POSIX
+**POSIX**
 
 ```sh
 printf '%s\n' '{"task":"study","language":"zh","route":"deep","brief":{"question":"替换为研究题目"}}' | python3 scripts/research_workflow.py start --workspace ../research-work --request -
 ```
 
-Windows PowerShell
+**Windows PowerShell**
 
 ```powershell
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 '{"task":"study","language":"zh","route":"deep","brief":{"question":"替换为研究题目"}}' | python -X utf8 scripts/research_workflow.py start --workspace ../research-work --request -
 ```
 
-检查返回的 `ready_for_collection`。仅给题目时，先根据上下文补齐用途、读者、范围、交付形式、深度与证据标准，再开始正式取证。
+按 `next_command` 继续。带 `--stdin-fields` 时只传还缺的字段，合成一个 JSON 对象从标准输入送入。带 `--request -` 时传含 `task` 的完整请求。
 
-**通过仓库链接、文件、附件或粘贴文本使用研究方法。** 按宿主支持的方式选择入口。
+| 阶段 | 做法 |
+| --- | --- |
+| 定题与取证 | 若 `ready_for_collection` 为假，先补齐 `missing_fields`。一次 `save` 可合存 `brief`、`sources`、`claims`、`requirements` 和提纲。提纲写入 `draft.content`，设 `draft.path="outline.md"`、`draft.main=false`。此时不用 `--enforce-draft`。 |
+| 写稿或修订 | 证据齐备后用 `status --stage draft` 进入写稿阶段。用 `save --enforce-draft`，填 `draft: {path, content, main, host_task}`。设 `main=true`，用 `host_task` 登记实际主笔。单独复检用 `check-draft --enforce`。 |
+| 送审 | `review` 的 `evidence_paths` 填任务目录内 UTF-8 摘录的相对路径，如 `sources/S1.md`。只有网址不够。同轮已完成的独立回复用 `host_results: [...]` 批量提交。 |
+| 交付 | 等 `review` 返回 `delivery_ready: true`，再将拟交付消息传给 `finish`。确认 `completed: true`，以任务目录替换 `DIR`，运行 `python3 scripts/check_delivery.py DIR --require-complete`。通过后原样转发封存的 `delivery_message`。 |
 
 ## 使用研究方法
+
+只给 Agent 一个方向就能开始。先摸底，找一手来源和反证，再拟定问题与分工。需要补查新证据选 `deep`，只用指定材料写稿或改稿选 `standard`，原稿只读、只收独立意见选 `review_only`。
 
 可直接读取 Skill，或在支持插件的宿主中安装完整软件包。需要管理本地任务时使用 CLI。
 
@@ -34,7 +41,7 @@ $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 - **粘贴文本**：粘贴完整入口指令与所需方法章节。见[纯聊天使用边界](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.zh-CN.md#只能在聊天中使用时)。
 - **原生 Skill**：通过 Agent 工具支持的技能机制安装完整工具箱。见[Agent 接入](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.zh-CN.md)。
 
-仅阅读方法无需安装。有终端时用本地 Python 内核执行核查和封存。Agent 使用 Agent 工具检索、访问文件，并组织下文规定的独立内容审阅、审计与验收。
+按研究方法开展工作无需安装。要留存本地记录和封存交付时，在终端运行 Python 引擎。由 Agent 负责检索、读取原件，并组织下文规定的独立审阅、审计与验收。
 
 ## 九项 CLI 操作
 
@@ -56,7 +63,7 @@ $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 
 ### 减少 CLI 往返
 
-准备好执行相应动作后，在工具包目录运行 `next_command`。深度研究登记需求、提纲、来源、主张和要求时用普通 `save`。写稿、修订或常规档需求就绪时，用 `save --enforce-draft`，填写 `draft.path`、`draft.content`、`draft.main=true` 和真实主笔的 `draft.host_task`。带 `--stdin-fields` 时，从标准输入传入只含剩余字段的 JSON 对象，勿重复命令已有参数。带 `--request -` 时传完整请求，含 `task`。不要同时传 `--request` 和 `--task`。
+速查卡里的 `--stdin-fields` 与 `--request` 二选一。使用 `--request` 时不要另传 `--task`。常规档简报就绪即可写稿。
 
 用 `save --check-draft` 同次保存并观察预检结果，用 `save --enforce-draft` 强制预检，JSON 对应 `check_draft` 和 `enforce_draft`。若预检拦截且 `saved: true`，稿件已保存，可直接修正。即使通过也要读取覆盖计数。Tier B 的 `arithmetic_coverage_zero` 提醒审阅者独立核实算式和表格。
 

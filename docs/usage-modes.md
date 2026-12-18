@@ -2,30 +2,37 @@
 
 [English](usage-modes.md) | [简体中文](usage-modes.zh-CN.md)
 
-## Start from a topic
+<a id="start-from-a-topic"></a>
 
-Give the agent a direction. Scout primary sources and counterevidence before dividing the work. Choose `deep` for a topic or new evidence, `standard` to write or revise from fixed materials, or `review_only` to obtain an independent opinion on a read-only manuscript.
+## CLI Quick Card
 
-From the toolkit directory, choose one shell. Replace the topic and choose a fresh task name. Keep the workspace outside the toolkit.
+To start a deep report, run one example from the toolkit directory. Replace the topic and choose a fresh task name. Keep the workspace outside the repository.
 
-POSIX
+**POSIX**
 
 ```sh
 printf '%s\n' '{"task":"study","language":"en","route":"deep","brief":{"question":"Replace with your topic"}}' | python3 scripts/research_workflow.py start --workspace ../research-work --request -
 ```
 
-Windows PowerShell
+**Windows PowerShell**
 
 ```powershell
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 '{"task":"study","language":"en","route":"deep","brief":{"question":"Replace with your topic"}}' | python -X utf8 scripts/research_workflow.py start --workspace ../research-work --request -
 ```
 
-Check `ready_for_collection`. With only a topic, use context to fill in the audience, purpose, scope, output, depth and evidence standard before formal collection.
+Follow `next_command`. With `--stdin-fields`, send one JSON object containing only the remaining fields. With `--request -`, send the full request including `task`.
 
-**Use the research methods through a repository link, files, attachments, or pasted text.** Choose the input method your agent supports.
+| When | What to do |
+| --- | --- |
+| Plan and collect | If `ready_for_collection` is false, resolve `missing_fields` first. One `save` can combine `brief`, `sources`, `claims`, `requirements` and an outline. Put the outline in `draft.content` with `draft.path="outline.md"` and `draft.main=false`. Omit `--enforce-draft`. |
+| Write or revise | Once the evidence is ready, enter drafting with `status --stage draft`. Use `save --enforce-draft` with `draft: {path, content, main, host_task}`. Set `main=true` and identify the actual writer in `host_task`. Recheck with `check-draft --enforce`. |
+| Review | Give `review` task-relative `evidence_paths` to readable UTF-8 extracts such as `sources/S1.md`. URLs alone are insufficient. Batch completed independent replies from the same round in `host_results: [...]`. |
+| Deliver | Once `review` returns `delivery_ready: true`, send the intended message to `finish`. Confirm `completed: true` and run `python3 scripts/check_delivery.py DIR --require-complete` on the task directory. Only after it passes, forward the sealed `delivery_message` verbatim. |
 
 ## Use the research methods
+
+Give the agent a direction. Scout primary sources and counterevidence before dividing the work. Choose `deep` for a topic or new evidence, `standard` to write or revise from fixed materials, or `review_only` to obtain an independent opinion on a read-only manuscript.
 
 Read the Skill directly or install the complete plugin in a compatible host. Use the CLI to manage local tasks.
 
@@ -34,7 +41,7 @@ Read the Skill directly or install the complete plugin in a compatible host. Use
 - **Text-only input:** paste the complete entry instructions and relevant method sections. See [chat-only use](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.md#chat-only-use).
 - **Native Skill:** install the complete toolkit through the agent tool's supported mechanism. See [agent setup](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.md).
 
-Reading the methods needs no installation. With terminal access, use the local Python engine for checks and sealing. Use the Agent tool for retrieval and file access, and organize the independent content reviews, audit and acceptance described below.
+Reading the methods needs no installation. For a local audit trail and sealed delivery, use the Python engine from a terminal. Use the Agent tool for retrieval and file access, and organize the independent content reviews, audit and acceptance described below.
 
 ## Nine CLI actions
 
@@ -56,7 +63,7 @@ The table describes the nine actions of the [shared CLI](#skill-only-and-cli-fal
 
 ### Fewer CLI calls
 
-Follow `next_command` from the toolkit directory when ready for that action. In deep research, save the brief, outline, sources, claims and requirements without `--enforce-draft`. At draft or revision time, or once a standard brief is ready, use `save --enforce-draft` with `draft.path`, `draft.content`, `draft.main=true` and the actual writer’s `draft.host_task`. With `--stdin-fields`, supply the remaining fields in one JSON object on stdin, omitting arguments already present in the command. With `--request -`, supply the whole request including `task` on stdin. A file request and `--task` are mutually exclusive.
+Choose either `--stdin-fields` or `--request` as shown in the quick card. Omit `--task` with `--request`. A standard task can go straight from a complete brief to writing.
 
 Use `save --check-draft` to observe or `save --enforce-draft` to enforce the preflight in the same call. JSON accepts `check_draft` or `enforce_draft`. On rejection, `saved: true` means the draft remains available for correction. Read the coverage counts even on a clean result. A Tier B `arithmetic_coverage_zero` calls for independent verification.
 

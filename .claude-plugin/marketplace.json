@@ -5,13 +5,13 @@
   },
   "metadata": {
     "description": "Start from a topic or raw materials, check primary sources and produce a traceable report with independent review.",
-    "version": "4.6.1"
+    "version": "4.7.0"
   },
   "plugins": [
     {
       "name": "research-toolkit",
       "description": "Start from a topic or raw materials, check primary sources and produce a traceable report with independent review.",
-      "version": "4.6.1",
+      "version": "4.7.0",
       "source": "./plugins/research-toolkit"
     }
   ]

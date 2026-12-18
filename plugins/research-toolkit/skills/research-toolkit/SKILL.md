@@ -1,6 +1,6 @@
 ---
 name: research-toolkit
-description: "Research a topic from scratch in English or Chinese, turn evidence into a traceable report, revise a draft or request an independent review."
+description: "Use for research from a topic, writing or revising from fixed materials, or independent manuscript review in English or Chinese."
 ---
 
 # Research Toolkit

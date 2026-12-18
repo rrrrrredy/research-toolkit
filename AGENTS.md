@@ -1,6 +1,14 @@
-# Working on Research Toolkit
+# Research Toolkit
 
-**Running research?** Start with [SKILL.md](SKILL.md) or [中文版](SKILL.zh-CN.md). **Developing or testing the toolkit?** Follow the contribution and verification rules below.
+## Running Research
+
+- Read [SKILL.md](SKILL.md) first, or [SKILL.zh-CN.md](SKILL.zh-CN.md) for Chinese.
+- Choose `deep` for a topic or new evidence, `standard` for fixed materials, or `review_only` for an opinion on an unchanged manuscript.
+- Keep task folders, sources and reports outside this repository.
+- Use independent non-author review even without a terminal. Disclose any checks you could not run.
+- For local records and sealed delivery, follow the [CLI quick card](docs/usage-modes.md#cli-quick-card) or [中文速查卡](docs/usage-modes.zh-CN.md#cli-速查卡).
+
+## Developing & Testing the Toolkit
 
 Start with [CONTRIBUTING](CONTRIBUTING.md) and [REVIEW](REVIEW.md). For changes to research behavior, read [SKILL.md](SKILL.md) and the relevant method under `references/`.
 

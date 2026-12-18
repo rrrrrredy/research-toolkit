@@ -2,17 +2,17 @@
   "schema_version": 1,
   "files": {
     "LICENSE": "3c911187b2dc49aa80dcc742cef9eb51b76b53c1420a563f6d2109ab8630fd6a",
-    "SKILL.md": "72d20522eca4a79a24dcafb727fac9415db4d5418c7d9c6e7a1ef1d094521626",
-    "SKILL.zh-CN.md": "72e9fd3782188b9988fa7863d82e6db8d44f8a78c4955c13315508cdd7966a92",
-    "VERSION": "16550af6f97b1dd87e9eae5809ab0345f4edd82cf28cc8fb08e8091d397455f3",
+    "SKILL.md": "06f7ddc86c29b541c269a52db21c6dd95e080bc3f975ef896e8d657974a58286",
+    "SKILL.zh-CN.md": "bb2c346ba1d0607740cd05c47ea8edb603d5ad0b01c43125b0198d61afa1f98e",
+    "VERSION": "ef3193df6d68bc7ef70fda62056eba15f0ef668fc9c21b487ae7fd56a562bfd6",
     "docs/compatibility.md": "b84110227c1607f900964c894d73f673c7367ebbcc12273309dad48df6c0bec0",
     "docs/compatibility.zh-CN.md": "e91c9545a35ba6b3f7636cf89d51f677a4db25295195a998402f2e1018a0de6f",
     "docs/delivery-verification.md": "302ec55fbe7b1fc33d4efbd11c3f820c6feee2399df515b2f1ef9be61e5ed100",
     "docs/delivery-verification.zh-CN.md": "9e48fe8b43c34318e27be9fff1f129b8ed6629c071f1fa5c07719164952b8b51",
     "docs/review-completion.md": "b564ab9994684b007069bb32cde493f3490966434cafdcfb065490d0ea5be50e",
     "docs/review-completion.zh-CN.md": "e5eea6022889791d1dc1aa3b246ecba54c86f6660afab23ee10a6bb27ffe6525",
-    "docs/usage-modes.md": "2cbba0b8b0c3d00167faad2054b7218226efd22272f198917654f5c2cfc62e06",
-    "docs/usage-modes.zh-CN.md": "24b7adf29573ea7d08647ad8055b549a6be994f18d5910bd8e12c24deedc0ef8",
+    "docs/usage-modes.md": "9dd8a1a0f60297ba16cf9cafdf025b9c276133ca82dd72af683063d62690dd20",
+    "docs/usage-modes.zh-CN.md": "cefd0052fc08a1733d9e3ecc00c70b5d920e96753a4008bfe99daabe0c25ba5e",
     "references/gotchas.md": "108ee41673cd1c79160ceb9cc6ca6809eb2a480d500827dd080ff2287d1f21d4",
     "references/gotchas.zh-CN.md": "a5311acaf52ae84e616b2db14e934587c655662e5892411b3edd33d313a11751",
     "references/horizontal-vertical-analysis.md": "30096c9646c82c5cafd7ac2d716bc0d105a6415da3f85372ef25d283ed4a0723",
@@ -74,6 +74,6 @@
     "scripts/task_snapshot.py": "2a3ff80d8947705c753113cdc127e3c1390623dd64105586e3f38569362fcd42",
     "scripts/task_storage.py": "3f19f6e65053ffc0f53126b284b298bb78aae964aa495d7d2058f24e134b98c8",
     "scripts/verify_draft.py": "117eb4d137b79b8946b3d227c11b86f05708f999a0d94bb395e08c0fec8c5fb3",
-    "skills/research-toolkit/SKILL.md": "0d3be44934e4fb4be22c3c76f1590273b3a91b4db8d00ba3650314a0032d724c"
+    "skills/research-toolkit/SKILL.md": "88738f3b3f0882ae09e692d68415c6b621dfe44a66086ae113f2f825e568e3c3"
   }
 }
