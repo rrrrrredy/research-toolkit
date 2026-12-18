@@ -2,6 +2,12 @@
 
 Releases are grouped by tag. A -dev heading describes unpublished work.
 
+## v4.7.1 — 2026-12-18
+
+- Keep HTML source notes out of tables and reject calculations that mix incompatible units or treat identifiers as amounts. Serialize concurrent updates to the calculation ledger.
+- Read background sources on demand during guarded reviews. Require complete coverage of paged manuscripts and required full texts, and reject citations to paged sources the reviewer has not read.
+- Keep `p2-v6` as the default. Preview `p2-v7` in the standalone draft checker and find workflow request fields on the bilingual CLI cards. [Release notes](docs/releases/v4.7.1.md)
+
 ## v4.7.0 — 2026-12-18
 
 - Follow five research steps in English or Chinese. Use native agents for lightweight work or the local CLI for traceable records and sealed delivery.
