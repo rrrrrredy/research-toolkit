@@ -181,6 +181,8 @@ def opinion_only(workspace):
     result = call(workspace, "review", submitted)
     assert result["completed"] and result["verdict"] == "needs_revision" and not result["assignments"]
     assert result["next_command"].endswith("--require-complete")
+    status = call(workspace, "status", {"task": topic, "view": "summary"})
+    assert status["next_command"] == result["next_command"], status["next_command"]
     sealed = Path(result["artifact"])
     assert sealed.read_bytes() == opinion.encode("utf-8") and (review_root/"subject.md").read_bytes() == original
     assert cli("check_delivery.py", review_root, "--require-complete", "--json")["ok"]
@@ -604,7 +606,8 @@ def bound_delivery_and_batches(workspace):
             "source_type": "primary", "read_scope": "full_text", "read_evidence": "source.md"}],
             "claims": [{"claim_id": "C1", "claim": "Twelve shipments", "claim_type": "verified_fact",
                         "supporting_sources": ["S1"]}], "draft": draft}
-    call(workspace, "save", {k: v for k, v in data.items() if k != "draft"})
+    collected = call(workspace, "save", {k: v for k, v in data.items() if k != "draft"})
+    assert collected["next_command"].endswith("--enforce-draft"), collected
     draft_stage = call(workspace, "status", {"task": task, "stage": "draft", "view": "summary"})
     assert draft_stage["next_command"] == first + " --enforce-draft"
     denied = call(workspace, "save", {k: v for k, v in data.items() if k != "task"},

@@ -1,6 +1,7 @@
 """Private, thread-local read reuse for one outer task lock."""
 from contextlib import contextmanager
 from copy import deepcopy
+import hashlib
 import io
 import os
 from pathlib import Path
@@ -29,6 +30,7 @@ class TaskSnapshot:
         self.lf_sha256 = {}
         self.raw_sha256 = {}
         self._files = {}
+        self._byte_budget = 16 * 1024 * 1024
         self._stamps = {}
         self._parsed = {}
         self._checks = {}
@@ -41,6 +43,8 @@ class TaskSnapshot:
         self._evict_file(path)
 
     def _evict_file(self, path):
+        entries = self._files.values() if path is None else (self._files.get(path, {}),)
+        self._byte_budget += sum(len(item["shared_content"]) for item in entries if "shared_content" in item)
         if path is None:
             self._parsed.clear()
         elif path.suffix.lower() in (".csv", ".jsonl"):
@@ -67,11 +71,19 @@ class TaskSnapshot:
         elif kind == "raw_sha256":
             bucket, key = self.raw_sha256, path
         else:
-            bucket, key = self._files.setdefault(path, {}), kind
+            bucket, key = self._files.get(path, {}), kind
         if key in bucket:
             return deepcopy(bucket[key])
+        if kind == "shared_content" and path.stat().st_size > self._byte_budget:
+            return None
         value = compute()
         if stamp is not None and _fingerprint(path) == stamp:
+            if kind == "shared_content":
+                if len(value) > self._byte_budget:
+                    return value
+                self._byte_budget -= len(value)
+            if kind not in ("lf_sha256", "raw_sha256"):
+                bucket = self._files.setdefault(path, {})
             self._stamps[path] = stamp
             bucket[key] = deepcopy(value)
         return value
@@ -224,15 +236,52 @@ def open_binary(path):
     return io.BytesIO(data) if data is not None else path.open("rb")
 
 
-def read_bytes(path):
+def _shared_content(path):
+    """Bound extra bytes retained for later text/hash consumers to one input allowance per lock."""
     data = _staged(path)
     if data is not None:
         return data
-    return file_value(path, "bytes", path.read_bytes)
+    owner = _owner(path)
+    return owner.read(path.absolute(), "shared_content", path.read_bytes) if owner else None
+
+
+def snapshot_hashes(path):
+    """Compute both digests from one stream, splitting only at the first CR."""
+    if _owner(path) is None:
+        return None
+
+    def compute():
+        raw, lf = hashlib.sha256(), None
+        data = _shared_content(path)
+        pending = False
+        with (io.BytesIO(data) if data is not None else open_binary(path)) as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                if lf is None and b"\r" in chunk:
+                    lf = raw.copy()
+                raw.update(chunk)
+                if lf is not None:
+                    if pending:
+                        chunk = b"\r" + chunk
+                    pending = chunk.endswith(b"\r")
+                    if pending:
+                        chunk = chunk[:-1]
+                    lf.update(chunk.replace(b"\r\n", b"\n").replace(b"\r", b"\n"))
+        if pending:
+            lf.update(b"\n")
+        return raw.hexdigest(), (lf or raw).hexdigest()
+
+    return file_value(path, "digest_pair", compute)
+
+
+def read_bytes(path):
+    data = _shared_content(path)
+    if data is not None:
+        return data
+    return path.read_bytes()
 
 
 def read_text(path):
-    data = _staged(path)
-    if data is not None:
-        return data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
-    return file_value(path, "utf-8", lambda: path.read_text(encoding="utf-8"))
+    data = _shared_content(path)
+    if data is None:
+        return path.read_text(encoding="utf-8")
+    return data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")

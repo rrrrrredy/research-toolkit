@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 import hashlib
+import json
 
 import review_layers as layers
 from review_plan import (
@@ -62,6 +63,157 @@ def response_text(root, row):
 
 def retained_result(root, row):
     return {"record": row, "original": response_text(root, row)}
+
+
+def retained_wire(request, *, expand=False):
+    """Only project protocol-owned result fields, never quoted evidence or opaque prior text."""
+    if request.get("role") != "auditor" and request.get("phase") != "reconcile":
+        return request
+    masters = {}
+    redundant = ("result_data", "coverage", "findings", "report_verdict")
+
+    def project(value):
+        record, raw = value["record"], value["original"]
+        try:
+            parsed = parse_json_object(raw)
+        except ValueError:
+            return value
+        fields = [key for key in redundant if key in record and (key == "result_data" or key in parsed)
+                  and digest(record[key]) == digest(parsed if key == "result_data" else parsed[key])]
+        if not fields:
+            return value
+        compact = dict(original=raw, record={k: v for k, v in record.items() if k not in fields},
+                       fields_from_original=fields, retained_sha256=digest(value))
+
+        def size(item):
+            return len(json.dumps(item, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+
+        return compact if size(compact) < size(value) else value
+
+    def restore(value):
+        fields = value["fields_from_original"]
+        record = value["record"]
+        parsed = parse_json_object(value["original"])
+        if (not isinstance(record, dict) or not isinstance(fields, list) or not fields or
+                any(key not in redundant or key in record or key != "result_data" and key not in parsed
+                    for key in fields)):
+            raise ValueError("Invalid retained field reference.")
+        restored = dict(record={**record, **{k: parsed if k == "result_data" else parsed[k] for k in fields}},
+                        original=value["original"])
+        if digest(restored) != value["retained_sha256"]:
+            raise ValueError("Retained response fields changed.")
+        return restored
+
+    def visit(value):
+        if not isinstance(value, dict):
+            return value
+        if set(value) == {"same_as_slot", "sha256"}:
+            key = (value["same_as_slot"], value["sha256"])
+            if not expand or key not in masters:
+                raise ValueError("Unbound retained review reference.")
+            return masters[key]
+        if "fields_from_original" in value:
+            if not expand or set(value) != {"record", "original", "fields_from_original", "retained_sha256"}:
+                raise ValueError("Unexpected retained wire fields.")
+            value = restore(value)
+        if set(value) != {"record", "original"} or not isinstance(value["record"], dict):
+            return value
+        slot = value["record"].get("slot_id")
+        if not nonempty(slot) or not isinstance(value["original"], str):
+            return value
+        key = (slot, digest(value))
+        if not expand and key in masters and masters[key] == value:
+            return {"same_as_slot": slot, "sha256": key[1]}
+        masters[key] = value
+        return value if expand else project(value)
+
+    wire = dict(request)
+    # Fixed traversal order is independent of sorted JSON serialization.
+    for field in ("reviews", "verifications"):
+        if isinstance(request.get(field), dict):
+            wire[field] = {key: visit(value) for key, value in sorted(request[field].items())}
+    for field in ("initial_acceptance", "preliminary_audit", "audit", "blind_assessment"):
+        if field in request:
+            wire[field] = visit(request[field])
+    return wire
+
+
+def response_template(request):
+    """Empty fields only. Construct after freezing the request, outside its digest."""
+    role, phase = request.get("role"), request.get("phase")
+    packet = request.get("assignment", {})
+    result = dict(input_version="", assignment_version="")
+    if request.get("route") == "standard":
+        result.update(verdict="", basis="", checks=[], findings=[],
+                      coverage={key: [] for key in packet["targets"]})
+        result["requirements"] = {}
+    elif request.get("purpose") == "review_only" or request.get("route") == "review_only":
+        result.update(report_verdict="", opinion="")
+    elif role == "verifier":
+        result.update(result="", basis="", evidence=[])
+    elif role == "reviewer":
+        result.update(report_verdict="", findings=[], coverage={key: {} for key in request["dimensions"]})
+    elif role in {"acceptance", "auditor"}:
+        result.update(result="", basis="", open_issues=[], sample_checks=[])
+        if role == "auditor":
+            result.update(review_checks={}, dispositions={}, critical_checks=[], prior_findings={}, report_verdict="")
+            if request.get("contract_version") in (3, 4):
+                result.update(disposition_groups=[], prior_finding_groups=[])
+            if phase == "adjudicate":
+                result["verification_decisions"] = {}
+        else:
+            result["coverage"] = {key: {} for key in DIMENSIONS}
+            if phase == "reconcile":
+                result["blind_reconciliation"] = {}
+            elif phase == "correction_review":
+                result["prior_final_reconciliation"] = {}
+            elif phase == "direct" and packet.get("prior_required_findings"):
+                result["prior_findings"] = {}
+    else:
+        raise ValueError("No response template for this role.")
+    return result
+
+
+def response_schema(request):
+    """Constrain the envelope. Content and conditional fields still require validate_result."""
+    template = response_template(request)
+    properties = {}
+    for key, value in template.items():
+        if isinstance(value, list):
+            properties[key] = {"type": "array", "items": {"type": "object"}}
+        elif isinstance(value, dict):
+            properties[key] = {"type": "object"}
+        else:
+            properties[key] = {"type": "string"}
+    required = list(template)
+    standard = request.get("route") == "standard"
+    if "open_issues" in properties:
+        properties["open_issues"]["items"] = {"anyOf": [{"type": "string"}, {"type": "object"}]}
+    if "coverage" in template:
+        item = ({"type": "array", "items": {"type": "array", "items": {"type": "integer"}}}
+                if standard else {"type": "object", "required": ["location", "basis"],
+                                   "properties": {"location": {"type": "string"}, "basis": {"type": "string"}}})
+        paths = list(template["coverage"])
+        if standard:
+            paths = [path for path in paths if not request["assignment"]["targets"][path]["inline"]]
+            required.remove("requirements")  # optional on the wire, validated against active requirements
+            for key, fields in (("checks", ["path", "location", "basis"]),
+                                ("findings", ["evidence_path", "location", "basis", "impact"])):
+                properties[key]["items"].update(properties={k: {"type": "string"} for k in fields}, required=fields)
+        properties["coverage"].update(properties=dict.fromkeys(template["coverage"], item),
+                                      required=paths, additionalProperties=False)
+    if request.get("role") == "auditor" and request.get("contract_version") in (3, 4):
+        properties["verification_requests"] = {"type": "array", "items": {"type": "object"}}
+        for key in ("dispositions", "prior_findings", "disposition_groups", "prior_finding_groups"):
+            required.remove(key)
+    if "evidence" in properties:
+        fields = ["path", "locator", "observation"]
+        properties["evidence"]["items"].update(properties={k: {"type": "string"} for k in fields},
+                                                required=fields, additionalProperties=False)
+    # Dynamic maps, optional fields and open issue objects cannot use strict mode.
+    strict = "opinion" in properties or "evidence" in properties
+    schema = {"type": "object", "properties": properties, "required": required, "additionalProperties": False}
+    return {"type": "json_schema", "json_schema": {"name": "review_response", "strict": strict, "schema": schema}}
 
 
 def current_findings(reviews):

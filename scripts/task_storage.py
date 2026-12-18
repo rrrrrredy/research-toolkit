@@ -11,7 +11,7 @@ import re
 import shutil
 import tempfile
 
-from task_snapshot import current_snapshot, file_value, invalidate_path, open_binary, read_text, require_writable
+from task_snapshot import current_snapshot, file_value, invalidate_path, read_text, require_writable, snapshot_hashes
 
 
 def nonempty(value):
@@ -59,8 +59,16 @@ def raw_sha256(path):
 
 
 def _raw_sha256(path):
+    pair = snapshot_hashes(path)
+    if pair is not None:
+        return pair[0]
+    return disk_raw_sha256(path)
+
+
+def disk_raw_sha256(path):
+    """Publication barrier. Never consult a snapshot or a staged overlay."""
     checksum = hashlib.sha256()
-    with open_binary(path) as stream:
+    with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             checksum.update(chunk)
     return checksum.hexdigest()

@@ -19,6 +19,9 @@ import re
 from pathlib import Path
 from typing import Any
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 from check_review_completion import content_review_rows, inspect_review_completion
 
 try:
@@ -578,6 +581,9 @@ def sha256_file(path: Path) -> str:
 def _sha256_file(path):
     digest = hashlib.sha256()
     canonical_text = path.suffix.lower() in CANONICAL_TEXT_HASH_SUFFIXES
+    pair = task_snapshot.snapshot_hashes(path) if task_snapshot else None
+    if pair is not None:
+        return pair[1] if canonical_text else pair[0]
     pending_cr = b""
     with open_binary(path) as f:
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
@@ -1063,15 +1069,19 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    result = evaluate_delivery(
-        Path(args.project_root),
-        artifact=args.artifact,
-        delivery_message=args.delivery_message,
-        receipt=args.receipt,
-        actual_message=args.actual_message,
-        contract_version=args.contract_version,
-        require_complete=args.require_complete,
-    )
+    try:
+        result = evaluate_delivery(
+            Path(args.project_root),
+            artifact=args.artifact,
+            delivery_message=args.delivery_message,
+            receipt=args.receipt,
+            actual_message=args.actual_message,
+            contract_version=args.contract_version,
+            require_complete=args.require_complete,
+        )
+    except ModuleNotFoundError as exc:
+        result = {"ok": False, "flags": ["missing_runtime_module"], "warnings": [],
+                  "findings": [f"Missing runtime module {exc.name}. Install the complete toolkit scripts directory."]}
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     elif result["ok"] and not args.require_complete and not result["terminal_state"]:

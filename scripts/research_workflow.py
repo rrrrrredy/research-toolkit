@@ -822,7 +822,8 @@ def next_command(action, request, workspace, result):
     root = task_root(workspace, task)
     state = result.get("progress") or load(root, "state/progress.json")
     artifact = request.get("artifact") or bound_artifact(state)
-    opinion = state.get("route") == "review_only" or request.get("purpose") == "review_only"
+    opinion = (state.get("route") == "review_only" or request.get("purpose") == "review_only"
+               or (state.get("review_plan") or state.get("review_plan_summary") or {}).get("purpose") == "review_only")
     if ((action == "finish" and result.get("completed"))
             or (action == "review" and result.get("opinion_ref") and result.get("completed"))
             or (action == "status" and result.get("delivery_summary", {}).get("ok"))):
@@ -832,7 +833,7 @@ def next_command(action, request, workspace, result):
     stage = state.get("stage")
     manuscript = state.get("current_artifact")
     # Compact status carries missing_fields instead of the full brief.
-    ready_to_write = stage == "draft" or (
+    ready_to_write = stage in {"draft", "collect"} or (
         state.get("route") == "standard" and not result.get("missing_fields", brief_missing(state)))
     if opinion and action in {"start", "status"}:
         name, options = "review", ["--stdin-fields"]
@@ -849,6 +850,13 @@ def next_command(action, request, workspace, result):
           or (action == "save" and result.get("preflight", {}).get("ok") is False)
           or (action in {"start", "status", "save"} and not opinion
               and ((stage == "revise" and not request.get("draft")) or (ready_to_write and not manuscript)))):
+        # Standard writes from its fixed inputs without a deep research registry.
+        if state.get("route") != "standard":
+            try:
+                check_stage_records(root, "draft")
+            except (ValueError, OSError):
+                return _command("python3", "scripts/research_workflow.py", "save", "--workspace",
+                                str(workspace), "--task", task, "--stdin-fields")
         name, options = "save", ["--stdin-fields", "--enforce-draft"]
     elif action in ("finish", "review"):
         name, options = "status", ["--view", "summary"]

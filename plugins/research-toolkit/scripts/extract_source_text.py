@@ -52,6 +52,68 @@ class SourceHTML(HTMLParser):
         self.script_count = 0
         self.jsonld = None
         self.anchors = []
+        self.tables = []
+        self.rendered = {}
+
+    def _table_tag(self, tag, attrs=None):
+        # Keep the original text until a complete rectangular table is known.
+        # Never invent cell coordinates for spans, nested or malformed tables.
+        if tag == "table" and attrs is not None:
+            if self.tables:
+                self.tables[-1]["valid"] = False
+            self.tables.append(dict(start=len(self.parts), rows=[], footers=[], footer=False,
+                                    cell=None, header=True, valid=not self.tables))
+            return
+        if not self.tables:
+            return
+        table = self.tables[-1]
+        rows = table["footers"] if table["footer"] else table["rows"]
+        if tag == "caption":
+            table["valid"] = False
+        if tag in ("td", "th", "tr", "tfoot", "table") and table["cell"] is not None:
+            while len(self.anchors) > table["anchor_depth"]:
+                self._end_link()
+            value = " ".join("".join(self.parts[table["cell"]:]).split())
+            rows[-1].append(value.replace("\\", "\\\\").replace("|", "\\|"))
+            table["cell"] = None
+        if tag == "tfoot":
+            table["footer"] = attrs is not None
+        if tag == "tr" and attrs is not None:
+            rows.append([])
+        if tag in ("th", "td") and attrs is not None:
+            if not table["footer"] and len(rows) == 1 and tag != "th":
+                table["header"] = False
+            if not rows or any((attrs.get(key, "1") or "").strip() != "1" for key in ("rowspan", "colspan")):
+                table["valid"] = False
+            else:
+                table["cell"] = len(self.parts)
+                table["anchor_depth"] = len(self.anchors)
+        if tag == "table" and attrs is None:
+            self.tables.pop()
+            rows = table["rows"] + table["footers"]
+            if (table["valid"] and table["header"] and len(table["rows"]) > 1 and len(rows[0]) > 1
+                    and all(len(row) == len(rows[0]) for row in rows)):
+                rows.insert(1, ["---"] * len(rows[0]))
+                # Insert after prose whitespace folding, retaining empty cells.
+                self.rendered[table["start"]] = ["| " + " | ".join(row) + " |" for row in rows]
+                del self.parts[table["start"]:]
+                self.parts.append("\n")
+
+    def visible_text(self):
+        def prose(parts):
+            return "\n".join(" ".join(line.split()) for line in "".join(parts).splitlines() if line.strip())
+
+        blocks, start = [], 0
+        for index, rows in self.rendered.items():
+            blocks.extend([prose(self.parts[start:index]), "\n".join(rows)])
+            start = index + 1
+        blocks.append(prose(self.parts[start:]))
+        return "\n\n".join(filter(None, blocks))
+
+    def _end_link(self):
+        href = self.anchors.pop()
+        if href:
+            self.parts.append(" [href: " + href + "]")
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -74,6 +136,7 @@ class SourceHTML(HTMLParser):
         if tag in SKIPPED:
             self.skipped.append(tag)
             return
+        self._table_tag(tag, attrs)
         if tag == "meta":
             field = attrs.get("property") or attrs.get("name") or attrs.get("itemprop") or ""
             if field.lower() in META_KEYS and attrs.get("content") is not None:
@@ -106,12 +169,11 @@ class SourceHTML(HTMLParser):
             if not self.skipped and self.jsonld is not None:
                 self.finish_jsonld()
             return
+        self._table_tag(tag)
         if tag in self.sections:
             del self.sections[len(self.sections) - 1 - self.sections[::-1].index(tag):]
         if tag == "a" and self.anchors:
-            href = self.anchors.pop()
-            if href:
-                self.parts.append(" [href: " + href + "]")
+            self._end_link()
         if tag in BLOCKS:
             self.parts.append("\n")
 
@@ -119,6 +181,8 @@ class SourceHTML(HTMLParser):
         if self.jsonld is not None:
             self.jsonld["parts"].append(data)
         elif not self.skipped:
+            if self.tables and self.tables[-1]["cell"] is None and data.strip():
+                self.tables[-1]["valid"] = False
             self.parts.append(data)
 
     def finish_jsonld(self, unclosed=False):
@@ -199,6 +263,11 @@ class CharsetHTML(HTMLParser):
 
 def html_decoder(name):
     # The WHATWG GBK labels use the gb18030 decoder for web content.
+    try:
+        if codecs.lookup(name).name in {"ascii", "iso8859-1", "cp1252"}:
+            return "cp1252"
+    except LookupError:
+        pass
     return "gb18030" if name.lower() in HTML_GBK_LABELS else name
 
 
@@ -211,7 +280,7 @@ def encoding_key(name):
 
 def decode_html(data, encoding=None):
     declarations = CharsetHTML()
-    declarations.feed(data[:16384].decode("latin-1"))
+    declarations.feed(data[:65536].decode("latin-1"))
     declarations.close()
     declared = next(iter(declarations.declarations), None)
     if encoding:
@@ -227,8 +296,13 @@ def decode_html(data, encoding=None):
     except (LookupError, UnicodeDecodeError):
         if basis != "HTML declaration" or encoding_key(selected) == "utf-8":
             raise
-        text = data.decode("utf-8", errors="strict")
-        selected, basis = "utf-8", "strict UTF-8 fallback after unusable HTML declaration"
+        if selected == "cp1252":
+            # The five undefined Python cp1252 bytes map to C1 controls on the web.
+            text = "".join(bytes([b]).decode("cp1252") if b not in {129, 141, 143, 144, 157} else chr(b)
+                           for b in data)
+        else:
+            text = data.decode("utf-8", errors="strict")
+            selected, basis = "utf-8", "strict UTF-8 fallback after unusable HTML declaration"
     return text, {
         "declared_encoding": declared, "decoder_used": selected,
         "encoding_declarations": declarations.declarations,
@@ -244,7 +318,6 @@ def extract_html(data, *, source_url=None, accessed_at=None, encoding=None, omit
     parser.close()
     if parser.jsonld is not None:
         parser.finish_jsonld(unclosed=True)
-    lines = [" ".join(line.split()) for line in "".join(parser.parts).splitlines()]
     return {
         "schema_version": 1,
         "source": {
@@ -253,7 +326,7 @@ def extract_html(data, *, source_url=None, accessed_at=None, encoding=None, omit
             "provenance": "URL and access time are caller declarations, not independently verified.",
         },
         "decoding": decoding,
-        "text": "\n".join(line for line in lines if line),
+        "text": parser.visible_text(),
         "publisher_metadata": {
             "date_fields": parser.date_fields,
             "declared_canonical_urls": parser.canonical_urls,

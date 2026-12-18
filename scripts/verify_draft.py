@@ -27,11 +27,21 @@ from anchor_diagnostics import anchor_checks
 from calc_ledger import LEDGER, verify_calc_ledger
 from check_delivery import inspect_csv_text
 from draft_prose import PRIVATE_CITATION, prose_lines, repeated_paragraphs, without_inline_code
-from material_calculation import draft_structure, markdown_structure
+from material_calculation import _structure_lines, draft_structure, markdown_cells
 from task_storage import safe_path
 
 SUPPORTED_RULE_VERSIONS = ("p2-v1", "p2-v2", "p2-v3", "p2-v4", "p2-v5", "p2-v6")
 RULE_VERSION = "p2-v6"
+# Only released versions may occur in frozen review plans. The standalone
+# verifier can also run explicitly requested preview rules.
+RULE_CAPABILITIES = {"p2-v1": frozenset(), "p2-v2": frozenset({"inline", "legacy"}),
+                     "p2-v3": frozenset({"inline"})}
+RULE_CAPABILITIES["p2-v4"] = RULE_CAPABILITIES["p2-v3"] | {"extended"}
+RULE_CAPABILITIES["p2-v5"] = RULE_CAPABILITIES["p2-v4"] | {"billing"}
+RULE_CAPABILITIES["p2-v6"] = RULE_CAPABILITIES["p2-v5"] | {"magnitudes"}
+RULE_CAPABILITIES["p2-v7"] = RULE_CAPABILITIES["p2-v6"] | {
+    "cny_gbp_units", "cross_section_table_prose", "descriptive_table_non_additive", "structured_note_exemption"}
+
 PLACEHOLDER = re.compile(r"(?<!\w)(?:TODO|TBD)(?!\w)|\[待补充\]|\{\{[^{}\n]+\}\}")
 REFERENCE = re.compile(r"\[((?:S|CP)\d+)\](?!\(|:)")
 TOTAL = {"合计", "总计", "total", "sum"}
@@ -96,10 +106,13 @@ class Unsupported(ValueError):
 class Cell:
     value: Decimal
     unit: str
+    radius: Decimal | None = None
 
     @property
     def interval(self):
         radius = Decimal("0.5").scaleb(self.value.as_tuple().exponent)
+        if self.radius is not None:
+            radius = self.radius
         return self.value - radius, self.value + radius
 
 
@@ -113,7 +126,7 @@ _DATE = re.compile(r"\b[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}\b")
 _OPS = {ast.Add: "add", ast.Sub: "subtract", ast.Mult: "multiply", ast.Div: "divide"}
 
 
-def _inline_bounds(expr, *, exact=False, factors=None):
+def _inline_bounds(expr, *, exact=False, factors=None, displayed=False):
     """Propagate each printed literal's rounding radius with outward rounding."""
     tree = ast.parse(expr, mode="eval").body
     if sum(1 for _ in ast.walk(tree)) > 64:
@@ -130,7 +143,11 @@ def _inline_bounds(expr, *, exact=False, factors=None):
             if len(literal) > 40 or not _LITERAL.fullmatch(literal):
                 raise Unsupported("unsupported_literal")
             value = Decimal(literal)
-            bounds = (value, value) if exact else Cell(value, "").interval
+            # Unscaled cent prices and integer amounts are exact. A scaled
+            # display (millions, etc.) retains the precision printed in the draft.
+            fixed = displayed and ("." not in literal or
+                                   (value.as_tuple().exponent <= -2 and node.end_col_offset not in (factors or {})))
+            bounds = (value, value) if exact or fixed else Cell(value, "").interval
             if factors and node.end_col_offset in factors:
                 # Scale the printed precision as well as the center. The power of ten is exact.
                 factor = factors[node.end_col_offset]
@@ -227,7 +244,16 @@ _RESULT_NOTE = re.compile(r"\((?:(?:before|after|including|excluding|with|withou
                           r"|(?:about|approx\.?)\s+[$€]?\d[\d,.]{0,32}|税前|税后|含开销|含税|不含税)\)", re.I)
 
 
-def _amount_text(raw, *, billing=False):
+_MONEY = {"¥": "元", "￥": "元", "元": "元", "人民币": "元", "cny": "元", "rmb": "元",
+          "£": "gbp", "gbp": "gbp", "英镑": "gbp", "hk$": "hkd"}
+_MONEY_UNIT = r"hk\$|[¥￥£]|人民币|英镑|(?<![美欧])元|(?<![a-z])(?:cny|rmb|gbp)(?![a-z])"
+_MONEY_TOKEN = re.compile(_MONEY_UNIT, re.I)
+_MONEY_AFFIX = re.compile(rf"(?:{_MONEY_UNIT})(?=\s*[+\-−]?\d)|(?<=[\d百千万亿])\s*(?:{_MONEY_UNIT})", re.I)
+
+
+def _amount_text(raw, *, billing=False, money=False):
+    if money:
+        raw = _MONEY_AFFIX.sub(lambda m: " " * len(m[0]), raw)
     # A closing dollar delimiter can mark TeX. Keep such pairs opaque.
     if re.search(r"\$(?!\s*[+\-−]?\d)", raw):
         return _inline_text(raw)
@@ -305,7 +331,7 @@ def _mask_scales(text):
     return masked, scales
 
 
-def _inline_pair(text, match, *, raw=None, extended=False, billing=False, scales=None):
+def _inline_pair(text, match, *, raw=None, extended=False, billing=False, scales=None, money=False):
     start = match.start()
     while start and text[start - 1] in _INLINE_CHARS:
         start -= 1
@@ -338,13 +364,17 @@ def _inline_pair(text, match, *, raw=None, extended=False, billing=False, scales
             token = scales.get(offset + number.end())
             if token:
                 factor = _MAGNITUDES.get(token[1].casefold())
+                if money and token[1] in "百千万亿":
+                    factor = _SCALES[token[1]]
                 if not factor:
                     raise Unsupported("ambiguous_scale")
                 factors[number.end() - left.count(",", 0, number.end())] = factor
         if end in scales:
             end, token = scales[end]
             suffix = text[end:end + 256].lstrip()
-            if token in "十百千万亿":
+            if money and token in "百千万亿":
+                scale = _SCALES[token]
+            elif token in "十百千万亿":
                 unit = _BASE_UNIT.search(before)
                 if not unit or not suffix.startswith(unit[1]):
                     raise Unsupported("ambiguous_scale")
@@ -383,6 +413,10 @@ def _inline_pair(text, match, *, raw=None, extended=False, billing=False, scales
         while end < len(raw) and raw[end] in "*_" and text[end] == " ":
             end += 1
     if extended:
+        if money:
+            amount = _MONEY_AFFIX.match(raw, end)
+            if amount:
+                end = amount.end()
         suffix = _V4_SUFFIX.match(raw, end)
         if suffix:
             end = suffix.end()
@@ -393,12 +427,23 @@ def _inline_pair(text, match, *, raw=None, extended=False, billing=False, scales
     if extended and re.match(r"\s*(?:[kmgt]i?b|ms|min|hours?|[千百]?万|亿|分钟|小时|分币|美分|英镑)\b",
                              text[end:end + 32], re.I):
         return None
+    if money:
+        currencies = {_MONEY[m[0].casefold()] for m in _MONEY_TOKEN.finditer(source)}
+        if currencies and (len(currencies) != 1 or re.search(
+                rf"{_CURRENCY}|{_QUANTITY}", _MONEY_TOKEN.sub("", source), re.I)):
+            raise Unsupported("mixed_units")
+        if currencies:
+            left_side = re.split(r"[=≈~约]", source, maxsplit=1)[0]
+            for term in re.split(r"[+−-]", left_side):
+                factors_with_units = sum(bool(_MONEY_TOKEN.search(x)) for x in re.split(r"[*×÷/]", term))
+                if factors_with_units > 1:
+                    raise Unsupported("compound_currency")
     if extended and not _compatible_units(source):
         return None
     return expr, op, right.replace(",", ""), source, scale, factors
 
 
-def inline_arithmetic_checks(lines, findings, skipped, *, legacy=False, coverage=None, billing=False, magnitudes=False):
+def inline_arithmetic_checks(lines, findings, skipped, *, legacy=False, coverage=None, billing=False, magnitudes=False, money=False):
     """Check numeric equations within a single prose line or Markdown cell."""
     with localcontext(Context(prec=96)):
         for line, text in enumerate(lines, 1):
@@ -412,7 +457,7 @@ def inline_arithmetic_checks(lines, findings, skipped, *, legacy=False, coverage
                 if coverage is None:
                     part = raw if legacy else _inline_text(raw)
                 else:
-                    part = _amount_text(raw, billing=billing)
+                    part = _amount_text(raw, billing=billing, money=money)
                     pending = set(_suspects(part))
                     coverage["unresolved_equations"] += len(pending)
                 scales = None
@@ -421,16 +466,24 @@ def inline_arithmetic_checks(lines, findings, skipped, *, legacy=False, coverage
                 for match in (_INLINE_RESULT if legacy else _V3_RESULT).finditer(part):
                     try:
                         pair = _inline_pair(part, match, raw=None if legacy else raw,
-                                            extended=coverage is not None, billing=billing, scales=scales)
+                                            extended=coverage is not None, billing=billing, scales=scales, money=money)
                         if pair is None:
                             continue
                         expr, op, right, source, scale, factors = pair
+                        if money and "–" in source and re.search(r"(?:\btable|表)\s*\d+\s*–\s*\d+\s*$",
+                                                                 raw[:match.start()], re.I):
+                            continue
                         exact = not legacy and op == "=" and "/" not in expr and "." not in expr + right
                         # In an itemized price calculation, use the printed rates.
                         # Only the final displayed amount gets a rounding allowance.
                         priced = (coverage is not None and op == "=" and "/" not in expr
                                   and (re.search(_CURRENCY, source, re.I) or expr.count("*") >= 2))
-                        interval = _inline_bounds(expr, exact=exact or priced, factors=factors)
+                        displayed = money and (_MONEY_TOKEN.search(source) is not None or
+                                               bool(factors and re.search(_CURRENCY, source, re.I)))
+                        if displayed and op == "=":
+                            # Exact prices and integer amounts have no input rounding budget.
+                            priced = "*" in expr or "/" in expr or "." not in expr
+                        interval = _inline_bounds(expr, exact=exact or priced, factors=factors, displayed=displayed)
                     except Unsupported as exc:
                         if magnitudes:
                             pending.discard(match.start())
@@ -611,22 +664,62 @@ _NOT_A_SUM = re.compile(r"阈值|门槛|上限|下限|情景|场景|假设|人�
                         r"years?|multiples?|means?|averages?|rates?|ratios?|median)\b")
 
 
-def _bill_cell(raw, unit):
+_TABLE_UNIT = rf"(?:{_CURRENCY}|{_MONEY_UNIT})"
+_TABLE_CURRENCIES = {k: v for k, v in {**_AMOUNTS, **_MONEY}.items() if v not in {"s", "gb"}}
+_MONEY_HEADER = re.compile(rf"(?:\s*\(|\s+|(?<=[\u4e00-\u9fff]))([百千万亿]?)({_TABLE_UNIT})\)?$", re.I)
+_MONEY_NUMBER = re.compile(
+    rf"([+-]?)\s*({_TABLE_UNIT})?\s*([+-]?)(\d{{1,3}}(?:,\d{{3}})+|\d+)(\.\d+)?"
+    rf"\s*([百千万亿]?)\s*({_TABLE_UNIT})?", re.I)
+
+
+def _money_heading(raw):
+    name = normalize(raw)
+    match = _MONEY_HEADER.search(name)
+    if not match:
+        return _v4_heading(raw)
+    return _v4_heading(name[:match.start()])[0], match[1] + _TABLE_CURRENCIES[match[2]]
+
+
+def _money_cell(raw, unit):
+    text = normalize(raw).strip("_")
+    if text.startswith("(") and text.endswith(")") and unit and text[1:2].isdigit():
+        text = "-" + text[1:-1]
+    match = _MONEY_NUMBER.fullmatch(text)
+    header_scale = unit[:1] if unit and unit[0] in "百千万亿" else ""
+    currency = unit[len(header_scale):]
+    if not match or not (header_scale or match[6] or match[2] in _MONEY or match[7] in _MONEY
+                         or currency in _MONEY.values()):
+        # Preserve v4 display precision for unscaled USD/EUR bills (e.g. a rounded invoice total).
+        return _v4_cell(text, unit)
+    sign, prefix, inner, digits, fraction, scale, suffix = match.groups()
+    units = {currency, _TABLE_CURRENCIES.get(prefix, ""), _TABLE_CURRENCIES.get(suffix, "")} - {""}
+    if len(units) > 1 or (header_scale and scale and scale != header_scale):
+        raise Unsupported("mixed_units")
+    if (sign and inner) or len(digits) + len(fraction or "") > 40:
+        raise Unsupported("invalid_number")
+    amount = Decimal((sign or inner) + digits.replace(",", "") + (fraction or ""))
+    factor = _SCALES.get(scale or header_scale, 1)
+    rounded = fraction and (factor != 1 or len(fraction) == 2)
+    radius = Decimal("0.5").scaleb(amount.as_tuple().exponent) * factor if rounded else Decimal(0)
+    return Cell(amount * factor, next(iter(units), ""), radius)
+
+
+def _bill_cell(raw, unit, *, money=False):
     # A printed line item may include its calculation. Check that arithmetic
     # independently in the inline pass, never infer a value from prose.
     text = raw.strip()
     if text.count("=") == 1:
-        part = _amount_text(text, billing=True)
+        part = _amount_text(text, billing=True, money=money)
         match = _V3_RESULT.search(part)
         if (not match or match[1] != "=" or part[match.end():].strip()
-                or not _inline_pair(part, match, raw=text, extended=True, billing=True)):
+                or not _inline_pair(part, match, raw=text, extended=True, billing=True, money=money)):
             raise Unsupported("ambiguous_line_item")
         text = text.split("=")[1].strip()
     text = re.sub(r"^(?:all )?free,\s*(?=[$€]0(?:\.0+)?$)", "", text, flags=re.I)
-    return _v4_cell(text.strip("_"), unit)
+    return (_money_cell if money else _v4_cell)(text.strip("_"), unit)
 
 
-def _sum_columns(columns, labels, *, billing=False):
+def _sum_columns(columns, labels, *, billing=False, money=False):
     """Only sum named components. A subtotal replaces the preceding group."""
     indexes = []
     for col, (title, unit) in enumerate(columns):
@@ -638,16 +731,19 @@ def _sum_columns(columns, labels, *, billing=False):
             indexes = [col]
         elif (not title or NON_ADDITIVE.search(title) or (billing and _NOT_A_SUM.search(title))
               or title in CAP | ACTUAL | PRIOR | CURRENT | REVENUE
-              or not (_COMPONENT.search(title) or unit in {"usd", "eur", "gb", "s", "元"})):
+              or not (_COMPONENT.search(title) or unit in {"usd", "eur", "gb", "s", "元"}
+                      or (money and unit.lstrip("百千万亿") in {"gbp", "hkd", "元"}))):
             break
         else:
             indexes.append(col)
 
 
-def table_checks(index, table, findings, skipped, facts, *, extended=False, billing=False):
+def table_checks(index, table, findings, skipped, facts, *, extended=False, billing=False,
+                 money=False, classified=None):
     first, width, headers, rows = table
-    parse = _v4_cell if extended else cell
-    columns = [(_v4_heading if extended else heading)(raw) for raw in headers]
+    parse = _money_cell if money else _v4_cell if extended else cell
+    parse_header = _money_heading if money else _v4_heading if extended else heading
+    columns = [parse_header(raw) for raw in headers]
     names = [title for title, _ in columns]
     checked = 0
     initial = len(skipped)
@@ -675,7 +771,7 @@ def table_checks(index, table, findings, skipped, facts, *, extended=False, bill
             return 0
 
     if billing:
-        row_labels = [_v4_heading(normalize(row[0]).strip("_")) for row in rows]
+        row_labels = [parse_header(normalize(row[0]).strip("_")) for row in rows]
         totals = [i for i, (label, _) in enumerate(row_labels) if label in TOTAL | _SUBTOTAL | _BILL_TOTALS]
     else:
         totals = [i for i, row in enumerate(rows) if normalize(row[0]) in TOTAL]
@@ -710,7 +806,7 @@ def table_checks(index, table, findings, skipped, facts, *, extended=False, bill
                 try:
                     values = []
                     for line, row in enumerate(rows, first + 2):
-                        values.append((_bill_cell if billing else parse)(row[col], unit))
+                        values.append(_bill_cell(row[col], unit, money=money) if billing else parse(row[col], unit))
                     if NON_ADDITIVE.search(name) or any(x.unit in ("%", "pp") for x in values):
                         skip("non_additive", first, col)
                         continue
@@ -722,7 +818,7 @@ def table_checks(index, table, findings, skipped, facts, *, extended=False, bill
 
     labels = {"对象", "站点", "站", "方案", "名称", "项目", "指标", "site", "option", "name", "item", "metric"}
     if extended:
-        for col, operands in _sum_columns(columns, labels, billing=billing):
+        for col, operands in _sum_columns(columns, labels, billing=billing, money=money):
             for line, row in enumerate(rows, first + 2):
                 try:
                     inputs = [parse(row[i], columns[i][1]) for i in operands]
@@ -778,7 +874,15 @@ def table_checks(index, table, findings, skipped, facts, *, extended=False, bill
                 if RANGE.search(value) or APPROX.search(value):
                     skip("range" if RANGE.search(value) else "approximation", line, col)
                     return 0
-        skip("unknown_relation")
+        # A single observation is not an attribute comparison. Keep isolated
+        # measurements and unresolved numeric relationships on the escalation path.
+        if (classified is not None and len(rows) >= 2 and not totals and width >= 2
+                and len({normalize(row[0]) for row in rows if row[0].strip()}) == len(rows)
+                and not any(_RELATION.search(x) for x in names + [normalize(r[0]) for r in rows])
+                and all(not re.search(r"[\d=≈×÷%]", REFERENCE.sub("", c)) for r in rows for c in r[1:])):
+            classified["checked_non_additive"] += 1
+        else:
+            skip("unknown_relation")
     return checked
 
 
@@ -1010,12 +1114,147 @@ def _repeated_prose(lines):
             yield block, locations
 
 
-def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode="observe", rule_version=None):
+_RELATION = re.compile(r"合计|总计|小计|差额|增长|变化|同比|环比|上期|本期|预算|余量|占比|比率|加总|总额|"
+                       r"\b(?:total|sum|subtotal|change|delta|growth|difference|prior|current|net|budget|headroom)\b")
+_SUMMARY = re.compile(r"(?:(?:\d+(?:\.\d+)*|[一二三四五六七八九十]+)[.、)]?\s*)?"
+                      r"(?:摘要|结论|总结|(?:executive )?summary|conclusions?)$")
+_DIRECTION = re.compile(r"(上升|增长|增加|下降|减少|下跌|rose\b|fell\b|increased\b|decreased\b)\s*")
+_OTHER_PERIOD = re.compile(r"历史|上期|往年|预测|场景|压力测试|(?:19|20)\d\d|"
+                           r"\b(?:historical|history|prior|previous|forecast|stress test)\b")
+
+
+def _summary_checks(ir, findings):
+    """Compare explicit current claims only, preserving section ancestry and original line numbers."""
+    summaries, sections, section_of, excluded = [], {}, {}, set()
+    for line, raw in enumerate(ir.prose, 1):
+        title = re.match(r"^ {0,3}(#{1,6})[ \t]+(\S.*)", raw)
+        underline = (line < len(ir.prose) and raw.strip() and "|" not in raw and
+                     re.fullmatch(r" {0,3}(=+|-+)\s*", ir.prose[line]))
+        if title or underline:
+            level = len(title[1]) if title else (1 if underline[1][0] == "=" else 2)
+            name = normalize((title[2] if title else raw).rstrip("#"))
+            sections = {depth: info for depth, info in sections.items() if depth < level}
+            sections[level] = (line, bool(_SUMMARY.fullmatch(name)),
+                               bool(SCENARIO.search(name) or _OTHER_PERIOD.search(name)))
+            continue
+        if any(ignore for _, _, ignore in sections.values()):
+            excluded.add(line)
+            continue
+        section = sections[max(sections)][0] if sections else 0
+        section_of[line] = section
+        if raw.strip() and "|" not in raw and any(summary for _, summary, _ in sections.values()):
+            cleaned = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", raw)
+            summaries.append((section, line, normalize(REFERENCE.sub("", cleaned).replace("**", ""))))
+    if not summaries:
+        return
+    facts = defaultdict(list)
+    for index, (first, width, headers, rows) in enumerate(ir.tables):
+        if first in excluded or width != len(headers) or width < 2 or any(len(r) != width for r in rows):
+            continue
+        cols = [_money_heading(h) for h in headers]
+        names = [n for n, _ in cols]
+        if names[0] not in {"公司", "企业", "实体", "名称", "对象", "站点", "产品", "项目", "方案",
+                            "company", "entity", "name", "site", "product", "item", "option"}:
+            continue
+        if any(re.search(r"年度|年份|期间|情景|场景|\b(?:year|period|scenario)\b", n) for n in names):
+            continue
+        paired = (len(names) == 4 and names[1] in {"指标", "metric"}
+                  and names[2] in PRIOR and names[3] in CURRENT)
+        for row in rows:
+            owner = normalize(row[0])
+            if not owner or owner in TOTAL | _SUBTOTAL:
+                continue
+            for col in ([3] if paired else range(1, width)):
+                label, unit = cols[col]
+                if paired:
+                    label, metric_unit = _money_heading(row[1])
+                    if metric_unit and any(u and u != metric_unit for u in (cols[2][1], unit)):
+                        continue
+                    unit = unit or metric_unit
+                if not label or label in PRIOR | CURRENT:
+                    continue
+                try:
+                    current = _money_cell(row[col], unit)
+                    prior = _money_cell(row[2], cols[2][1] or metric_unit) if paired else None
+                    if prior and prior.unit != current.unit:
+                        continue
+                except Unsupported:
+                    continue
+                facts[owner, label].append((index, first, prior, current))
+    for (owner, label), candidates in facts.items():
+        if len(candidates) != 1:
+            continue
+        index, first, prior, current = candidates[0]
+        claim = re.compile(rf"{re.escape(owner)}(?:的|'s|’s)?\s*{re.escape(label)}\s*(.+)")
+        for start, line, text in summaries:
+            if section_of.get(first) == start or UNCERTAIN.search(text) or SCENARIO.search(text):
+                continue
+            for clause in (part for sentence in SENTENCES.split(text) for part in CLAUSES.split(sentence)):
+                match = claim.fullmatch(clause.strip())
+                if not match:
+                    continue
+                tail = match[1]
+                direction = _DIRECTION.match(tail)
+                if direction:
+                    endpoint = re.match(r"(?:至|到|to\b)\s*(.+)", tail[direction.end():])
+                else:
+                    endpoint = re.match(r"(?:为|是|:|is\b)\s*(.+)", tail)
+                if endpoint:
+                    try:
+                        stated = _money_cell(endpoint[1], "")
+                    except Unsupported:
+                        stated = None
+                    if stated and stated.unit == current.unit and (
+                            stated.interval[0] > current.interval[1] or stated.interval[1] < current.interval[0]):
+                        findings.append(dict(rule="table_prose_value", line=line, table_index=index,
+                                             entity=owner, metric=label))
+                if prior and direction:
+                    up = direction[1] in {"上升", "增长", "增加", "rose", "increased"}
+                    if (up and current.interval[1] < prior.interval[0]
+                            or not up and current.interval[0] > prior.interval[1]):
+                        findings.append(dict(rule="table_prose_direction", line=line, table_index=index,
+                                             entity=owner, metric=label))
+
+
+class DocumentIR:
+    """Reuse only position-free tokenization. Always bind coordinates in document order."""
+
+    def __init__(self, text, previous=None):
+        self.lines = prose_lines(text)
+        self.prose = without_inline_code(self.lines).splitlines()
+        self._cells = {}
+        old = previous._cells if previous is not None else {}
+
+        def cells(raw):
+            values = old.get(raw) or self._cells.get(raw)
+            if values is None:
+                values = tuple(markdown_cells(raw))
+            self._cells[raw] = values
+            return list(values)
+
+        self.headings, self.tables = _structure_lines(
+            "".join(self.lines).splitlines(), locations=True, masked=True, cells=cells)
+        self.table_ends = {first + 1 + len(rows) for first, _, _, rows in self.tables}
+
+    def table_note(self, block, locations):
+        if not re.fullmatch(r"(?:Note|Source|注|数据来源)[:：][ \t]*\S[^\r\n]{0,159}", block, re.I):
+            return False
+        for _, first, last in locations:
+            prior = first - 1
+            if prior and not self.lines[prior-1].strip():
+                prior -= 1
+            if first != last or prior not in self.table_ends:
+                return False
+        return True
+
+
+def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode="observe",
+                 rule_version=None, previous_ir=None):
     """Enforcement is opt-in. A clean preflight never certifies claims or delivery."""
     start = perf_counter()
     if rule_version is None:
         rule_version = RULE_VERSION
-    if rule_version not in SUPPORTED_RULE_VERSIONS:
+    if not isinstance(rule_version, str) or rule_version not in RULE_CAPABILITIES:
         raise ValueError("Unknown preflight rule version.")
     if mode not in ("observe", "enforce"):
         raise ValueError("Choose observe or enforce mode.")
@@ -1024,14 +1263,16 @@ def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode
         root = Path(root).resolve()
     ledger = ledger_checks(root, findings, notes) if root else None
     sources = source_ids(root) if root else set()
-    lines = prose_lines(text)
-    prose = without_inline_code(lines).splitlines()
-    magnitudes = rule_version == "p2-v6"
-    billing = magnitudes or rule_version == "p2-v5"
-    extended = billing or rule_version == "p2-v4"
+    ir = DocumentIR(text, previous_ir)
+    lines, prose = ir.lines, ir.prose
+    capabilities = RULE_CAPABILITIES[rule_version]
+    magnitudes = "magnitudes" in capabilities
+    billing = "billing" in capabilities
+    extended = "extended" in capabilities
+    money = "cny_gbp_units" in capabilities
     coverage = dict(checked_inline_equations=0, numeric_tables=0, unresolved_equations=0) if extended else {}
-    if rule_version != "p2-v1":
-        inline_arithmetic_checks(prose, findings, skipped, legacy=rule_version == "p2-v2",
+    if "inline" in capabilities:
+        inline_arithmetic_checks(prose, findings, skipped, legacy="legacy" in capabilities, money=money,
                                  coverage=coverage if extended else None, billing=billing, magnitudes=magnitudes)
     for line, content in enumerate(prose, 1):
         for rule, pattern in (("private_citation", PRIVATE_CITATION), ("placeholder", PLACEHOLDER)):
@@ -1041,6 +1282,8 @@ def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode
             for ref in sorted(set(REFERENCE.findall(content)) - sources):
                 notes.append(dict(rule="undefined_source", source_id=ref, line=line))
     for block, locations in _repeated_prose(lines):
+        if "structured_note_exemption" in capabilities and ir.table_note(block, locations):
+            continue
         _, first, last = locations[0]
         # Preserve the existing standalone bold-label exception.
         if first == last and re.fullmatch(r"(\*\*|__)(?!\s)(?:(?!\1)[^。！？.!?；;]){1,100}(?<!\s)\1", block.strip()):
@@ -1050,11 +1293,19 @@ def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode
 
     if anchor_keys is not None:
         notes.extend(dict(rule="anchor", **row) for row in anchor_checks(text, anchor_keys))
-    headings, tables = markdown_structure("".join(lines), locations=True)
+    headings, tables = ir.headings, ir.tables
     facts = defaultdict(list)
     with localcontext(Context(prec=96)):
-        checked = sum(table_checks(i, table, findings, skipped, facts, extended=extended, billing=billing)
-                      for i, table in enumerate(tables))
+        descriptive = "descriptive_table_non_additive" in capabilities
+        if descriptive:
+            coverage["checked_non_additive"] = 0
+        checked = 0
+        for i, table in enumerate(tables):
+            checked += table_checks(i, table, findings, skipped, facts,
+                                    extended=extended, billing=billing, money=money,
+                                    classified=coverage if descriptive else None)
+        if "cross_section_table_prose" in capabilities:
+            _summary_checks(ir, findings)
         direction_checks(prose, facts, findings, skipped)
     if extended:
         coverage["numeric_tables"] = sum(any(re.search(r"\d", value) for row in rows for value in row)
@@ -1082,6 +1333,8 @@ def compact_preflight(report):
     if "checked_inline_equations" in report["counts"]:
         for key in ("checked_cells", "checked_inline_equations", "numeric_tables", "unresolved_equations"):
             result[key] = report["counts"][key]
+    if "checked_non_additive" in report["counts"]:
+        result["checked_non_additive"] = report["counts"]["checked_non_additive"]
     if report["mode"] == "enforce":
         result["blocked"] = report["blocked"]
     for key in ("tier_a", "tier_b", "unsupported"):
@@ -1095,6 +1348,7 @@ def main():
     parser.add_argument("path", nargs="?", type=Path, help="UTF-8 draft path, or - for stdin")
     parser.add_argument("--root", type=Path, help="task root for the registry and calculation ledger")
     parser.add_argument("--artifact", help="task-relative draft when using --root (default final.md)")
+    parser.add_argument("--rule-version", choices=tuple(RULE_CAPABILITIES), default=RULE_VERSION)
     parser.add_argument("--anchor-keys", type=Path, help="JSON list of anchor definitions")
     parser.add_argument("--mode", choices=("observe", "enforce"), default="observe")
     args = parser.parse_args()
@@ -1108,7 +1362,7 @@ def main():
         text = sys.stdin.read() if path in (None, Path("-")) else path.read_text(encoding="utf-8")
         keys = json.loads(args.anchor_keys.read_text(encoding="utf-8")) if args.anchor_keys else None
         report = verify_draft(text, root=args.root, artifact=args.path or artifact,
-                              anchor_keys=keys, mode=args.mode)
+                              anchor_keys=keys, mode=args.mode, rule_version=args.rule_version)
     except (OSError, ValueError, TypeError, KeyError, re.error) as exc:
         parser.error(str(exc))
     print(json.dumps(report, ensure_ascii=False, separators=(",", ":")))

@@ -120,6 +120,18 @@ def safe_target(relative: str, *, previous=False) -> Path:
     return safe_repo_file(ROOT, path.relative_to(ROOT).as_posix())
 
 
+def quick_card_fields():
+    from cli_spec import ACTIONS
+    rows = []
+    for name, spec in ACTIONS.items():
+        required = [*spec.required]
+        if spec.one_of:
+            required.append("/".join(spec.one_of))
+        optional = [k for k in spec.optional if k not in spec.one_of]
+        rows.append(f"| `{name}` | {', '.join(required) or '—'} | {', '.join(optional) or '—'} |")
+    return "\n".join(rows)
+
+
 def payload() -> dict[str, bytes]:
     paths = [ROOT/"VERSION", ROOT/"SKILL.md", ROOT/"SKILL.zh-CN.md", ROOT/"LICENSE", *sorted((ROOT/"references").glob("*.md"))]
     paths += [ROOT/"scripts"/name for name in RUNTIME]
@@ -129,6 +141,12 @@ def payload() -> dict[str, bytes]:
         "usage-modes.md", "usage-modes.zh-CN.md",
         "delivery-verification.md", "delivery-verification.zh-CN.md")]
     files = {path.relative_to(ROOT).as_posix(): path.read_bytes() for path in paths}
+    for suffix in ("", ".zh-CN"):
+        name = f"references/cli-quick-card{suffix}.md"
+        data = files.get(name, b"")
+        table = "\n".join(line for line in data.decode("utf-8").splitlines() if line.startswith("| `"))
+        if len(data) >= 2500 or table != quick_card_fields():
+            raise ValueError(f"{name}: check size and action fields against cli_spec.ACTIONS")
     skill = files["SKILL.md"].decode("utf-8").splitlines()
     if not skill or skill[0] != "---":
         raise ValueError("SKILL.md must start with YAML frontmatter")

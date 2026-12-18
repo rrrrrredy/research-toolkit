@@ -87,6 +87,19 @@ class DeliveryContractTests(unittest.TestCase):
         checked = checker.evaluate_delivery(root, require_complete=True)
         self.assertTrue(checked["ok"], checked)
         self.assertTrue(checked["length_checks"][0]["bounds_met"])
+        partial = workspace / "partial"
+        partial.mkdir()
+        for name in ("check_delivery.py", "check_review_completion.py"):
+            shutil.copyfile(REPO / "scripts" / name, partial / name)
+        for folder, expected in ((REPO / "scripts", 0), (partial, 1)):
+            run = subprocess.run([sys.executable, "-I", "-B", str(folder / "check_delivery.py"), str(root),
+                                  "--json", "--require-complete"], capture_output=True, text=True)
+            self.assertEqual(run.returncode, expected, run.stderr)
+            res = json.loads(run.stdout)
+            self.assertEqual(res["ok"], expected == 0)
+            self.assertNotIn("Traceback", run.stderr)
+            if expected:
+                self.assertIn("missing_runtime_module", res["flags"])
         self.assertIn('"pending"', (root / "state/requirements.jsonl").read_text(encoding="utf-8"))
         manuscript = root / "final.md"
         manuscript.write_bytes(manuscript.read_bytes().replace(b"\r\n", b"\n"))

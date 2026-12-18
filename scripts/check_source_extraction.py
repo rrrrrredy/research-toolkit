@@ -40,6 +40,49 @@ class SourceExtractionTests(unittest.TestCase):
         self.assertEqual(result["publisher_metadata"]["declared_canonical_urls"], ["/other-version"])
         self.assertNotIn("publication_date", result)
 
+    def test_structured_html_and_late_charset(self):
+        from material_calculation import table_rows
+        html = (" " * 32768 + '<meta charset="iso-8859-1"><p>€</p>'
+                '<table><tr><th>Item</th><th>A</th><th>B</th></tr>'
+                '<tr><td>X | <b>Y</b></td><td></td><td>  2 </td></tr></table><p>Tail</p>')
+        result = extractor.extract_html(html.encode("cp1252"))
+        self.assertEqual(result["decoding"]["declared_encoding"], "iso-8859-1")
+        self.assertEqual(result["decoding"]["decoder_used"], "cp1252")
+        self.assertEqual(result["text"], "€\n\n| Item | A | B |\n| --- | --- | --- |\n| X \\| Y |  | 2 |\n\nTail")
+        header, rows = table_rows(result["text"], "t.md", None, 0)
+        self.assertEqual(header, ["Item", "A", "B"])
+        self.assertEqual(list(rows), [["X | Y", "", "2"]])
+        pair = b"<table><tr><th>Item</th><th>Value</th></tr><tr><td>A</td><td>2</td></tr></table>"
+        rendered = extractor.extract_html(pair + pair.replace(b">2<", b">3<"))["text"]
+        for i, value in enumerate(("2", "3")):
+            _, rows = table_rows(rendered, "t.md", None, i)
+            self.assertEqual(list(rows), [["A", value]])
+        bad = b'<table><tr><td colspan="2">Unmerged</td><td>2</td></tr></table>'
+        self.assertEqual(extractor.extract_html(bad)["text"], "Unmerged 2")
+
+    def test_table_boundaries_headers_links_and_footers(self):
+        from material_calculation import calculate_in_context
+        from verify_draft import verify_draft
+        head = b"<table><tr><th>Item</th><th>Cost</th></tr>"
+        row = b'<tr><td colspan=" 1 "><a href="/a">Item</td><td>100</td></tr>'
+        table = head + row + b"</table>"
+        text = extractor.extract_html(b"<p>Intro</p>" + table + b"<p>Source: SEC | 2025</p>")["text"]
+        self.assertIn("Intro\n\n| Item | Cost |", text)
+        self.assertIn("| Item [href: /a] | 100 |\n\nSource: SEC | 2025", text)
+        res = calculate_in_context({"files": {"t.md": text}}, "select sum(Cost) from data", "t.md")
+        self.assertEqual(res["rows"], [[100]])
+        for markup in (table.replace(b"th>", b"td>"), table.replace(b"th>", b"td>", 2), head + b"</table>"):
+            self.assertNotIn("|", extractor.extract_html(markup)["text"])
+        footer = b"<tfoot><tr><td>Total</td><td>999</td></tr></tfoot>"
+        text = extractor.extract_html(head + footer + b"<tbody>" + row + b"</tbody></table>")["text"]
+        self.assertTrue(text.endswith("| Total | 999 |"))
+        self.assertTrue(verify_draft(text, rule_version="p2-v7")["tier_a"])
+
+    def test_ascii_labels_follow_web_mapping(self):
+        for label in ("us-ascii", "ascii", "iso_8859-1", "latin1"):
+            html = f'<meta charset="{label}">'.encode() + b"<p>\x80\x81</p>"
+            self.assertEqual(extractor.extract_html(html)["text"], "€\x81")
+
     def test_inline_unicode_and_link_are_preserved(self):
         result = extractor.extract_html(
             '<p>培养<b>鲑鱼</b>，有<a href="/source?a=1&amp;b=2">原件</a>。</p>'

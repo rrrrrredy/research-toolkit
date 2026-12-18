@@ -295,8 +295,34 @@ def archive_controls():
         return
     assert git("rev-parse", ARCHIVE + "^{commit}").decode().strip() == ARCHIVE_SHA
 
-    def read(name):
-        return git("show", ARCHIVE_SHA + ":" + name)
+    with subprocess.Popen(["git", "cat-file", "--batch"], cwd=ROOT, env=env,
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE) as batch:
+        def read(name):
+            if "\n" in name or "\r" in name:
+                raise ValueError("Invalid archive object name")
+            batch.stdin.write(f"{ARCHIVE_SHA}:{name}\n".encode())
+            batch.stdin.flush()
+            header = batch.stdout.readline(256)
+            found = re.fullmatch(rb"[0-9a-f]{40} blob ([0-9]+)\n", header)
+            if not found or int(found[1]) > 16 * 1024 * 1024:
+                raise ValueError(f"Missing, oversized or invalid archive blob: {name}")
+            size = int(found[1])
+            data = batch.stdout.read(size)
+            if len(data) != size or batch.stdout.read(1) != b"\n":
+                raise ValueError(f"Truncated archive blob: {name}")
+            return data
+
+        try:
+            check_archive(read, git)
+            batch.stdin.close()
+            if batch.stdout.read(1) or batch.wait(timeout=10):
+                raise ValueError("Unexpected cat-file output or unsuccessful exit")
+        finally:
+            if batch.poll() is None:
+                batch.kill()
+
+
+def check_archive(read, git):
 
     def receipt(name):
         data = json.loads(read(name))

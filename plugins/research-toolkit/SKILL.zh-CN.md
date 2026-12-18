@@ -17,11 +17,13 @@ description: "从题目开展中英文研究，按指定材料写稿、改稿，
 
 轻装研究或没有终端时，直接按五步开展。由非作者在独立上下文核查，并说明哪些本地校验未执行。
 
-需要可追溯记录与封存交付时，在工具目录将 [CLI 速查卡](docs/usage-modes.zh-CN.md#cli-速查卡)中的启动 JSON 传给本地引擎，按 `next_command` 继续。
+需要可追溯记录与封存交付时，在工具目录将 [CLI 速查卡](docs/usage-modes.zh-CN.md#cli-速查卡)中的启动 JSON 传给本地引擎，按 `next_command` 继续。[九个动作的请求字段](references/cli-quick-card.zh-CN.md)。
 
 ```sh
 python3 scripts/research_workflow.py start --workspace ../research-work --request -
 ```
+
+查询进度用 `status --workspace ../research-work --task TASK --view summary`。
 
 ## 2. 取证核算
 
@@ -51,4 +53,4 @@ python3 scripts/research_workflow.py start --workspace ../research-work --reques
 
 受阻、超时或截断时，保存进度与失败记录，说明缺项。不得静默降级、擅换指定模型、删减必需输入或假装完成。披露局限不能关闭未完成义务，豁免须用户明确决定。
 
-中断后用 `status --view summary` 按原计划恢复。
+中断后用 `status --workspace ../research-work --task TASK --view summary` 按原计划恢复。

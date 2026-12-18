@@ -64,7 +64,9 @@ def decode_review(body):
     if (begin, end) != ("<<<FROZEN_RESEARCH_DATA_BEGIN>>>", "<<<FROZEN_RESEARCH_DATA_END>>>"):
         raise AssertionError("Missing frozen data boundaries")
     from section_graph import expand_report_alias
-    return {**json.loads(tail["content"].removesuffix(FOCUS)), "assignment": expand_report_alias(json.loads(data))}
+    from review_assignment import retained_wire
+    wire = {**json.loads(tail["content"].removesuffix(FOCUS)), "assignment": expand_report_alias(json.loads(data))}
+    return retained_wire(wire, expand=True)
 
 
 def fenced(value, label="JSON"):
@@ -165,13 +167,322 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(coverage_gaps({"coverage": delivered}, packet, tool_delivery=True), ["final.md"])
         self.assertEqual(guard.merge_ranges([[51, 100], [1, 50], [2, 12], [102, 103]]), [[1, 100], [102, 103]])
 
+    def test_cumulative_sources_and_no_tools(self):
+        sources = {f"S{i}.md": (f"{i:03d}" + "a"*156 + "\n") * 50 for i in range(440)}
+        for route in ("deep", "review_only"):
+            from review_validation import validate_result
+            header = dict(input_version="a"*64, assignment_version="b"*64)
+            request = dict(header, route=route, purpose="review_only" if route == "review_only" else "report_delivery",
+                           contract_version=3, role="reviewer", dimensions=["evidence"],
+                           assignment=dict(report_path="final.md", report="Test claim.", sources=sources, source_files={}))
+            paged, coverage = guard.paginated_request(request)
+            self.assertEqual(len(coverage), 436)
+            self.assertNotIn("targets", paged["assignment"])
+            size = guard.estimate_prompt_tokens({"messages": review_runner.build_review_messages(paged, tools=True),
+                                                 "tools": guard.TOOLS})
+            self.assertLess(size, 45000)
+            self.assertEqual(guard.tool_limit(sources, coverage), 436*8000*135//100)
+            self.assertTrue(all(len(text) == 8000 for text in sources.values()))
+            print(f"{route}: 440 sources, {len(coverage)} paged, estimated prompt {size}")
+            refs = list(coverage)
+            for model, profile in guard.PROVIDERS.items():
+                if not profile.tools:
+                    continue
+                calls = [self.read_call(path, 1, 2) for path in refs[:6]]
+                verdict = dict(header, report_verdict="needs_revision")
+                if route == "review_only":
+                    verdict["opinion"] = "Check the discrepancy in " + refs[5] + ":1."
+                else:
+                    verdict.update(coverage={"evidence": dict(location="final.md:1", basis="Claim differs.")},
+                                   findings=[dict(finding_id="F1", location="final.md:1", basis="Claim differs.",
+                                                  severity="major", evidence_path=refs[5])])
+                good = json.dumps(verdict)
+                read = answer("reads", "tool_calls", None, calls=calls)
+                fake = good.replace(refs[5], refs[6])
+                validate_result(json.loads(fake), request)  # The path is the only difference.
+                replay = Replay(read, answer("done", content=good), read, answer("forged", content=fake))
+                with patch.object(review_runner, "exchange_chat", replay):
+                    result = run_generic(config(model, tools=True), request)
+                    self.assertEqual(result["execution_id"], "done")
+                    validate_result(parse_json_object(result["content"]), request)
+                    receipt = result["capture"]["tool_coverage"]
+                    self.assertEqual((len(receipt), sum(map(bool, receipt.values()))), (436, 6))
+                    with self.assertRaises(ReviewFailure) as failure:
+                        run_generic(config(model, tools=True), request)
+                    self.assertEqual(failure.exception.capture["status"], "incomplete_coverage")
+            unserved = dict(function=dict(name="calculate", arguments=json.dumps(
+                dict(ref=refs[6], query="select text from document"))))
+            self.assertFalse(guard.call_tool(unserved, request["assignment"], coverage)["ok"])
+            for field in ("critical_checks", "sample_checks", "evidence", "findings", "checks"):
+                self.assertTrue(guard.unread_citation(json.dumps({field: ["See S0.md:1"]}), coverage))
+            # Inline fallback retains the entire corpus, even if it exceeds the model window.
+            self.assertEqual(decode_review({"messages": review_runner.build_review_messages(request)})["assignment"],
+                             request["assignment"])
+            for model, tools in (("LongCat-2.5", True), ("glm-5.4", False)):
+                with patch.object(review_runner, "exchange_chat") as exchange, self.assertRaises(ReviewFailure) as failure:
+                    run_generic(config(model, tools=tools), request)
+                self.assertEqual(failure.exception.capture["status"], "budget")
+                exchange.assert_not_called()
+
+    @staticmethod
+    def read_call(ref, start, end):
+        args = dict(ref=ref, start_line=start, end_line=end)
+        return dict(id=f"{ref}-{start}", type="function", function=dict(name="read_material", arguments=json.dumps(args)))
+
+    def test_standard_large_report_one_pass_then_repeat_limit(self):
+        request = deepcopy(REQUEST)
+        report = "".join(f"Section row {i:04d}: " + "x"*62 + "\n" for i in range(1800))
+        packet = request["assignment"]
+        packet.update(report=report, targets={"final.md": {"lines": 1800, "inline": False}})
+        _, receipt = guard.paginated_request(request)
+        self.assertEqual(guard.tool_limit(packet["sources"], receipt), 196830)
+        calls = [self.read_call("final.md", i, min(i+159, 1800)) for i in range(1, 1801, 160)]
+        pages = answer("read", "tool_calls", None, calls=calls)
+        cfg = config("gpt-6.3-astra", tools=True)
+        with patch.object(review_runner, "exchange_chat", Replay(pages, answer("done"))):
+            capture = run_generic(cfg, request)["capture"]
+        self.assertEqual(capture["tool_output_bytes"], 145800)
+        self.assertEqual(capture["tool_coverage"]["final.md"], [[1, 1800]])
+        with patch.object(review_runner, "exchange_chat", Replay(pages, pages)), self.assertRaises(ReviewFailure) as error:
+            run_generic(cfg, request)
+        self.assertEqual(error.exception.capture["status"], "tool_output_limit")
+        self.assertEqual(error.exception.capture["tool_coverage"], capture["tool_coverage"])
+
+    def test_mandatory_delivery_and_raw_budget(self):
+        cfg = config("gpt-6.3-astra", tools=True)
+        for route in ("deep", "standard", None):
+            request = deepcopy(REQUEST)
+            if route:
+                request["route"] = route
+            else:
+                request.pop("route")
+                request["purpose"] = "review_only"
+            packet = request["assignment"]
+            if route != "standard":
+                del packet["targets"]
+            else:
+                packet["targets"]["final.md"]["lines"] = 20
+            packet.update(report=("x"*7999 + "\n")*20, revision_original_path="old", revision_original="a\n"*161,
+                          sources={"cost.csv": ('"a",' * 1999 + "\n") * 16},
+                          required_reading_paths={"R": [["cost.csv"]]},
+                          effective_requirements=[dict(requirement_id="R", reading_requirement="full_text")])
+            calls = [self.read_call(path, start, start+1)
+                     for path, lines in (("final.md", 20), ("cost.csv", 16)) for start in range(1, lines, 2)]
+            calls.extend([self.read_call("old", 1, 160), self.read_call("old", 161, 161)])
+            for missing in ("final.md", "old", "cost.csv", None):
+                reads = [c for c in calls if not missing or not c["id"].startswith(missing)]
+                replay = Replay(answer("reads", "tool_calls", None, calls=reads), answer("done"))
+                with patch.object(review_runner, "exchange_chat", replay):
+                    if missing:
+                        with self.assertRaises(ReviewFailure) as failure:
+                            run_generic(cfg, request)
+                        self.assertEqual(failure.exception.capture["status"], "incomplete_coverage")
+                    else:
+                        result = run_generic(cfg, request)
+                        self.assertEqual(result["capture"]["tool_output_bytes"], 160000 + 7997*16 + 322)
+                        self.assertIn("tools", replay.bodies[0])
+            packet["effective_requirements"][0]["reading_requirement"] = "relevant_sections"
+            self.assertNotIn("cost.csv", guard.mandatory_paths(packet))
+
+    def test_slice_exact_utf8_and_atomic_coverage(self):
+        for text in ("a"*8193, "a" + "中😀"*1170 + "\r\n"):
+            packet = {"sources": {"x": text}}
+            _, delivered = guard.paginated_request({"assignment": packet})
+            def read(**window):
+                args = dict(ref="x", start_line=1, end_line=1, **window)
+                return guard.call_tool({"function": dict(name="read_material", arguments=json.dumps(args))},
+                                       packet, delivered)
+            self.assertIn("byte_offset", read()["hint"])
+            for bad in (dict(byte_offset=True), dict(max_bytes=8193), dict(byte_offset=-1)):
+                self.assertFalse(read(**bad)["ok"])
+            if "中" in text:
+                self.assertFalse(read(byte_offset=2)["ok"])
+                self.assertFalse(read(byte_offset=1, max_bytes=2)["ok"])
+            start, chunks = 0, []
+            while start is not None:
+                self.assertEqual(delivered["x"], [])
+                part = read(byte_offset=start, max_bytes=4096)
+                chunks.append(part["text"])
+                start = part["next_byte_offset"]
+            self.assertEqual("".join(chunks).encode(), text.encode())
+            self.assertEqual(delivered["x"], [[1, 1]])
+
+    def test_blind_full_text_without_exposing_registry(self):
+        from review_plan import blind_input
+        packet = dict(task="Audit", report_path="final.md", report="Review.", source_files={},
+                      sources={"a": "a\n"*161, "b": "b\n"*161,
+                               "data/source_registry.csv": "source_id,evidence_path\nS1,a\nS2,b\n"},
+                      effective_requirements=[dict(requirement_id="R", reading_requirement="full_text",
+                                                   required_source_ids=["S1"])])
+        request = dict(route="deep", phase="blind", role="acceptance", assignment=blind_input(packet))
+        full = guard.full_text_paths(packet)
+        self.assertEqual(full, {"a"})
+        cfg = config("glm-5.4", tools=True)
+        for end in (160, 161):
+            calls = [self.read_call("a", 1, 160)]
+            if end == 161:
+                calls.append(self.read_call("a", 161, 161))
+            replay = Replay(answer("read", "tool_calls", None, calls=calls), answer("done"))
+            with patch.object(review_runner, "exchange_chat", replay):
+                if end == 161:
+                    run_generic(cfg, request, blind_paths=full)
+                else:
+                    with self.assertRaises(ReviewFailure) as exc:
+                        run_generic(cfg, request, blind_paths=full)
+                    self.assertEqual(exc.exception.capture["status"], "incomplete_coverage")
+            shown = decode_review(replay.bodies[0])["assignment"]["sources"]
+            self.assertEqual(set(shown), {"a", "b"})
+            self.assertEqual(shown["a"]["required_reading"], "full_text")
+            self.assertNotIn("required_reading", shown["b"])
+
+    def test_default_route_opinion_status_and_budget(self):
+        import research_workflow as workflow
+        from check_research_workflow import BRIEF
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            workflow.dispatch("start", dict(task="ro", brief=BRIEF), ws)
+            root = ws / "ro"
+            (root / "subject.md").write_text("Inventory.\n", encoding="utf-8")
+            (root / "s.md").write_text("item\n"*2000, encoding="utf-8")
+            args = dict(task="ro", artifact="subject.md", evidence_paths=["s.md"], purpose="review_only")
+            out = workflow.dispatch("review", dict(args, include_assignment=True), ws)
+            job, = out["assignments"]
+            request = job["assignment"]
+            pending = workflow.dispatch("status", dict(task="ro", view="summary"), ws)
+            self.assertIn("review --workspace", pending["next_command"])
+            opinion = dict(input_version=request["input_version"], assignment_version=request["assignment_version"],
+                           report_verdict="pass", opinion="Checked inventory.")
+            replay = Replay(answer("ro-check", content=json.dumps(opinion)))
+            with patch.object(review_runner, "exchange_chat", replay):
+                result = run_generic(config("glm-5.4", tools=True), request)
+            self.assertIn("tools", replay.bodies[0])
+            self.assertEqual(result["capture"]["tool_coverage"], {"s.md": []})
+            (root / "result.json").write_text(result["content"], encoding="utf-8")
+            execution = dict(host_task="ro-check", status="completed", assignment_version=request["assignment_version"])
+            (root / "exec.json").write_text(json.dumps(execution), encoding="utf-8")
+            response = dict(slot_id=job["slot_id"], host_task="ro-check", response_path="result.json",
+                            execution_path="exec.json")
+            done = workflow.dispatch("review", dict(args, host_result=response), ws)
+            self.assertTrue(done["completed"])
+            final = workflow.dispatch("status", dict(task="ro", view="summary"), ws)
+            self.assertEqual(final["next_command"], done["next_command"])
+            self.assertTrue(final["next_command"].endswith("--require-complete"))
+
+    def test_wire_identity_and_skeletons(self):
+        from review_assignment import retained_wire, response_template, response_schema
+        from review_plan import DIMENSIONS
+        from section_graph import expand_report_alias
+        record = dict(record=dict(slot_id="r1"), original="  exact 原件\r\n")
+        packet = dict(report="draft\n", report_path="x", scope="full_report", sources={"s": "long\n"*3000},
+                      analyses={"x": "draft\n"}, research_outputs=[dict(path="x", kind="report")])
+        for role, phase in (("auditor", "adjudicate"), ("acceptance", "reconcile")):
+            job = dict(assignment=packet, role=role, phase=phase, reviews={"r1": record}, audit=deepcopy(record),
+                       contract_version=3)
+            job["assignment_version"] = review_runner.digest(job)
+            original = deepcopy(job)
+            wire = review_runner.review_wire(job, 2)
+            self.assertEqual(wire["audit"]["same_as_slot"], "r1")
+            self.assertEqual(wire["assignment"]["analyses"]["x"]["same_as"], "report")
+            self.assertEqual(wire["assignment"]["sources"], packet["sources"])
+            # Exercise the CLI adapter, including the no-tools Claude transport.
+            from subprocess import CompletedProcess
+            for backend, output in (("command", {"execution_id": "test", "content": "exact"}),
+                                    ("claude", {"session_id": "test", "subtype": "success", "result": "exact"})):
+                proc = CompletedProcess(["worker"], 0, json.dumps(output), "")
+                with patch.object(review_runner, "run_bounded", return_value=proc) as run:
+                    review_runner.run_reviewer(dict(backend=backend, model="offline", command=["worker"]),
+                                               job, Path.cwd(), instruction_version=2)
+                sent = json.loads(run.call_args.args[1].split("\n")[-1])
+                self.assertEqual(sent["assignment"], wire["assignment"])
+                self.assertEqual(sent["response_template"], response_template(job))
+            restored = retained_wire(json.loads(json.dumps(wire, sort_keys=True)), expand=True)
+            restored["assignment"] = expand_report_alias(restored["assignment"])
+            self.assertEqual(restored, original)
+            self.assertEqual(job, original)
+            wire["audit"]["sha256"] = "0"*64
+            with self.assertRaises(ValueError):
+                retained_wire(wire, expand=True)
+            other = deepcopy(job)
+            other["audit"]["original"] += " "
+            self.assertEqual(retained_wire(other), other)
+        for role, phase, field in (("reviewer", None, "report_verdict"), ("auditor", None, "review_checks"),
+                                   ("acceptance", "blind", "coverage"), ("acceptance", "reconcile", "blind_reconciliation"),
+                                   ("acceptance", "correction_review", "prior_final_reconciliation"),
+                                   ("auditor", "adjudicate", "verification_decisions"), ("verifier", None, "evidence")):
+            job = dict(role=role, phase=phase, dimensions=["requirements"], assignment={})
+            template = response_template(job)
+            self.assertIn(field, template)
+            self.assertNotIn("pass", json.dumps(template))
+            if role == "acceptance":
+                self.assertEqual(set(template["coverage"]), set(DIMENSIONS))
+            self.assertEqual(set(response_schema(job)["json_schema"]["schema"]["required"]), set(template))
+        self.assertIn("opinion", response_template(dict(role="reviewer", purpose="review_only")))
+        self.assertEqual(response_template(REQUEST)["coverage"], {"final.md": []})
+        content = ' \r\n{"verdict":"inconclusive"}\n'
+        for guarded in (True, False):
+            cfg = config("gpt-6.3-astra")
+            if not guarded:
+                del cfg["reasoning_guard"]
+            replay = Replay(answer("one", content=content), answer("two", content=content))
+            with patch.object(review_runner, "exchange_chat", replay):
+                for enabled in (False, True):
+                    result = run_generic(dict(cfg, structured_outputs=enabled), REQUEST)
+                    self.assertEqual(result["content"], content)
+            self.assertNotIn("response_format", replay.bodies[0])
+            self.assertEqual(replay.bodies[1]["response_format"], response_schema(REQUEST))
+
+    def test_provider_schema_and_retained_originals(self):
+        from review_assignment import response_template, response_schema, retained_wire
+        standard = response_schema(REQUEST)["json_schema"]
+        self.assertFalse(standard["strict"])
+        self.assertEqual(standard["schema"]["properties"]["coverage"]["required"], [])
+        self.assertEqual(response_template(REQUEST)["requirements"], {})
+        for v in (3, 4):
+            job = dict(role="auditor", contract_version=v)
+            schema = response_schema(job)["json_schema"]
+            props = schema["schema"]["properties"]
+            self.assertFalse(schema["strict"])
+            self.assertTrue({"disposition_groups", "prior_finding_groups"} <= props.keys())
+            self.assertEqual([x["type"] for x in props["open_issues"]["items"]["anyOf"]], ["string", "object"])
+        for job in (dict(purpose="review_only"), dict(role="verifier")):
+            schema = response_schema(job)["json_schema"]
+            self.assertTrue(schema["strict"])
+            objects = [schema["schema"]]
+            if job.get("role") == "verifier":
+                objects.append(objects[0]["properties"]["evidence"]["items"])
+            for obj in objects:
+                self.assertFalse(obj["additionalProperties"])
+                self.assertEqual(set(obj["properties"]), set(obj["required"]))
+        for model, flag in (("deepseek-v4-pro", True), ("LongCat-2.5", True), ("gpt-6.3-astra", "true")):
+            cfg = dict(config(model), structured_outputs=flag)
+            for guarded in (True, False):
+                if not guarded:
+                    del cfg["reasoning_guard"]
+                with self.assertRaises(ValueError):
+                    validate_review_config({"reviewers": [cfg]})
+                with patch.object(review_runner, "exchange_chat") as send, self.assertRaises(ValueError):
+                    run_generic(cfg, REQUEST)
+                send.assert_not_called()
+        value = dict(findings=["x"*1000], coverage={"k": True})
+        original = "  " + json.dumps(value) + "\r\n"
+        record = dict(slot_id="r1", result_data=value, findings=value["findings"], coverage={"k": 1})
+        item = dict(record=record, original=original)
+        job = dict(role="auditor", reviews={"r1": item})
+        wire = retained_wire(job)
+        self.assertEqual(wire["reviews"]["r1"]["original"], original)
+        self.assertEqual(wire["reviews"]["r1"]["fields_from_original"], ["result_data", "findings"])
+        self.assertEqual(retained_wire(wire, expand=True), job)
+        wire["reviews"]["r1"]["original"] = original.strip()
+        with self.assertRaises(ValueError):
+            retained_wire(wire, expand=True)
+
     def test_cumulative_tool_bytes_block_before_unserved_coverage(self):
         request = deepcopy(REQUEST)
-        request["assignment"].update(report=("x" * 7999 + "\n") * 18,
-                                      targets={"final.md": {"inline": False, "lines": 18}})
+        request["assignment"].update(report=("x" * 7999 + "\n") * 8,
+                                      targets={"final.md": {"inline": False, "lines": 8}})
         responses = []
         for i in range(9):
-            args = dict(ref="final.md", start_line=2*i+1, end_line=2*i+2)
+            args = dict(ref="final.md", start_line=2*(i%4)+1, end_line=2*(i%4)+2)
             call = dict(id=str(i), type="function", function=dict(name="read_material", arguments=json.dumps(args)))
             responses.append(answer(str(i), "tool_calls", None, calls=[call]))
         replay = Replay(*responses)
@@ -179,7 +490,7 @@ class GuardTests(unittest.TestCase):
             run_generic(config("glm-5.4", tools=True), request)
         capture = raised.exception.capture
         self.assertEqual(capture["status"], "tool_output_limit")
-        self.assertEqual(capture["tool_coverage"]["final.md"], [[1, 16]])
+        self.assertEqual(capture["tool_coverage"]["final.md"], [[1, 8]])
         self.assertLessEqual(capture["tool_output_bytes"], guard.MAX_CUMULATIVE_TOOL_BYTES)
         self.assertEqual(len(replay.bodies), 9)
 
@@ -233,7 +544,8 @@ class GuardTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 review_runner.build_review_messages({**request, **extra})
         packet["targets"]["final.md"]["inline"] = False
-        replay = Replay(answer("cut", "length", None, completion=2048, thinking=2048), answer("done"))
+        replay = Replay(answer("cut", "length", None, completion=2048, thinking=2048),
+                        answer("read", "tool_calls", None, calls=[self.read_call("final.md", 1, 3)]), answer("done"))
         with patch.object(review_runner, "exchange_chat", replay):
             result = run_generic(config("kimi-k3.1-pro", tools=True, read_max_tokens=2048), request)
         self.assertEqual(result["capture"]["attempts"][0]["classification"], "reasoning_truncated")
@@ -465,7 +777,7 @@ class GuardTests(unittest.TestCase):
             validate_review_config({"reviewers": [{**config("glm-5.4"), "base_url": "https://example.com/v1"}]})
 
     def check_retry(self, replay):
-        first, second = [body["messages"] for body in replay.bodies]
+        first, second = [body["messages"] for body in replay.bodies[:2]]
         self.assertEqual([m["role"] for m in first], ["system", "user", "user"])
         self.assertEqual(first[:2], second[:2])
         self.assertEqual(second[2:], [{"role": "user", "content": first[2]["content"] + FOCUS}])

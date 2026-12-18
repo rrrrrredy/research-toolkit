@@ -22,6 +22,7 @@ class Provider:
     efforts: tuple[str, ...]
     thinking_modes: tuple[str, ...]
     tools: bool
+    structured_outputs: bool = False
 
     def __post_init__(self):
         if not 0 < self.output_limit <= self.context_limit:
@@ -42,9 +43,9 @@ PROVIDERS = {
     "LongCat-2.5": Provider(("https://api.longcat.chat/openai/v1/chat/completions",),
                             "max_tokens", 262_144, 262_144, (), ("enabled", "disabled"), False),
     "gpt-6.2-astra": Provider(("https://api.openai.com/v1/chat/completions",),
-                              "max_completion_tokens", 128_000, 272_000, ("low", "medium", "high"), (), True),
+                              "max_completion_tokens", 128_000, 272_000, ("low", "medium", "high"), (), True, structured_outputs=True),
     "gpt-6.3-astra": Provider(("https://api.openai.com/v1/chat/completions",),
-                              "max_completion_tokens", 128_000, 272_000, ("low", "medium", "high"), (), True),
+                              "max_completion_tokens", 128_000, 272_000, ("low", "medium", "high"), (), True, structured_outputs=True),
 }
 MIN_OUTPUT = 512
 EXIT_MIN_OUTPUT = {"deepseek-v4-pro": 19456, "kimi-k3.1-pro": 10240, "glm-5.4": 16384,
@@ -53,6 +54,8 @@ MAX_READ_LINES = 160
 MAX_READ_BYTES = 16_384
 MAX_SINGLE_LINE_BYTES = 8_192
 MAX_CUMULATIVE_TOOL_BYTES = 131_072
+MAX_EXPANDED_TOOL_BYTES = 8 * 1024 * 1024
+MAX_INLINE_SOURCE_BYTES = 32_768
 FOCUS = (
     "\nRetry with concise derivations. Keep full manuscript coverage and the user's exact table and verdict format. "
     "Skip exposition of uncontested material. Give the decisive checks, conflict arithmetic, and final verdict directly. "
@@ -60,7 +63,21 @@ FOCUS = (
 )
 
 
+def structured_output_enabled(config, endpoint):
+    enabled = config.get("structured_outputs", False)
+    profile = PROVIDERS.get(config["model"])
+    if type(enabled) is not bool or enabled and (
+            not profile or endpoint not in profile.endpoints or not profile.structured_outputs):
+        raise ValueError("structured_outputs requires a boolean and a verified JSON Schema endpoint.")
+    override = config.get("parameters", {}).get("response_format")
+    if ((enabled and "response_format" in config.get("parameters", {}))
+            or isinstance(override, dict) and override.get("type") == "json_schema"):
+        raise ValueError("Use structured_outputs to request the role-specific JSON schema.")
+    return enabled
+
+
 def options(config, endpoint):
+    structured_output_enabled(config, endpoint)
     model = config["model"]
     profile = PROVIDERS.get(model)
     if profile is None or endpoint not in profile.endpoints:
@@ -81,8 +98,9 @@ def options(config, endpoint):
             raise ValueError(f"reasoning_guard.{name} must be a positive integer.")
     if limits["context_limit"] > profile.context_limit:
         raise ValueError("reasoning_guard.context_limit exceeds the model window.")
-    if type(limits["tools"]) is not bool or limits["tools"] and not profile.tools:
+    if type(limits["tools"]) is not bool:
         raise ValueError(f"reasoning_guard.tools is unavailable on this endpoint for {model}.")
+    limits["tools"] = limits["tools"] and profile.tools
     settings = config.get("parameters", {})
     allowed = {profile.output_field}
     if profile.efforts:
@@ -379,7 +397,9 @@ def tool(name, description, properties, required):
 
 TOOLS = [
     tool("read_material", "Read a line range, at most 160 lines, from a frozen packet path.",
-         {"ref": {"type": "string"}, "start_line": {"type": "integer"}, "end_line": {"type": "integer"}},
+         {"ref": {"type": "string"}, "start_line": {"type": "integer"}, "end_line": {"type": "integer"},
+          "byte_offset": {"type": "integer", "minimum": 0},
+          "max_bytes": {"type": "integer", "minimum": 1, "maximum": MAX_SINGLE_LINE_BYTES}},
          ["ref", "start_line", "end_line"]),
     tool("calculate", "Run a read-only SQL SELECT (default) or a decimal expr using named numeric variables. "
          "Only reference authorized material already read.",
@@ -391,7 +411,10 @@ TOOLS = [
 
 def text_materials(packet):
     from standard_review import target_texts
-    return {**packet["sources"], **target_texts(packet)}
+    targets = target_texts(packet) if packet.get("report_path") else {}
+    if any(packet["sources"][k] != targets[k] for k in targets.keys() & packet["sources"].keys()):
+        raise ValueError("Conflicting frozen paths.")
+    return {**packet["sources"], **targets}
 
 
 def merge_ranges(ranges):
@@ -411,22 +434,173 @@ def needs_pages(text):
     return len(lines) > MAX_READ_LINES or any(len(line.encode("utf-8")) > MAX_SINGLE_LINE_BYTES for line in lines)
 
 
+class Delivered(dict):
+    """Only complete line ranges are serialized in the evidence receipt."""
+
+    def __init__(self):
+        super().__init__()
+        self.partial = {}
+        self.material_bytes = None
+
+    def copy(self):
+        other = Delivered()
+        other.update(self)
+        other.partial = self.partial.copy()
+        other.material_bytes = self.material_bytes
+        return other
+
+
 def paginated_request(request):
     packet = request["assignment"]
-    delivered = {}
-    limited = {**packet, "targets": dict(packet["targets"])}
-    for key, path in (("report", packet["report_path"]),
-                      ("revision_original", packet.get("revision_original_path"))):
-        if path and (not packet["targets"][path]["inline"] or needs_pages(packet[key])):
+    delivered = Delivered()
+    limited = {**packet, "sources": dict(packet["sources"])}
+    from section_graph import report_alias
+    if "targets" in packet:
+        limited["targets"] = dict(packet["targets"])
+    for key in ("report", "revision_original"):
+        path = packet.get(key + "_path")
+        if not path:
+            continue
+        target = packet.get("targets", {}).get(path)
+        if (target and not target["inline"]) or needs_pages(packet[key]):
             delivered[path] = []
-            limited["targets"][path] = {**packet["targets"][path], "inline": False}
+            if target:
+                limited["targets"][path] = {**target, "inline": False}
             limited[key] = "Use read_material on " + path + " for each required line range."
-    limited["sources"] = dict(packet["sources"])
+            if path == report_alias(packet):
+                limited["analyses"] = {**packet["analyses"], path: limited[key]}
+    candidates = []
     for name, text in packet["sources"].items():
-        if len(text) > 8000 or needs_pages(text):
+        if name in delivered or len(text) > 8000 or needs_pages(text):
             limited["sources"][name] = {"lines": len(text.splitlines()), "read_with": "read_material"}
             delivered[name] = []
+        else:
+            candidates.append((len(text.encode("utf-8")), name))
+    remaining = sum(size for size, _ in candidates)
+    for size, name in sorted(candidates, key=lambda pair: (-pair[0], pair[1])):
+        if remaining <= MAX_INLINE_SOURCE_BYTES:
+            break
+        limited["sources"][name] = dict(lines=len(packet["sources"][name].splitlines()),
+                                        bytes=size, read_with="read_material")
+        delivered[name] = []
+        remaining -= size
+    materials = text_materials(packet)
+    # Persist the frozen size, never the manuscript itself, on the local pagination state.
+    delivered.material_bytes = sum(len(text.encode("utf-8")) for text in {materials[name] for name in delivered})
     return {**request, "assignment": limited}, delivered
+
+
+def review_route(request):
+    if request.get("purpose") == "review_only":
+        return "review_only"
+    return request.get("route") or ("deep" if request.get("contract_version") in (2, 3, 4) else None)
+
+
+def full_text_paths(packet):
+    """Resolve explicit obligations against the frozen registry, never against live files."""
+    from check_delivery import REQUIREMENT_DECISION_STATUSES, inspect_csv_text, reading_evidence_target
+    paths = set()
+    rows = None
+    requirements = packet.get("applicable_requirements", packet.get("effective_requirements", ()))
+    for row in requirements:
+        if row.get("reading_requirement") != "full_text" or row.get("status") in REQUIREMENT_DECISION_STATUSES:
+            continue
+        key = row.get("requirement_id", row.get("id"))
+        groups = packet.get("required_reading_paths", {}).get(key, [])
+        paths.update(path for group in groups for path in group)
+        if not groups and row.get("required_source_ids"):
+            if rows is None:
+                registry = "data/source_registry.csv"
+                if "selected_source_records" in packet["sources"]:
+                    rows = json.loads(packet["sources"]["selected_source_records"])
+                else:
+                    rows, errors = inspect_csv_text(packet["sources"].get(registry, ""), registry,
+                                                    ("source_id",), "source_id")
+                    if errors:
+                        raise ValueError("Required reading needs an unambiguous frozen registry.")
+            for source_id in row["required_source_ids"]:
+                refs = {ref for source in rows if source["source_id"] == source_id
+                        for ref in ((source.get("evidence_path") or "").strip(),
+                                    reading_evidence_target(source.get("read_evidence")),
+                                    reading_evidence_target(source.get("url"))) if ref in packet["sources"]}
+                if not refs:
+                    raise ValueError("Cannot locate a required full text in this review packet.")
+                paths.update(refs)
+    if paths - packet["sources"].keys():
+        raise ValueError("A required full text is outside the frozen source packet.")
+    return frozenset(paths)
+
+
+def mandatory_paths(packet, blind_paths=None):
+    targets = set(packet.get("targets", ()))
+    targets.update(packet[key] for key in ("report_path", "revision_original_path") if key in packet)
+    return targets | (full_text_paths(packet) if blind_paths is None else blind_paths)
+
+
+def unread_citation(content, delivered):
+    unread = {name for name, ranges in delivered.items() if not ranges}
+    if not unread:
+        return False
+    try:
+        value = parse_json_object(content)
+    except ValueError:
+        return False  # Format validation owns malformed replies and any correction.
+    fields = {"checks", "findings", "critical_checks", "sample_checks", "evidence", "opinion", "coverage"}
+
+    def citations(item, active=False):
+        if isinstance(item, dict):
+            for key, child in item.items():
+                if active:
+                    yield key
+                yield from citations(child, active or key in fields)
+        elif isinstance(item, list):
+            for child in item:
+                yield from citations(child, active)
+        elif active and isinstance(item, str):
+            yield item
+
+    # Include paths embedded in free-text evidence, without matching S1 inside S10.
+    pattern = r"(?<![A-Za-z0-9_./-])(?:" + "|".join(map(re.escape, sorted(unread))) + r")(?![A-Za-z0-9_/-]|\.[A-Za-z0-9])"
+    match = re.compile(pattern).search
+    return any(text in unread or match(text) for text in citations(value))
+
+
+def tool_limit(sources, delivered):
+    # Re-reading a file or providing identical aliases never raises the cap.
+    size = getattr(delivered, "material_bytes", None)
+    if size is None:
+        size = sum(len(text.encode("utf-8")) for text in {sources[name] for name in delivered if name in sources})
+    if size <= 96 * 1024:
+        return MAX_CUMULATIVE_TOOL_BYTES
+    return max(MAX_CUMULATIVE_TOOL_BYTES, min(MAX_EXPANDED_TOOL_BYTES, (135 * size + 99) // 100))
+
+
+def _slice_line(args, line, delivered):
+    ref, first = args["ref"], args["start_line"]
+    start, width = args.get("byte_offset", 0), args.get("max_bytes", 4096)
+    raw = line.encode("utf-8")
+    if (first != args["end_line"] or type(start) is not int or type(width) is not int
+            or not 0 <= start < len(raw) or not 1 <= width <= MAX_SINGLE_LINE_BYTES
+            or raw[start] & 0xC0 == 0x80):
+        raise ValueError("Request one line with a valid UTF-8 byte offset and bounded positive max_bytes.")
+    end = min(start + width, len(raw))
+    while end < len(raw) and raw[end] & 0xC0 == 0x80:
+        end -= 1
+    if end == start:
+        raise ValueError("Increase max_bytes to fit at least one UTF-8 character.")
+    if ref in delivered:
+        if not isinstance(delivered, Delivered):
+            raise ValueError("Slice tracking requires a paginated request.")
+        key = (ref, first)
+        ranges = merge_ranges([*delivered.partial.get(key, []), [start, end - 1]])
+        if ranges == [[0, len(raw)-1]]:
+            delivered[ref] = merge_ranges([*delivered[ref], [first, first]])
+            delivered.partial.pop(key, None)
+        else:
+            delivered.partial[key] = ranges
+    return dict(path=ref, start_line=first, end_line=first, text=raw[start:end].decode("utf-8"),
+                byte_offset=start, next_byte_offset=end if end < len(raw) else None,
+                line_bytes=len(raw), truncated=end < len(raw))
 
 
 def call_tool(call, packet, delivered, *, task_root=None):
@@ -444,7 +618,8 @@ def call_tool(call, packet, delivered, *, task_root=None):
             if args.get("ref") in delivered and not delivered[args["ref"]]:
                 raise ValueError("Read the authorized material by line range before using it for this calculation.")
             return calculate_in_context({"files": text_materials(packet)}, root=task_root, **args)
-        if name != "read_material" or set(args) != {"ref", "start_line", "end_line"}:
+        required = {"ref", "start_line", "end_line"}
+        if name != "read_material" or not required <= args.keys() <= required | {"byte_offset", "max_bytes"}:
             raise ValueError("Use read_material(ref, start_line, end_line).")
         ref, first, last = (args[key] for key in ("ref", "start_line", "end_line"))
         materials = text_materials(packet)
@@ -454,12 +629,15 @@ def call_tool(call, packet, delivered, *, task_root=None):
         if (type(first) is not int or type(last) is not int
                 or not 1 <= first <= last <= len(rows) or last - first >= MAX_READ_LINES):
             raise ValueError(f"Read a valid inclusive range of at most {MAX_READ_LINES} lines within 1 through {len(rows)}.")
+        if args.keys() != required:
+            return _slice_line(args, rows[first - 1], delivered)
         size, end = 0, first - 1
         notice = {}
         for number in range(first, last + 1):
             width = len(rows[number - 1].encode("utf-8"))
             if width > MAX_SINGLE_LINE_BYTES:
-                notice = {"error": "line_too_long", "line": number, "bytes": width, "limit": MAX_SINGLE_LINE_BYTES}
+                notice = {"error": "line_too_long", "line": number, "bytes": width, "limit": MAX_SINGLE_LINE_BYTES,
+                          "hint": "Pass byte_offset=0, max_bytes=4096 to read oversized line in slices"}
                 if number == first:
                     return {"ok": False, **notice}
                 break
@@ -590,19 +768,29 @@ def same_findings(original, corrected, *, request=None):
 
 
 def execute(config, request, base_body, exchange, endpoint, *, budget=None, journal=None, response_check=None,
-            task_root=None, concurrency=None, instruction_version=None):
+            task_root=None, concurrency=None, instruction_version=None, blind_paths=None):
     from review_runner import RequestSeries, ReviewFailure, build_review_messages
-    from standard_review import coverage_gaps
     profile, limits, parameters = options(config, endpoint)
     budget = budget or (concurrency.budget if concurrency else TokenBudget(limits["total_tokens"]))
     series = RequestSeries(config, exchange, journal, budget, concurrency, endpoint)
-    use_tools = limits["tools"] and request.get("route") == "standard" and "targets" in request.get("assignment", {})
     packet = request.get("assignment", {})
+    route = review_route(request)
+    use_tools = (limits["tools"] and "sources" in packet and
+                 ("targets" in packet if route == "standard" else route in {"deep", "review_only"}))
     if packet.get("source_files"):
         raise ValueError("This API review accepts frozen text. Use the native host to read a bound binary original.")
     delivered = {}
     if use_tools:
         material, delivered = paginated_request(request)
+        materials = text_materials(packet)
+        output_limit = tool_limit(materials, delivered)
+        required = mandatory_paths(packet, blind_paths if request.get("phase") == "blind" else None)
+        required_lines = {key: len(materials[key].splitlines()) for key in required & delivered.keys()}
+        for key in required_lines.keys() & packet["sources"].keys():
+            material["assignment"]["sources"][key]["required_reading"] = "full_text"
+        if "response_format" in base_body:
+            from review_assignment import response_schema
+            base_body = {**base_body, "response_format": response_schema(material)}
         messages = build_review_messages(request, tools=True, assignment_override=material["assignment"],
                                          instruction_version=instruction_version)
     elif request:
@@ -628,7 +816,8 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None, jour
         body = {**base_body, **parameters, "messages": list(messages), **({"tools": TOOLS} if use_tools else {})}
         expected = estimate_prompt_tokens(body)
         reserved = prompt_reservation_tokens(body, mode=limits["prompt_reservation"])
-        read_step = use_tools and (step == 0 or coverage_gaps({"coverage": delivered}, material["assignment"]))
+        missing = use_tools and any(delivered[k] != [[1, n]] for k, n in required_lines.items() if n)
+        read_step = use_tools and (step == 0 or missing)
         stage_cap = limits["read_max_tokens"] if read_step else limits["final_max_tokens"]
         bound = parameters.get(profile.output_field, profile.output_limit)
         cap = min(stage_cap, bound, limits["context_limit"] - ceil(expected * 1.15))
@@ -673,6 +862,8 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None, jour
         if prompt is None:
             raise failure("usage_unknown", "Usage was missing or inconsistent for this guarded request.")
         if status == "completed":
+            if missing or use_tools and unread_citation(message["content"], delivered):
+                raise failure("incomplete_coverage", "Required text or cited evidence was not delivered.")
             identity = envelope.get("id") or request_id
             if not nonempty(identity):
                 raise failure("incomplete_response", "The completed response has no observable identity.")
@@ -704,8 +895,10 @@ def execute(config, request, base_body, exchange, endpoint, *, budget=None, jour
             for call in calls:
                 value = call_tool(call, packet, pending, task_root=task_root)
                 payload = json.dumps(value, ensure_ascii=False)
-                size = len(payload.encode("utf-8"))
-                if pending_bytes + size > MAX_CUMULATIVE_TOOL_BYTES:
+                frame = len(payload.encode("utf-8"))
+                reading = call["function"]["name"] == "read_material" and "text" in value
+                size = len(value["text"].encode("utf-8")) if reading else frame
+                if frame > MAX_CUMULATIVE_TOOL_BYTES or pending_bytes + size > output_limit:
                     raise failure("tool_output_limit", "Cumulative tool output exceeds the UTF-8 byte limit.")
                 pending_bytes += size
                 messages.append({"role": "tool", "tool_call_id": call["id"], "content": payload})

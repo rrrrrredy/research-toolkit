@@ -3,6 +3,7 @@ from decimal import Decimal
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -102,6 +103,150 @@ class Calculations(unittest.TestCase):
         self.assertEqual(verify_calc_ledger(self.root)["fresh"], 1)
         for change in (dict(ref="x"), dict(ref="../a.csv"), dict(root=str(self.root)), dict(query="1/0")):
             self.assertEqual(set(self.cli({**expr, **change}, expected=1)), {"ok", "error"})
+
+    def test_typed_sql(self):
+        def sql(data, projection):
+            return calculate_in_context({"files": {"a.csv": data}}, "SELECT " + projection + " FROM data", "a.csv")
+
+        for values in ("$120\n€80", "100万元\n1亿元", "45.2%\n0.452", "0042\n0100"):
+            for expr in ("sum(v)", "AVG(v)", "total(v)", "sum(v+0)", "sum(cast(v AS REAL))",
+                         "sum(coalesce(v,0))", "v>500", "sum(abs(v))", "sum(1 * v)", "sum((v)+0)"):
+                with self.subTest(values=values, expr=expr):
+                    result = sql("v\n" + values, expr)
+                    self.assertFalse(result["ok"], result)
+                    self.assertEqual(result["tables"]["data"], ["v"])
+        for expr in ("sum(a+b)", "a > b", "sum(a) - sum(b)", "sum(case when 1 then a else b end)"):
+            self.assertFalse(sql("a,b\n$1,€2\n$3,€4", expr)["ok"])
+        self.assertEqual(sql("v\n0042\n0100", "v")["rows"], [["0042"], ["0100"]])
+        self.assertEqual(sql('v\n"1,200"\n"3,400"', "sum(v)")["rows"], [[4600]])
+        self.assertEqual(sql("v\n9\n100\n25", "v>500")["rows"], [[0], [0], [0]])
+        self.assertEqual(sql("v\n9\n100\n25", "min(v),max(v)")["rows"], [[9, 100]])
+        self.assertEqual(sql("v\n0.1\n0.2", "sum(v),avg(v),total(v)")["rows"], [["0.3", "0.15", "0.3"]])
+        self.assertEqual(sql("v\n0.1\n0.2", "sum(v)>500,avg(v)<1,max(v)<500")["rows"], [[0, 1, 1]])
+        self.assertFalse(calculate_in_context({"files": {"d.json": '[{"x":0.1234567890123456789}]'}},
+                                              "select sum(x) from data", "d.json")["ok"])
+        self.assertTrue(sql("v\nred\nblue", "min(v)")["unverified_text_order"])
+        for vals, unit in (("¥10\n20 CNY", "CNY"), ("£10\nGBP20", "GBP"), ("10万元\n20万元", "CNY万"),
+                           ("10bps\n20bps", "BPS"), ("10pp\n20pp", "PP"), ("10%\n20%", "%")):
+            result = sql('v\n""\n' + vals, "sum(v),count(v)")
+            self.assertEqual(result["rows"], [[30, 2]])
+            self.assertEqual(result["column_units"], {"v": unit})
+            self.assertTrue(result["dimensionally_verified"])
+
+    def test_sql_labels_projections_and_filters(self):
+        def check(query, rows, data="region,cost\nEast,$100\nWest,$200\nEast,$50\n"):
+            value = calculate_in_context({"files": {"a.csv": data}}, query, "a.csv")
+            self.assertEqual(value.get("rows"), rows, (query, value))
+        check("SELECT region, SUM(cost) FROM data GROUP BY region", [["East", 150], ["West", 200]])
+        check("SELECT cost, region FROM data WHERE cost > 75", [[100, "East"], [200, "West"]])
+        check("SELECT * FROM data WHERE cost > 100", [["West", 200]])
+        check("SELECT COUNT(region), SUM(cost) FROM data", [[3, 350]])
+        check("SELECT SUM(cost) FROM data WHERE COALESCE(region, '') = 'East'", [[150]])
+        check("SELECT SUM(cost) FROM data WHERE 'East' = region", [[150]])
+        check("SELECT region FROM data WHERE cost > 50 ORDER BY region", [["East"], ["West"]])
+        nested = "(SELECT region, cost FROM data WHERE region = 'East')"
+        check(f"WITH east AS {nested} SELECT SUM(cost) FROM east", [[150]])
+        check(f"SELECT SUM(cost) FROM {nested}", [[150]])
+        data = "price,qty\n$10,3\n$20,5\n"
+        check("SELECT SUM(price * qty) FROM data", [[130]], data)
+        check("SELECT SUM(price), SUM(qty) FROM data", [[30, 8]], data)
+        check("SELECT SUM(price) FROM data WHERE qty > 3", [[20]], data)
+        check("SELECT SUM(price / qty) FROM data WHERE qty > 3", [[4]], data)
+        check("SELECT SUM(revenue) FROM data WHERE margin > 10", [[100]], "revenue,margin\n$100,15%\n$200,8%\n")
+
+    def test_sql_precision_units_and_ordering(self):
+        def sql(query, data, ref="a.csv"):
+            return calculate_in_context({"files": {ref: data}}, query, ref)
+        series = "v\n1\n2\n4\n"
+        self.assertEqual(sql("select round(avg(v), 2) from data", series)["rows"], [[2.33]])
+        self.assertAlmostEqual(sql("select avg(v) from data where v>0", series)["rows"][0][0], 7/3)
+        for column, name in (("v", "v"), ('"unit price"', "unit price")):
+            avg = sql(f"select avg({column}) from data", series.replace("v", name))["rows"][0][0]
+            self.assertEqual(Decimal(avg), Decimal(7)/3)
+        for data in ("v\n", "v\n\n\n", 'v\n""\n'):
+            self.assertEqual(sql("select total(v), avg(v) from data", data)["rows"], [[0.0, None]])
+        for data, answer in (("v\n100000000000000.1\n0.02", "100000000000000.12"),
+                             (f"v\n{2**53-2}\n5", 2**53+3)):
+            for clause, expected in (("", answer), (" WHERE v>0", float(answer) if isinstance(answer, str) else answer)):
+                self.assertEqual(sql("select sum(v) from data"+clause, data)["rows"], [[expected]])
+        self.assertEqual(sql("select sum(v) from data", '[{"v":0.00005},{"v":0.00003}]',
+                             "x.json")["rows"], [["0.00008"]])
+        for currency in ("$", "¥", "£", "HK$", "USD ", "EUR ", "美元", "欧元"):
+            self.assertEqual(sql("select sum(v) from data", f"v\n-{currency}120\n{currency}70")["rows"], [[-50]])
+        for dirty in ("$9\n€80", "009\n0100", "9美元\n100欧元", "-$-20\n$20"):
+            for query in ("select v from data order by v desc limit 1", "select max(v) from data",
+                          "select v as price from data order by price", "select v from data order by 1",
+                          "with d as (select v as x from data) select sum(x+0) from d",
+                          "select sum(cast(x as float)) from (select v as x from data)"):
+                result = sql(query, "v\n"+dirty)
+                self.assertFalse(result["ok"], (query, result))
+        for query in ("select sum(price+0) from (select v as 'price' from data)",
+                      "select sum(price+0) from (select v as price from data)",
+                      "select v from data order by lower(v)", "select v from data order by (1)",
+                      "select price from data union all select v from data"):
+            self.assertFalse(sql(query, "v,price\n009,$1\n10,$2")["ok"], query)
+        self.assertEqual(sql("select max(v) from data", "v\nUSD 9\nUSD 100")["rows"], [[100]])
+        amounts = "Cost ($K),Revenue ($M),Margin %\n500,1.2,15\n300,0.8,20"
+        for expr in ('"Cost ($K)" + "Revenue ($M)"', '"Revenue ($M)" > "Margin %"',
+                     '"Cost ($K)" - "Revenue ($M)"', '"Cost ($K)" + "Revenue ($M)" + "Margin %"'):
+            self.assertFalse(sql(f"select sum({expr}) from data", amounts)["ok"])
+        self.assertFalse(sql("select sum(`Cost ($K)`) from data", "Cost ($K)\n€12\n€15")["ok"])
+        scoped = "a,b,v\n$100,€200,0011\n$50,€25,0100"
+        for query in ("select a between 0 and b from data",
+                      "select sum(a) from data where a not between b and 500",
+                      "select a as v from data order by data.v desc limit 1",
+                      "select a as v from data order by (v+0)",
+                      "select a as v from data order by (select max(v) from data)",
+                      "select a + (select max(b) from data) from (select a, a as b from data)"):
+            self.assertFalse(sql(query, scoped)["ok"], query)
+        self.assertEqual(sql("select a as v from data order by v", scoped)["rows"], [[50], [100]])
+        query = "select a from data where a between 0 and 150 and b not between 1 and 30"
+        self.assertEqual(sql(query, scoped)["rows"], [[100]])
+        doc = sql("select cast(substr(json_extract(text, '$[0].v'), 2) as real) from document",
+                  '[{"v":"$10"},{"v":"€20"}]', "x.json")
+        self.assertFalse(doc["dimensionally_verified"])
+        self.assertFalse(sql("select 1", series)["dimensionally_verified"])
+
+    def test_same_metadata_corruption_rejected_after_failed_publish(self):
+        calculate_in_context({}, "1+1", mode="expr", root=self.root)
+        original = self.path.read_bytes()
+        with patch("task_storage.os.replace", side_effect=OSError), self.assertRaises(OSError):
+            calculate_in_context({}, "1+2", mode="expr", root=self.root)
+        self.assertEqual(self.path.read_bytes(), original)
+        before = self.path.stat()
+        damaged = b"!" + original[1:]
+        self.path.write_bytes(damaged)
+        os.utime(self.path, ns=(before.st_atime_ns, before.st_mtime_ns))
+        after = self.path.stat()
+        for field in ("st_ino", "st_size", "st_mtime_ns"):
+            self.assertEqual(getattr(before, field), getattr(after, field))
+        with self.assertRaisesRegex(ValueError, "invalid calculation ledger"):
+            calculate_in_context({}, "1+2", mode="expr", root=self.root)
+        self.assertEqual(self.path.read_bytes(), damaged)
+        self.path.write_bytes(original)
+        calculate_in_context({}, "1+2", mode="expr", root=self.root)
+        self.assertEqual(verify_calc_ledger(self.root)["fresh"], 2)
+
+    def test_calculation_workers_share_one_ledger(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        packet = {"sources": {"a.csv": "v\n10\n20\n30\n"}}
+        (self.root / "a.csv").write_text(packet["sources"]["a.csv"], encoding="utf-8")
+        barrier = Barrier(4)
+
+        def worker(number):
+            barrier.wait(timeout=10)
+            for i in range(25):
+                args = dict(query=f"SELECT SUM(v) + {i} FROM data", ref="a.csv")
+                call = {"function": dict(name="calculate", arguments=json.dumps(args))}
+                res = reasoning_guard.call_tool(call, packet, {}, task_root=self.root)
+                self.assertTrue(res["ok"], res)
+                self.assertEqual(res["rows"], [[60+i]])
+                self.assertTrue(verify_calc_ledger(self.root)["ok"])
+
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(worker, range(4)))
+        self.assertEqual(verify_calc_ledger(self.root), dict(ok=True, total=25, fresh=25, stale=0, errors=[]))
 
     def test_ledger_identity_conflict_and_staleness(self):
         self.assertEqual(verify_calc_ledger(self.root), dict(ok=True, total=0, fresh=0, stale=0, errors=[]))

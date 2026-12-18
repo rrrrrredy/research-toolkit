@@ -6,6 +6,8 @@
 
 ## CLI 速查卡
 
+[九个动作的请求字段](../references/cli-quick-card.zh-CN.md)
+
 要启动深度研究，在工具目录任选一种终端，换上题目和新任务名。工作区放在仓库外。
 
 **POSIX**
@@ -216,9 +218,9 @@ CLI 可用 `review --summary`，查看进度数量和下一步。`submission_rec
 
 并发 HTTP 审阅优先使用调用方传入的共享额度，覆盖每次请求。未传入时采用配置中最小的 `total_tokens` 作为本轮共享上限。串行审阅未指定共享额度时仍按单个核查窗计费。传输层仅对明确未计费的 HTTP 429 重试，最多两次。遇到计费不明的请求，包括派发后中断的请求，会保留整笔预留额，硬预算下停止继续派发。续做时请保留原请求收据。
 
-显式选档任务的通用评审后端可在受信任的评审配置中开启 `reasoning_guard`。`total_tokens` 可选，用于核查窗总额。`read_max_tokens`、`final_max_tokens` 分别限制读算请求和意见请求，默认 16,384 和 32,768。`max_steps` 限制请求次数。受支持的常规档端点可用 `tools: true` 开启对冻结材料的分段读取和本地 SQL。文本 API 核查使用 UTF-8 材料，原生宿主可从核查包读取已冻结的二进制原件。
+通用评审后端可在受信任的评审配置中开启 `reasoning_guard`。`total_tokens` 可选，用于核查窗总额。`read_max_tokens`、`final_max_tokens` 分别限制读算请求和意见请求，默认 16,384 和 32,768。`max_steps` 限制请求次数。深度研究、常规核查和独立审稿在支持工具的端点可用 `tools: true` 开启对冻结材料的分段读取和本地 SQL。文本 API 核查使用 UTF-8 材料，原生宿主可从核查包读取已冻结的二进制原件。
 
-护栏在发送前校验端点和字段。DeepSeek、GLM（智谱或 Z.ai）、LongCat 用 `max_tokens`，Kimi 和 OpenAI 用 `max_completion_tokens`。可用 `context_limit` 收紧模型窗口。上下文采用双语估算，硬预算单独按 UTF-8 字节预留。一次工具读取最多 160 个完整行、16,384 字节。单行超过 8,192 字节时不计入覆盖。每次执行的工具输出合计不超过 131,072 字节。LongCat 的固定思考预算沿用服务端设置。纯推理阶段截断时，在有预算的前提下最多聚焦重试一次，保留全文覆盖和规定格式。推理用量计入输出一次。单元冒烟中作者与独立核查共用预算。[DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/) · [Z.ai](https://docs.z.ai/api-reference/llm/chat-completion) · [Kimi](https://platform.kimi.com/docs/api/chat) · [LongCat](https://longcat.chat/platform/docs/api/model-params)
+护栏在发送前校验端点和字段。DeepSeek、GLM（智谱或 Z.ai）、LongCat 用 `max_tokens`，Kimi 和 OpenAI 用 `max_completion_tokens`。可用 `context_limit` 收紧模型窗口。上下文采用双语估算，硬预算单独按 UTF-8 字节预留。一次工具读取最多 160 个完整行、16,384 字节。超过 8,192 字节的单行用 `byte_offset` 和 `max_bytes` 分片读取，完整投递后才计入覆盖。稿件、修订原稿与明确要求全文阅读的材料需读全。其他分页来源至少读到一个完整行，方可引用或计算。内容累计限额为 131,072 字节。去重分页输入超过 96 KiB 时按其 135% 上调，最高 8 MiB。读取内容按原文 UTF-8 字节计算，单条工具结果序列化后仍不得超过 131,072 字节。上下文和步数上限继续生效。LongCat 的固定思考预算沿用服务端设置。纯推理阶段截断时，在有预算的前提下最多聚焦重试一次，保留全文覆盖和规定格式。推理用量计入输出一次。单元冒烟中作者与独立核查共用预算。[DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/) · [Z.ai](https://docs.z.ai/api-reference/llm/chat-completion) · [Kimi](https://platform.kimi.com/docs/api/chat) · [LongCat](https://longcat.chat/platform/docs/api/model-params)
 
 只在主动选用独立命令或端点执行评审时配置这一节。Agent 工具的原生子 Agent 不需要这些配置。
 
@@ -243,6 +245,10 @@ python3 scripts/research_workflow.py check-reviewer
 ```
 
 其他 shell 可使用 `export NAME=value`。凭据留在运行环境，不写入任务文件；`check-reviewer` 只诊断本地配置，不调用模型。generic 使用 `/chat/completions`，远程端点用 HTTPS，仅 localhost／明确回环地址可用 HTTP。请求包含研究材料，遵循所选端点的访问策略。
+
+`structured_outputs: true` 仅用于允许列表中的 Astra 型号与端点。只有结构封闭的独立意见和核验回复使用严格模式。所有回复仍须通过本地校验。
+
+带版本标记的审阅输入可以用引用替代完全相同的数据。还原签名派工包时，先移除 `response_template` 与 `response_schema_hints`，再用 `review_assignment.retained_wire(request, expand=True)` 展开请求，对其中的 `assignment` 调用 `section_graph.expand_report_alias`。保留回复原文。
 
 可信命令从 stdin 接收 `{role, instructions, assignment}`，返回：
 

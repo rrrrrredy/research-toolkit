@@ -335,6 +335,7 @@ class ConfiguredJob:
     group: tuple
     prefix: str
     instruction_version: int | None = None
+    blind_paths: frozenset[str] | None = None
 
 
 def check_configured_binding(root, scope, task, returned):
@@ -431,7 +432,21 @@ def run_configured(workflow, root, progress, evidence_paths, artifact, purpose, 
         key = provider_key(entry)
         group = (key, request["input_version"], role, request.get("phase"), digest(request["assignment"]))
         prefix = f"{run_prefix(request['input_version'])}/backend/{uuid.uuid4().hex[:16]}"
-        return ConfiguredJob(job, request, digest(plan), entry, key, group, prefix, plan.get("instruction_version"))
+        blind_paths = None
+        if (request.get("phase") == "blind" and backend_kind(entry) == "generic"
+                and (entry.get("reasoning_guard") or {}).get("tools")
+                and any(r.get("reading_requirement") == "full_text"
+                        for r in request["assignment"].get("effective_requirements", ()))):
+            # The blind reviewer may see required paths, never the registry or other reviews.
+            from reasoning_guard import full_text_paths
+            packet = load(root, plan["input"]["path"])
+            if blind_input(packet) != request["assignment"] or reference(root, plan["input"]["path"]) != plan["input"]:
+                raise ValueError("The blind assignment differs from the frozen review packet.")
+            blind_paths = full_text_paths(packet)
+            if not blind_paths.issubset(request["assignment"]["sources"]):
+                raise ValueError("A required source is unavailable in this blind assignment.")
+        return ConfiguredJob(job, request, digest(plan), entry, key, group, prefix, plan.get("instruction_version"),
+                             blind_paths)
 
     def perform(task):
         cwd = safe_path(root, task.prefix)
@@ -441,7 +456,8 @@ def run_configured(workflow, root, progress, evidence_paths, artifact, purpose, 
                 check = configured_response_check(root, task, scope, access, concurrent=concurrent)
                 return runner(task.entry, task.request, cwd, budget=None if per_window else budget,
                               concurrency=None if per_window else control,
-                              response_check=check, task_root=root, instruction_version=task.instruction_version)
+                              response_check=check, task_root=root, instruction_version=task.instruction_version,
+                              blind_paths=task.blind_paths)
             with control.permit(control.gate(task.provider)):
                 return runner(task.entry, task.request, cwd)
         except ReviewFailure as exc:

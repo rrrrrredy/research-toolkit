@@ -35,14 +35,18 @@ def table_divider(line):
 
 
 def markdown_structure(text, *, locations=False):
-    lines = text.splitlines()
+    return _structure_lines(text.splitlines(), locations=locations)
+
+
+def _structure_lines(lines, *, locations, masked=False, cells=markdown_cells):
+    """Pre-masked drafts share the prose scanner's block boundaries."""
     headings, tables = [], []
     fence = None
     i = 0
     while i < len(lines):
         line = lines[i]
         i += 1
-        delimiter = re.match(r"^ {0,3}(\x60{3,}|~{3,})(.*)$", line)
+        delimiter = None if masked else re.match(r"^ {0,3}(\x60{3,}|~{3,})(.*)$", line)
         if fence:
             if delimiter and delimiter[1].startswith(fence) and not delimiter[2].strip():
                 fence = None
@@ -53,14 +57,15 @@ def markdown_structure(text, *, locations=False):
         heading = re.match(r"^ {0,3}#{1,6}[ \t]+(.*)", line)
         if heading:
             headings.append(re.sub(r"[ \t]+#+[ \t]*$", "", heading[1]).strip())
-        elif "|" in line and i < len(lines) and table_divider(lines[i]):
-            headers = markdown_cells(line)
-            header_line, divider_width = i, len(markdown_cells(lines[i]))
+        elif ("|" in line and i < len(lines) and "|" in lines[i]
+              and (divider := cells(lines[i])) and all(re.fullmatch(r":?-{3,}:?", c) for c in divider)):
+            headers = cells(line)
+            header_line, divider_width = i, len(divider)
             if locations or len(headers) == divider_width:
                 i += 1
                 rows = []
                 while i < len(lines) and "|" in lines[i] and not re.match(r"^ {0,3}(?:#|\x60{3}|~{3})", lines[i]):
-                    rows.append(markdown_cells(lines[i]))
+                    rows.append(cells(lines[i]))
                     i += 1
                 tables.append((header_line, divider_width, headers, rows) if locations else (headers, rows))
         elif line.strip() and i < len(lines) and re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", lines[i]):
@@ -81,7 +86,12 @@ def table_rows(text, ref, row_path, table_index):
     text = text.removeprefix("\ufeff")
     suffix = Path(ref).suffix.lower()
     if suffix == ".json" or suffix not in {".csv", ".tsv"} and text.lstrip().startswith(("[", "{")):
-        data = json.loads(text)
+        def decimal_input(token):
+            value = float(token)
+            if not math.isfinite(value) or Decimal(str(value)) != Decimal(token):
+                raise ValueError("JSON number would lose precision before SQL validation.")
+            return value
+        data = json.loads(text, parse_float=decimal_input)
         if row_path:
             for key in row_path.split("."):
                 if not isinstance(data, dict) or key not in data:
@@ -103,7 +113,10 @@ def table_rows(text, ref, row_path, table_index):
     if tables:
         if not 0 <= table_index < len(tables):
             raise ValueError("Markdown table_index is outside this document.")
-        return tables[table_index]
+        header, rows = tables[table_index]
+        def unescape(row):
+            return [re.sub(r"\\([\\|])", r"\1", v) for v in row]
+        return unescape(header), map(unescape, rows)
     lines = text.splitlines()
     if lines and ("," in lines[0] or "\t" in lines[0]):
         rows = csv.reader(io.StringIO(text, newline=""), delimiter="\t" if "\t" in lines[0] else ",")
@@ -121,7 +134,392 @@ def authorize(operation, first, second, database, trigger):
         operation == sqlite3.SQLITE_FUNCTION and second in FUNCTIONS) else sqlite3.SQLITE_DENY
 
 
+_CURRENCY = r"HK\$|[$€£¥￥]|CNY|RMB|人民币|GBP|USD|EUR|HKD|美元|欧元|港元|英镑|元"
+_SCALE = r"[百千万亿KMB]"
+_AMOUNT = re.compile(
+    rf"(?P<sign>[+-]?)\s*(?P<prefix>{_CURRENCY})?\s*"
+    r"(?P<value>[+-]?(?:0|[1-9][0-9]*|[1-9][0-9]{0,2}(?:,[0-9]{3})+)(?:\.[0-9]+)?)"
+    rf"\s*(?P<scale>{_SCALE})?\s*(?P<suffix>{_CURRENCY}|%|pp|bps)?", re.I)
+_HEADER = re.compile(rf"(?:[（(]\s*|\s+|(?<=[\u4e00-\u9fff])|(?=[$€£¥￥%]))"
+                     rf"({_CURRENCY}|%|pp|bps)?\s*({_SCALE})?\s*({_CURRENCY})?\s*[)）]?$", re.I)
+_UNIT = {"$": "USD", "美元": "USD", "€": "EUR", "欧元": "EUR", "£": "GBP", "英镑": "GBP",
+         "HK$": "HKD", "港元": "HKD", **dict.fromkeys(("元", "人民币", "¥", "￥", "RMB", "CNY"), "CNY")}
+_NON_NUMERIC = {"text", "identifier_text", "mixed"}
+
+
+def _cell(raw, header=()):
+    if raw is None or isinstance(raw, str) and not raw.strip():
+        return None, None
+    if isinstance(raw, bool):
+        return "text", str(raw)
+    prefix, scale, suffix = header or (None, None, None)
+    labels = [prefix, suffix]
+    if isinstance(raw, (int, float)):
+        value = Decimal(str(raw))
+    else:
+        text = str(raw).strip()
+        if re.fullmatch(r"0[0-9]+", text):
+            return "identifier_text", raw
+        m = _AMOUNT.fullmatch(text)
+        if not m or m["sign"] and m["value"][0] in "+-":
+            return "text", raw
+        labels.extend([m["prefix"], m["suffix"]])
+        if scale and m["scale"] and scale.upper() != m["scale"].upper():
+            return "mixed", raw
+        scale = scale or m["scale"]
+        value = Decimal(m["sign"] + m["value"].replace(",", ""))
+    units = {_UNIT.get(u.upper(), u.upper()) for u in labels if u}
+    if len(units) > 1 or scale and units & {"%", "PP", "BPS"}:
+        return "mixed", raw
+    return next(iter(units), "dimensionless") + (scale or "").upper(), value
+
+
+def _sqlite_number(value):
+    # NUMERIC affinity converts long decimal strings to binary floats *before*
+    # the aggregate sees them. Only admit reversible decimal representations.
+    if value == value.to_integral_value() and -(2**63) <= value < 2**63:
+        return int(value)
+    number = float(value)
+    if not math.isfinite(number) or Decimal(str(number)) != value or abs(number) >= 2**53:
+        raise ValueError("SQL numeric precision exceeded. Use an exact decimal expression.")
+    return number
+
+
+def _typed_data(db, text, ref, tables, row_path, table_index):
+    columns, rows = table_rows(text, ref, row_path, table_index)
+    if not columns:
+        return {}
+    if len(columns) > 256:
+        raise ValueError("Too many input columns.")
+    tables["data"] = columns
+    # Two streaming passes avoid storing every CSV cell as a Python object.
+    units = dict.fromkeys(columns)
+    headers = {name: match.groups() if (match := _HEADER.search(name.strip())) else () for name in columns}
+    for row in rows:
+        if not row:
+            continue
+        if len(row) != len(columns):
+            raise ValueError("Inconsistent input row width.")
+        for name, value in zip(columns, row):
+            kind, _ = _cell(value, headers[name])
+            if kind and units[name] != kind:
+                units[name] = "mixed" if units[name] else kind
+    numeric = [units[name] not in _NON_NUMERIC for name in columns]
+    names = ['"' + name.replace('"', '""') + ('" NUMERIC' if ok else '" TEXT')
+             for name, ok in zip(columns, numeric)]
+    db.execute("CREATE TABLE data (" + ", ".join(names) + ")")
+
+    def typed_rows():
+        for row in table_rows(text, ref, row_path, table_index)[1]:
+            if not row:
+                continue
+            values = []
+            for name, value, ok in zip(columns, row, numeric):
+                _, parsed = _cell(value, headers[name])
+                values.append(None if parsed is None else _sqlite_number(parsed) if ok else value)
+            yield values
+    db.executemany("INSERT INTO data VALUES (" + ",".join("?" for _ in columns) + ")", typed_rows())
+    return units
+
+
+# Decimal strings are safe only at the output boundary. In a HAVING clause,
+# subquery, ORDER BY or further expression SQLite compares TEXT above numbers.
+_SIMPLE_AGG = r'(?:sum|total|avg|min|max|count)\s*\(\s*(?:\w+|\*|"(?:""|[^"])+")\s*\)(?:\s+as\s+\w+)?'
+_FINAL_AGGS = re.compile(rf"\s*select\s+{_SIMPLE_AGG}(?:\s*,\s*{_SIMPLE_AGG})*\s+from\s+data\s*;?\s*", re.I)
+
+
+def _aggregate(name, *, terminal):
+    class Aggregate:
+        def __init__(self):
+            self.value = None
+            self.count = 0
+
+        def step(self, value):
+            if value is None:
+                return
+            if isinstance(value, str):
+                if name not in ("min", "max"):
+                    raise ValueError("Unverified text in numeric aggregate.")
+            else:
+                value = Decimal(str(value))
+                if not value.is_finite():
+                    raise ValueError("Nonfinite SQL value.")
+            if not self.count:
+                self.value = value
+            elif name == "min":
+                self.value = min(self.value, value)
+            elif name == "max":
+                self.value = max(self.value, value)
+            else:
+                self.value += value
+            self.count += 1
+
+        def finalize(self):
+            if not self.count:
+                return 0.0 if name == "total" else None
+            if isinstance(self.value, str):
+                return self.value
+            with localcontext(Context(prec=28)):
+                value = self.value / self.count if name == "avg" else self.value
+            if value == value.to_integral_value() and -(2**63) <= value < 2**63:
+                return int(value)
+            if terminal:
+                return format(value.normalize(), "f")
+            number = float(value)
+            if not math.isfinite(number):
+                raise ValueError("Nonfinite aggregate result.")
+            return number
+    return Aggregate
+
+
+# SQLite converts text to a number before calling SUM(v+0). Check the
+# expression's inputs as well as the runtime aggregate arguments. SQLite's
+# authorizer resolves aliases, subqueries, quoting and case for us.
+_SQL_TOKEN = re.compile(
+    r"""--[^\n]*|/\*[\s\S]*?(?:\*/|$)|'(?:''|[^'])*'|"(?:""|[^"])*"|"""
+    r"`(?:``|[^`])*`|\[[^\]]*\]|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[\w$]+|!=|<>|==|<=|>=|<<|>>|\|\||\S")
+
+
+def _sql_groups(query):
+    """Group already SQLite-validated tokens. Never execute rewritten expressions."""
+    stack = [[]]
+    for token in _SQL_TOKEN.findall(query):
+        if token.startswith(("--", "/*")) or token == ";":
+            continue
+        token = token.lower()
+        if token in ("(", "case"):
+            stack.append([] if token == "(" else ["case"])
+        elif token == ")" or token == "end" and len(stack) > 1 and stack[-1][:1] == ["case"]:
+            group = stack.pop()
+            stack[-1].append(tuple(group))
+        else:
+            stack[-1].append(token)
+    if len(stack) != 1:
+        raise ValueError("Unresolved SQL grouping.")
+    return stack[0]
+
+
+def _parts(tokens, separators):
+    start = 0
+    for i, token in enumerate(tokens):
+        if token in separators:
+            yield tokens[start:i]
+            start = i + 1
+    yield tokens[start:]
+
+
+def _identifier(token):
+    if not isinstance(token, str):
+        return ""
+    return token[1:-1].replace('""', '"').replace("``", "`") if token[0] in '"[`' else token
+
+
+def _compatible(kinds):
+    known = set(kinds) - {None}
+    if len(known) > 1:
+        raise ValueError("Incompatible units or scales. Convert and verify the inputs separately.")
+    return next(iter(known), None)
+
+
+def _numeric(kind):
+    if kind in _NON_NUMERIC:
+        raise ValueError("Unverified text, identifier or mixed-unit column in numeric operation.")
+    return kind
+
+
+def _ordered(kind):
+    if kind in ("mixed", "identifier_text"):
+        raise ValueError("No verified ordering for mixed units or identifiers.")
+    return kind
+
+
+def _expression(tokens, columns, tables):
+    """Infer a unit per expression. Only numeric literals and NULL have no fixed unit."""
+    if not tokens:
+        return None
+    first = tokens[0]
+    if first in {"distinct", "all"}:
+        return _expression(tokens[1:], columns, tables)
+    if first == "select" or first == "with":
+        return _projection(tokens, columns, tables)[0][1]
+    if first == "case":
+        branches = []
+        begin = tokens.index("when")
+        test = _expression(tokens[1:begin], columns, tables)
+        for part in _parts(tokens[begin+1:], {"when", "else"}):
+            if "then" in part:
+                pos = part.index("then")
+                _compatible([test, _expression(part[:pos], columns, tables)])
+                part = part[pos+1:]
+            if part:
+                branches.append(_expression(part, columns, tables))
+        return _compatible(branches)
+    if len(tokens) == 1:
+        if isinstance(first, tuple):
+            return _expression(first, columns, tables)
+        if first.startswith("'"):
+            return "text"
+        if first in {"null", "*"} or first[0].isdigit() or first.startswith("."):
+            return None
+        key = _identifier(first)
+        if key not in columns:
+            raise ValueError("Cannot establish numeric column provenance.")
+        return columns[key]
+    if len(tokens) == 3 and tokens[1] == ".":
+        return _expression(tokens[2:], columns, tables)
+    if len(tokens) == 2 and isinstance(tokens[1], tuple) and first not in ("+", "-", "~"):
+        fn = _identifier(first)
+        args = tokens[1]
+        if fn == "cast":
+            return _numeric(_expression(args[:args.index("as")], columns, tables))
+        values = [_expression(arg, columns, tables) for arg in _parts(args, {","})]
+        if fn in {"count", "length", "instr", "json_array_length"}:
+            return "dimensionless"
+        if fn in {"substr", "replace", "lower", "upper", "trim", "json_extract"}:
+            return "mixed" if any(v in ("mixed", "identifier_text") for v in values) else "text"
+        if fn in {"min", "max"}:
+            return _ordered(_compatible(values))
+        if fn in {"coalesce", "nullif"}:
+            return _compatible(values)
+        return _numeric(_compatible(values))
+
+    # BETWEEN owns the next AND at this nesting level. Both bounds are
+    # operands of the comparison, even when another predicate follows.
+    separators = {tokens.index("and", i + 1) for i, t in enumerate(tokens) if t == "between"}
+    for ops in ({"or", "and"}, {"=", "==", "!=", "<>", "<", ">", ">=", "<=", "is", "in", "between"},
+                {"+", "-", "&", "|", "<<", ">>", "||"}, {"*", "/", "%"}):
+        positions = [i for i, t in enumerate(tokens) if t in ops and i and i not in separators and
+                     not (t in {"+", "-"} and tokens[i-1] in {"+", "-", "*", "/", "%"})]
+        if not positions:
+            continue
+        i = positions[-1]
+        op = tokens[i]
+        negated = op in {"between", "in"} and tokens[i-1] == "not"
+        left = _expression(tokens[:i-1 if negated else i], columns, tables)
+        rest = tokens[i+1:]
+        if op == "between":
+            split = rest.index("and")
+            low = _expression(rest[:split], columns, tables)
+            high = _expression(rest[split+1:], columns, tables)
+            _numeric(_compatible([left, low, high]))
+            return "dimensionless"
+        if op == "in" and len(rest) == 1 and isinstance(rest[0], tuple):
+            right = _compatible(_expression(t, columns, tables) for t in _parts(rest[0], {","}))
+        else:
+            right = _expression(rest[1:] if op == "is" and rest and rest[0] == "not" else rest, columns, tables)
+        if op in {"and", "or"}:
+            return "dimensionless"
+        if op == "||":
+            return "mixed" if {left, right} & {"identifier_text", "mixed"} else "text"
+        if op in {"=", "==", "!=", "<>", "<", ">", ">=", "<=", "is", "in", "between"}:
+            if op == "is" and right is None:
+                return "dimensionless"
+            if left in _NON_NUMERIC or right in _NON_NUMERIC:
+                if left not in _NON_NUMERIC or right not in _NON_NUMERIC or op in {"<", ">", ">=", "<=", "between"}:
+                    raise ValueError("Unverified comparison.")
+            else:
+                _compatible([left, right])
+            return "dimensionless"
+        _numeric(left)
+        _numeric(right)
+        if op in {"*", "/"}:
+            if right in {None, "dimensionless"}:
+                return left
+            if left in {None, "dimensionless"}:
+                return right if op == "*" else "1/" + right
+            if op == "/" and left == right:
+                return "dimensionless"
+            raise ValueError("Cannot verify compound units.")
+        return _compatible([left, right])
+    if first in {"+", "-", "~"}:
+        return _numeric(_expression(tokens[1:], columns, tables))
+    raise ValueError("Cannot establish SQL operand units.")
+
+
+def _projection(tokens, source, tables=None):
+    """Keep projection, filters and ordering separate. Resolve derived column aliases."""
+    if "union" in tokens or "except" in tokens or "intersect" in tokens:
+        arms = [_projection(part[1:] if part[0] == "all" else part, source, tables)
+                for part in _parts(tokens, {"union", "except", "intersect"})]
+        return [(items[0][0], _compatible(kind for _, kind in items)) for items in zip(*arms, strict=True)]
+    tables = dict(tables or {"data": source, "document": {"text": "text"}})
+    columns = source
+    start = tokens.index("select") + 1
+    if tokens[0] == "with":
+        for cte in _parts(tokens[1:start-1], {","}):
+            projected = _projection(cte[-1], source, tables)
+            if isinstance(cte[1], tuple):
+                keys = [_identifier(t) for t in cte[1] if t != ","]
+                projected = [(k, pair[1]) for k, pair in zip(keys, projected, strict=True)]
+            tables[_identifier(cte[0])] = dict(projected)
+    clauses = {"from", "where", "group", "having", "order", "limit", "on"}
+    bounds = [i for i in range(start, len(tokens)) if tokens[i] in clauses] + [len(tokens)]
+    for a, b in zip(bounds, bounds[1:]):
+        if tokens[a] == "from":
+            # Never let a derived column inherit a same-named base column's type.
+            if any(t in {"join", ","} for t in tokens[a+1:b]):
+                raise ValueError("Ambiguous units across joined inputs. Check each input separately.")
+            relation = tokens[a+1]
+            if isinstance(relation, tuple):
+                columns = dict(_projection(relation, source, tables))
+            else:
+                name = _identifier(relation)
+                if name not in tables:
+                    raise ValueError("Cannot establish table units.")
+                columns = tables[name]
+    result = []
+    for part in _parts(tokens[start:bounds[0]], {","}):
+        if part[-1] == "*":
+            result.extend(columns.items())
+            continue
+        name = _identifier(part[-1]) if len(part) == 1 or "as" in part else ""
+        if "as" in part:
+            part = part[:part.index("as")]
+        elif len(part) == 2 and _identifier(part[-1]) and part[0] not in {"+", "-", "~", "distinct", "all"}:
+            name = _identifier(part[-1])
+            part = part[:-1]
+        if name.startswith("'"):  # SQLite accepts single-quoted aliases.
+            name = name[1:-1].replace("''", "'")
+        kind = _expression(part, columns, tables)
+        if name and any(alias == name and prev != kind for alias, prev in result):
+            raise ValueError("Duplicate aliases with different units.")
+        result.append((name, kind))
+    aliases = {key: kind for key, kind in result if key}
+    for a, b in zip(bounds, bounds[1:]):
+        clause = tokens[a]
+        if clause in {"from", "limit"}:
+            continue
+        order = clause == "order"
+        for part in _parts(tokens[a+(2 if order or clause == "group" else 1):b], {","}):
+            if order and part[-1] in {"asc", "desc"}:
+                part = part[:-1]
+            while order and len(part) == 1 and isinstance(part[0], tuple):
+                part = part[0]
+            if order and len(part) == 1 and isinstance(part[0], str) and part[0].isdigit():
+                kind = result[int(part[0])-1][1]
+            else:
+                # SQLite prefers the output alias for a bare ORDER BY name.
+                # Qualified names and expressions resolve against the input first.
+                scope = {**columns, **aliases} if order and len(part) == 1 else {**aliases, **columns}
+                kind = _expression(part, scope, tables)
+            if order:
+                _ordered(kind)
+    return result
+
+
+def _check_units(query, reads, units):
+    used = {units[name] for name in reads if name in units}
+    opaque = bool(used & _NON_NUMERIC)
+    if opaque or len(used - {None}) > 1:
+        try:
+            _projection(_sql_groups(query), {name.lower(): unit for name, unit in units.items()})
+        except (IndexError, TypeError, RecursionError) as exc:
+            raise ValueError("Cannot establish SQL operand provenance.") from exc
+    return opaque
+
+
 def calculate(query, text, ref, tables, row_path, table_index):
+    tables["document"] = ["text"]
     if not isinstance(query, str) or not query.strip() or len(query) > 16_384:
         raise ValueError("Use a bounded SQL SELECT.")
     if row_path is not None and not isinstance(row_path, str):
@@ -133,38 +531,61 @@ def calculate(query, text, ref, tables, row_path, table_index):
         if hasattr(db, "setlimit"):
             db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 16 * 1024 * 1024)
         db.execute("CREATE TABLE document(text)")
-        tables["document"] = ["text"]
+        units = {}
         if text is not None:
             if len(text.encode("utf-8")) > 16 * 1024 * 1024:
                 raise ValueError("Supply up to 16 MiB of UTF-8 material for calculation.")
             db.execute("INSERT INTO document VALUES (?)", (text,))
-            columns, rows = table_rows(text, ref, row_path, table_index)
-            if columns:
-                if len(columns) > 256:
-                    raise ValueError("Too many input columns.")
-                names = ", ".join('"' + name.replace('"', '""') + '"' for name in columns)
-                db.execute("CREATE TABLE data (" + names + ")")
-                tables["data"] = columns
-                placeholders = ",".join("?" for _ in columns)
-                db.executemany("INSERT INTO data VALUES (" + placeholders + ")", rows)
+            units = _typed_data(db, text, ref, tables, row_path, table_index)
+        terminal = _FINAL_AGGS.fullmatch(query) is not None
+        for name in ("sum", "total", "avg", "min", "max"):
+            # SQLite does not instantiate a Python aggregate for an empty set.
+            if name != "total" or terminal:
+                db.create_aggregate(name, 1, _aggregate(name, terminal=terminal))
+        totals = [i for i, m in enumerate(re.finditer(_SIMPLE_AGG, query, re.I))
+                  if m[0].lower().startswith("total")] if terminal else []
         for name, fn, arity in (("sqrt", math.sqrt, 1), ("pow", math.pow, 2), ("ln", math.log, 1), ("exp", math.exp, 1)):
             db.create_function(name, arity, fn, deterministic=True)
         db.execute("PRAGMA query_only=ON")
-        db.set_authorizer(authorize)
+        reads = set()
+        document_read = False
+
+        def guard(op, table, field, database, trigger):
+            nonlocal document_read
+            if op == sqlite3.SQLITE_READ and table == "document":
+                document_read = True
+            if op == sqlite3.SQLITE_READ and table == "data":
+                reads.add(field)
+            return authorize(op, table, field, database, trigger)
+
+        db.set_authorizer(guard)
         deadline = time.monotonic() + 5
         db.set_progress_handler(lambda: int(time.monotonic() >= deadline), 1000)
-        result = db.execute(query)
-        columns = [column[0] for column in result.description]
-        rows, size = [], 0
-        for row in result:
-            values = list(row)
-            if any(isinstance(value, bytes) for value in values):
-                raise ValueError("Return text or numeric SQL results.")
-            size += len(str(values))
-            if len(rows) >= 100 or size > 64_000:
-                raise ValueError("Return at most 100 bounded result rows.")
-            rows.append(values)
-        return {"ok": True, "columns": columns, "rows": rows}
+        if units:
+            db.execute("EXPLAIN " + query).close()
+        text_read = _check_units(query, reads, units)
+        # Up to 16 MiB of reversible binary64 values, including subnormals.
+        with localcontext(Context(prec=384)):
+            result = db.execute(query)
+            columns = [column[0] for column in result.description]
+            rows, size = [], 0
+            for row in result:
+                values = list(row)
+                for i in totals:
+                    if values[i] is None:
+                        values[i] = 0.0
+                if any(isinstance(v, bytes) or isinstance(v, float) and not math.isfinite(v) for v in values):
+                    raise ValueError("Return text or finite numeric SQL results.")
+                size += len(str(values))
+                if len(rows) >= 100 or size > 64_000:
+                    raise ValueError("Return at most 100 bounded result rows.")
+                rows.append(values)
+        out = {"ok": True, "columns": columns, "rows": rows}
+        if units or document_read:
+            out.update(column_units=units, dimensionally_verified=bool(reads & units.keys()) and not text_read and not document_read)
+            if text_read:
+                out["unverified_text_order"] = True
+        return out
 
 
 def bounded(value):
@@ -397,6 +818,10 @@ def main():
         result = {"ok": False, "error": str(exc)}
         if mode == "sql":
             result.update(tables={}, allowed_refs=[])
+    # Preserve the compact historical CLI response for unitless integer rows.
+    if (result.get("dimensionally_verified") and set(result["column_units"].values()) == {"dimensionless"}
+            and all(type(v) is int for row in result["rows"] for v in row)):
+        result = {k: result[k] for k in ("ok", "columns", "rows")}
     print(json.dumps(result, ensure_ascii=True))
     return 0 if result["ok"] else 1
 

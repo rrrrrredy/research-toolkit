@@ -1,10 +1,12 @@
 """Task-local calculation receipts. Verification never executes a saved query."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
 import re
+import threading
 
 from task_lock import task_lock
 from task_storage import parse_json_object, raw_sha256, safe_path, save_text
@@ -60,8 +62,12 @@ def read_rows(root, *, numbered=False):
     path = confined(root, LEDGER)
     if not path.exists():
         return "", [], []
+    return _parse_rows(root, path.read_bytes(), numbered)
+
+
+def _parse_rows(root, raw, numbered=False):
     # Keep line boundaries even if one receipt has damaged UTF-8.
-    text = path.read_bytes().decode("utf-8", errors="surrogateescape")
+    text = raw.decode("utf-8", errors="surrogateescape")
     lines = text.removesuffix("\n").split("\n") if text else []
     rows, errors, seen = [], [], set()
     if text and not text.endswith("\n"):
@@ -83,21 +89,64 @@ def read_rows(root, *, numbered=False):
     return text, rows, errors
 
 
+# Bound retention to one validated ledger per writer thread. Never reuse a
+# filesystem decision (including the confinement of previously bound inputs).
+_last = threading.local()
+_roots = {}
+_roots_lock = threading.Lock()
+
+
+@contextmanager
+def _ledger_lock(root):
+    # Register waiters before blocking. Never hold the registry lock during I/O.
+    with _roots_lock:
+        lock, count = _roots.get(root, (None, 0))
+        lock = lock or threading.RLock()
+        _roots[root] = lock, count + 1
+    try:
+        with lock:
+            yield
+    finally:
+        with _roots_lock:
+            _, count = _roots[root]
+            if count == 1:
+                del _roots[root]
+            else:
+                _roots[root] = lock, count - 1
+
+
 def record_calculation(root, entry):
     """Return the stable ID. Identical repeats do not replace the file."""
     root = Path(root).resolve()
-    with task_lock(root):
+    with _ledger_lock(root), task_lock(root):
         row = receipt(root, entry)
-        text, rows, errors = read_rows(root)
-        if errors:
-            raise ValueError("Refusing to replace an invalid calculation ledger. " + errors[0])
-        for saved in rows:
-            if saved["calc_id"] == row["calc_id"]:
-                if canonical(saved) != canonical(row):
-                    raise ValueError("Conflicting calculation for the same calc_id.")
-                return row["calc_id"]
-        save_text(root, LEDGER, text + canonical(row) + "\n", newline="")
-        return row["calc_id"]
+        path = confined(root, LEDGER)
+        raw = path.read_bytes() if path.exists() else b""
+        key = (path, hashlib.sha256(raw).digest())
+        cached = getattr(_last, "ledger", None)
+        if cached and cached[0] == key:
+            _, index, refs = cached
+            for ref in refs:
+                confined(root, ref)
+            text = raw.decode("utf-8")
+        else:
+            text, rows, errors = _parse_rows(root, raw)
+            if errors:
+                raise ValueError("Refusing to replace an invalid calculation ledger. " + errors[0])
+            index = {r["calc_id"]: canonical(r) for r in rows}
+            refs = {r["material"]["ref"] for r in rows if r["material"]}
+        cid, line = row["calc_id"], canonical(row)
+        if cid in index:
+            if index[cid] != line:
+                raise ValueError("Conflicting calculation for the same calc_id.")
+            return cid
+        text += line + "\n"
+        save_text(root, LEDGER, text, newline="")
+        key = path, hashlib.sha256(text.encode("utf-8")).digest()
+        if row["material"]:
+            refs = refs | {row["material"]["ref"]}
+        _last.ledger = key, {**index, cid: line}, refs
+        return cid
 
 
 def verify_calc_ledger(root, *, details=False):
@@ -106,7 +155,7 @@ def verify_calc_ledger(root, *, details=False):
     errors, hashes, stale_rows = [], {}, []
     try:
         root = Path(root).resolve()
-        with task_lock(root, read_only=True):
+        with _ledger_lock(root), task_lock(root, read_only=True):
             text, rows, errors = read_rows(root, numbered=True)
             total = text.count("\n") + int(bool(text) and not text.endswith("\n"))
             for number, row in rows:

@@ -17,11 +17,13 @@ What must the reader decide? Infer the [scope](references/research-workflow.md#1
 
 For lightweight work or when no terminal is available, use native agents. Have non-authors review in separate contexts. Disclose skipped local checks.
 
-For traceable records and sealed delivery, run this in the toolkit directory. Supply JSON from the [CLI quick card](docs/usage-modes.md#cli-quick-card) on stdin. Follow `next_command`.
+For traceable records and sealed delivery, run this in the toolkit directory. Supply JSON from the [CLI quick card](docs/usage-modes.md#cli-quick-card) on stdin. Follow `next_command`. [Request fields for all nine actions](references/cli-quick-card.md).
 
 ```sh
 python3 scripts/research_workflow.py start --workspace ../research-work --request -
 ```
+
+Read progress with `status --workspace ../research-work --task TASK --view summary`.
 
 ## 2. Test the evidence
 
@@ -51,4 +53,4 @@ Include the report, sources, limits and revision summary. For approved local rep
 
 If blocked, timed out or truncated, save progress, record failures and report gaps. Never silently downgrade, switch requested models, drop inputs or claim completion. Only an explicit user decision can waive unfinished work. Disclosing limits cannot.
 
-After interruption, resume the saved plan with `status --view summary`.
+After interruption, resume the saved plan with `status --workspace ../research-work --task TASK --view summary`.

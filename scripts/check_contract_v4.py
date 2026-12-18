@@ -194,6 +194,30 @@ class LayerTests(unittest.TestCase):
                     self.assertEqual(retained.read_bytes(), before)
                     print(f"{rule} -> p2-v6: " + ("sealed original unchanged" if sealed else "new delivery blocked until revision"))
 
+    def test_layered_plan_during_calculations(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from material_calculation import calculate_in_context
+        from calc_ledger import verify_calc_ledger
+        self.create("local")
+        self.review()
+        plan = self.state()["review_plan"]
+        expected = host.check_layered_plan(self.root, plan)
+        barrier = Barrier(2)
+
+        def write():
+            barrier.wait(timeout=10)
+            for i in range(30):
+                result = calculate_in_context({}, f"20+{i}", mode="expr", root=self.root)
+                self.assertTrue(result["ok"], result)
+
+        with ThreadPoolExecutor(1) as pool:
+            writer = pool.submit(write)
+            barrier.wait(timeout=10)
+            for _ in range(30):
+                self.assertEqual(host.check_layered_plan(self.root, plan), expected)
+            writer.result()
+        self.assertEqual(verify_calc_ledger(self.root)["fresh"], 30)
+
     def test_false_block_replaced_without_overwriting_history(self):
         self.create("local")
         self.write(self.case["report"] + "\n合计（元）：20×5 = 0.1千元")

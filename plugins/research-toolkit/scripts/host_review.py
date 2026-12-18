@@ -33,6 +33,7 @@ from review_plan import (
     run_prefix, section_changes,
 )
 from review_assignment import (
+    retained_wire, response_template, response_schema,
     assessment_steps, assignment, audit_response_template, audit_scaffold, current_findings,
     effective_audit, expand_assignment, final_result, load_assignment, next_slots,
     pending_audit_template, response_text, result_key, retained_result,

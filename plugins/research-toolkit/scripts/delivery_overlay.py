@@ -6,7 +6,7 @@ from types import MappingProxyType
 
 from task_lock import task_lock
 from task_snapshot import TaskSnapshot, _snapshot_scope, current_snapshot
-from task_storage import raw_sha256, safe_path
+from task_storage import disk_raw_sha256, safe_path
 
 PUBLISH_ORDER = ("logs/review.jsonl", "state/requirements.jsonl", "delivery_message.md",
                  "state/final_delivery.json", "state/progress.json")
@@ -24,7 +24,7 @@ def original_hashes(root, names):
     result = {}
     for name in names:
         path = safe_path(root, name)
-        result[name] = raw_sha256(path) if path.exists() else None
+        result[name] = disk_raw_sha256(path) if path.exists() else None
     return result
 
 

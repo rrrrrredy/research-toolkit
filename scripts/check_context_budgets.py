@@ -239,6 +239,9 @@ def main():
     if not (ROOT / "scripts/research_mcp.py").exists():
         # Retire only the per-tool keys. Keep the aggregate and every other ceiling.
         caps = {**caps, "files": {**caps["files"], "mcp_docstrings": {}}}
+    # New standalone cards count against the unchanged aggregate reference cap.
+    refs = {**caps["files"]["references"], "cli-quick-card.md": 2499, "cli-quick-card.zh-CN.md": 2499}
+    caps = {**caps, "files": {**caps["files"], "references": refs}}
     # Compare every original metric, including indentation and operation counts.
     original = {k: v for k, v in metrics["responses"].items() if k != "B.status.final.delta"}
     errors.extend(differences({**metrics, "responses": original}, caps))

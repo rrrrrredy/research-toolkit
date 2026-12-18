@@ -37,7 +37,7 @@ def check(write=False):
             old = path.read_text(encoding='utf-8')
             if stem == 'SKILL':
                 required = ('python3 scripts/research_workflow.py', 'python3 scripts/material_calculation.py',
-                            'python3 scripts/check_delivery.py', 'status --view summary', 'check-draft --enforce',
+                            'python3 scripts/check_delivery.py', 'status --workspace ../research-work --task TASK --view summary', 'check-draft --enforce',
                             'start', 'save --enforce-draft', 'review', 'finish', '--task-root',
                             'host_task', 'evidence_paths', 'host_results', 'delivery_message', '#fragment', 'next_command',
                             '`claims`', 'PDF', 'completed: true', 'scripts/check_delivery.py DIR --require-complete')

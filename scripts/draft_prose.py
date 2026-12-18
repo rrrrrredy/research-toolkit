@@ -57,10 +57,27 @@ def prose_lines(report: str) -> list[str]:
     return prose
 
 
+_SPAN = re.compile(r"(?<!`)(`+)(?!`)([\s\S]*?)(?<!`)\1(?!`)")
+
+
 def without_inline_code(lines):
-    # Backtick-delimited examples can span lines. Preserve line numbers in warnings.
-    return re.sub(r"(`+)(?!`)([\s\S]*?)(?<!`)\1(?!`)",
-                  lambda match: "\n" * match[0].count("\n"), "".join(lines))
+    """A code span can join soft breaks, never separate blocks."""
+    def mask(block):
+        return _SPAN.sub(lambda m: "".join(re.findall(r"\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]", m[0])), block)
+
+    if not any("`" in line for line in lines):
+        return "".join(lines)
+    result, paragraph = [], []
+    for line in lines:
+        if (not line.strip() or "|" in line or re.match(
+                r"^ {0,3}(?:#{1,6}(?:\s|$)|>|(?:[-+*]|\d+[.)])(?:\s|$)|(?:[-*_]\s*){3,}$|[=-]+\s*$)", line)):
+            if paragraph:
+                result.append(mask("".join(paragraph)))
+                paragraph.clear()
+            result.append(mask(line))
+        else:
+            paragraph.append(line)
+    return "".join(result) + mask("".join(paragraph))
 
 
 def repeated_paragraphs(lines):

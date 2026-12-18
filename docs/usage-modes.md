@@ -6,6 +6,8 @@
 
 ## CLI Quick Card
 
+[Request fields for all nine actions](../references/cli-quick-card.md)
+
 To start a deep report, run one example from the toolkit directory. Replace the topic and choose a fresh task name. Keep the workspace outside the repository.
 
 **POSIX**
@@ -214,9 +216,9 @@ Set `max_concurrency` at the top level of the trusted review configuration. It d
 
 For concurrent HTTP reviews, a supplied shared token allowance covers every attempt. Otherwise the smallest configured `total_tokens` applies across the run. Serial reviews keep their per-window allowance unless given a shared budget. Only an unbilled HTTP 429 gets a transport retry, at most twice. An uncertain charge, including an interrupted in-flight request, keeps its full reservation and stops further dispatch under a hard allowance. Retain the request receipts when resuming.
 
-For an explicit route, a trusted generic reviewer can opt into `reasoning_guard` in its reviewer configuration. Set `total_tokens` for an optional window allowance, `read_max_tokens` and `final_max_tokens` for individual requests, and `max_steps` for a request count limit. Default per-request limits are 16,384 for a tool-first step and 32,768 for the opinion. `tools: true` enables bounded local reading and SQL on supported standard-review endpoints. The text API uses UTF-8 materials. Native assignments can link frozen binary originals.
+A trusted generic reviewer can opt into `reasoning_guard` in its reviewer configuration. Set `total_tokens` for an optional window allowance, `read_max_tokens` and `final_max_tokens` for individual requests, and `max_steps` for a request count limit. Default per-request limits are 16,384 for a tool-first step and 32,768 for the opinion. `tools: true` enables bounded local reading and SQL on supported endpoints for deep research, standard checks and independent opinions. The text API uses UTF-8 materials. Native assignments can link frozen binary originals.
 
-The guard validates the endpoint and supported fields before sending. DeepSeek, GLM (BigModel or Z.ai) and LongCat use `max_tokens`. Kimi and OpenAI use `max_completion_tokens`. Use `context_limit` to reduce the model window. The guard uses a bilingual estimate for context and a separate UTF-8 reservation for the hard allowance. A tool read covers up to 160 complete lines and 16,384 bytes. Lines over 8,192 bytes remain uncovered. Combined tool output is limited to 131,072 bytes per execution. LongCat's fixed thinking budget is left at its service setting. A response cut off during pure reasoning can receive one budgeted retry that retains coverage and asks for concise verification. The configured budget accounts for reasoning as part of completion usage. The one-unit smoke shares an allowance between its author and independent review. [DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/) · [Z.ai](https://docs.z.ai/api-reference/llm/chat-completion) · [Kimi](https://platform.kimi.com/docs/api/chat) · [LongCat](https://longcat.chat/platform/docs/api/model-params)
+The guard validates the endpoint and supported fields before sending. DeepSeek, GLM (BigModel or Z.ai) and LongCat use `max_tokens`. Kimi and OpenAI use `max_completion_tokens`. Use `context_limit` to reduce the model window. The guard uses a bilingual estimate for context and a separate UTF-8 reservation for the hard allowance. A tool read covers up to 160 complete lines and 16,384 bytes. Read lines over 8,192 bytes separately with `byte_offset` and `max_bytes`. Only complete lines count. Read the entire manuscript, revision original and required full texts. Other paged sources need at least one delivered line before citation or calculation. The cumulative content allowance is 131,072 bytes, rising to 135% of distinct paged input above 96 KiB, capped at 8 MiB. Read content counts in original UTF-8 bytes. Each serialized tool result must fit 131,072 bytes. Context and step limits still apply. LongCat's fixed thinking budget is left at its service setting. A response cut off during pure reasoning can receive one budgeted retry that retains coverage and asks for concise verification. The configured budget accounts for reasoning as part of completion usage. The one-unit smoke shares an allowance between its author and independent review. [DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/) · [Z.ai](https://docs.z.ai/api-reference/llm/chat-completion) · [Kimi](https://platform.kimi.com/docs/api/chat) · [LongCat](https://longcat.chat/platform/docs/api/model-params)
 
 Use this only when choosing a separate command or endpoint to execute review. It is not the setup for native subagents.
 
@@ -241,6 +243,10 @@ python3 scripts/research_workflow.py check-reviewer
 ```
 
 Use `$env:NAME = "value"` in PowerShell. Credentials stay in the runtime environment, not task files. `check-reviewer` diagnoses local setup; it is not a model invocation. The generic route uses `/chat/completions`, HTTPS for remote endpoints and HTTP only for localhost/literal loopback addresses. Requests contain the research material and follow the chosen endpoint's access policy.
+
+`structured_outputs: true` requires an allowlisted Astra model and endpoint. Only closed opinion and verification schemas use strict mode. Local validation always applies.
+
+Versioned reviewer input can replace exact duplicates with references. To reconstruct the signed assignment, remove `response_template` and `response_schema_hints`, expand the request with `review_assignment.retained_wire(request, expand=True)` and apply `section_graph.expand_report_alias` to its `assignment`. Keep the original response text unchanged.
 
 Trusted commands receive `{role, instructions, assignment}` on stdin and return:
 

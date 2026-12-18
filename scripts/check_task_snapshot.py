@@ -39,6 +39,35 @@ class SnapshotTests(unittest.TestCase):
         self.root = self.workspace / "case"
         self.root.mkdir()
 
+    def test_budget_refunds_and_uncached_fallback(self):
+        from task_snapshot import read_bytes, read_text
+        from delivery_overlay import overlay_context
+        large, small = self.root / "large", self.root / "small"
+        large.write_bytes(b"x"*500000)
+        small.write_bytes(b"y"*80)
+        with task_lock(self.root):
+            snap = current_snapshot()
+            snap._byte_budget = 100
+            self.assertEqual(len(read_bytes(large)), 500000)
+            self.assertEqual(len(read_text(large)), 500000)
+            self.assertFalse(snap._files.get(large))
+            for _ in range(9):
+                with overlay_context(self.root, {}):
+                    self.assertEqual(read_text(small), "y"*80)
+                self.assertEqual(snap._byte_budget, 20)
+                snap.invalidate(small)
+                self.assertEqual(snap._byte_budget, 100)
+            self.assertEqual(read_bytes(small), b"y"*80)
+            small.write_bytes(b"z"*95)
+            self.assertEqual(read_bytes(small), b"z"*95)
+            self.assertEqual(snap._byte_budget, 5)
+            snap.invalidate()
+            self.assertEqual(snap._byte_budget, 100)
+            with patch.object(Path, "read_bytes", return_value=b"g"*5000):
+                self.assertEqual(len(read_bytes(small)), 5000)
+            self.assertEqual(snap._byte_budget, 100)
+            self.assertFalse(snap._files.get(small))
+
     def test_symlink_fingerprint(self):
         target = self.root / "source"
         target.write_bytes(b"content")
@@ -78,6 +107,45 @@ class SnapshotTests(unittest.TestCase):
                         self.assertEqual((delivery.sha256_file(path), storage.raw_sha256(path)), expected)
                     self.assertEqual((lf.call_count, raw.call_count), (i, i))
                     invalidate_path(self.root, path.name if i == 1 else None)
+
+    def test_single_stream_and_independent_publication(self):
+        from delivery_overlay import original_hashes
+        from task_snapshot import read_bytes, read_text
+        path = self.root / "large.md"
+        data = b"a" * (1024 * 1024 - 1) + b"\r\nb\rc\n\r"
+        canonical = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+        path.write_bytes(data)
+        original = Path.open
+        opened = []
+
+        def count(file, *args, **kwargs):
+            if file == path:
+                opened.append(file)
+            return original(file, *args, **kwargs)
+
+        for first in (read_bytes, read_text, storage.raw_sha256, delivery.sha256_file):
+            with task_lock(self.root), patch.object(Path, "open", count):
+                opened.clear()
+                first(path)
+                self.assertEqual(storage.raw_sha256(path), hashlib.sha256(data).hexdigest())
+                self.assertEqual(delivery.sha256_file(path), hashlib.sha256(canonical).hexdigest())
+                self.assertEqual(read_bytes(path), data)
+                self.assertEqual(read_text(path), canonical.decode())
+                self.assertEqual(len(opened), 1)
+        with task_lock(self.root), patch.object(Path, "open", count):
+            current_snapshot()._byte_budget = 0
+            opened.clear()
+            self.assertEqual(delivery.sha256_file(path), hashlib.sha256(canonical).hexdigest())
+            self.assertEqual(storage.raw_sha256(path), hashlib.sha256(data).hexdigest())
+            self.assertEqual(len(opened), 1)
+        with task_lock(self.root), patch("task_snapshot._fingerprint", return_value=(1, 2, 3, 4, 5)):
+            before = original_hashes(self.root, [path.name])
+            self.assertEqual(storage.raw_sha256(path), before[path.name])
+            changed = data.replace(b"\rc", b"\nc")
+            self.assertNotEqual(changed, data)
+            self.assertEqual(changed.replace(b"\r\n", b"\n").replace(b"\r", b"\n"), canonical)
+            path.write_bytes(changed)
+            self.assertNotEqual(original_hashes(self.root, before), before)
 
     def test_scope_archive_thread_and_exception(self):
         root = self.root

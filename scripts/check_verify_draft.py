@@ -16,7 +16,8 @@ from calc_ledger import LEDGER
 from check_research_workflow import BRIEF
 from material_calculation import calculate_in_context, draft_structure
 import research_workflow as workflow
-from verify_draft import SUPPORTED_RULE_VERSIONS, compact_preflight, verify_draft
+from unittest.mock import patch
+from verify_draft import DocumentIR, RULE_CAPABILITIES, SUPPORTED_RULE_VERSIONS, compact_preflight, verify_draft
 
 
 def table(headers, *rows):
@@ -67,6 +68,16 @@ class ObserverTests(unittest.TestCase):
             self.assertEqual(report["tier_a"][1]["lines"], [[3, 3], [5, 5]])
             with self.assertRaises(ValueError):
                 verify_draft(text, mode="block")
+
+    def test_spans_are_local_to_paragraphs(self):
+        for boundary in ("\n", "## Section\n", "   ### Heading\n"):
+            text = "``first''\n" + boundary + "14 + 28 = 999\nTODO \ue200cite\ue202x\ue201\n``last''"
+            report = verify_draft(text, mode="enforce")
+            self.assertEqual({item["rule"] for item in report["tier_a"]},
+                             {"inline_arithmetic", "private_citation", "placeholder"})
+            self.assertEqual(report["tier_a"][0]["line"], 3)
+        clean = "Paragraph `code\r\n14 + 28 = 999`\r\ntext"
+        self.assertFalse(verify_draft(clean, mode="enforce")["blocked"])
 
     def test_prose_and_code(self):
         demo = TOKEN + " TODO [待补充] {{name}} [S99]"
@@ -522,6 +533,13 @@ class PreflightGate(unittest.TestCase):
         self.assertNotIn("blocked", report)
         print(f"M8: {len(bad)}/{len(bad)} inline mutations, 0/{len(controls)} false blocks")
 
+    def test_stray_ticks_cannot_hide_another_block(self):
+        from draft_prose import prose_lines, without_inline_code
+        for mark in ("|", "- ", "1. ", "> ", "* ", "---\n", "===\n"):
+            text = f"{mark}first `open\n{mark}TODO 1 + 2 = 99\n{mark}close`\n"
+            self.assertIn("TODO 1 + 2 = 99", without_inline_code(prose_lines(text)))
+        self.assertNotIn("TODO", without_inline_code(prose_lines("soft `one\nTODO` end")))
+
     def test_versioned_inline_boundaries(self):
         self.assertEqual(SUPPORTED_RULE_VERSIONS, ("p2-v1", "p2-v2", "p2-v3", "p2-v4", "p2-v5", "p2-v6"))
         for text, expected in (
@@ -533,7 +551,7 @@ class PreflightGate(unittest.TestCase):
                     result = verify_draft(text, mode="enforce", rule_version=version)
                     self.assertEqual((result["rule_version"], len(result["tier_a"]), result["blocked"]),
                                      (version, count, bool(count)))
-        for value in ("", "p2-v0", "p2-v7", True, [], {}):
+        for value in ("", "p2-v0", "p2-v99", True, [], {}):
             with self.assertRaises(ValueError):
                 verify_draft("", rule_version=value)
 
@@ -738,6 +756,112 @@ class PreflightGate(unittest.TestCase):
             self.assertEqual(check_fragment(url, html), {"status": "fragment_mismatch"})
         print("Static fragments: 4 states, 3 unique fixes, id/name alias, GitHub lines and PDF pages distinguished")
 
+    def test_preview_inherits_mutations(self):
+        self.assertLess(RULE_CAPABILITIES["p2-v6"], RULE_CAPABILITIES["p2-v7"])
+        with patch("verify_draft.RULE_VERSION", "p2-v7"):
+            self.test_mutations()
+            self.test_open_arithmetic()
+            self.test_billing_inline()
+            self.test_billing_rows()
+
+    def test_preview_units(self):
+        def check(text, blocked):
+            result = verify_draft(text, rule_version="p2-v7", mode="enforce")
+            self.assertEqual(result["blocked"], blocked, (text, result))
+            self.assertEqual(result["counts"]["checked_inline_equations"], 1, (text, result))
+        check("3 × 5 = 15 million rows", True)
+        check("2,000 × 86,400 = 172.8 million", False)
+        for prefix in ("¥", "￥", "人民币", "CNY ", "RMB ", "£", "GBP ", "HK$"):
+            for result in ("30", "31"):
+                check(f"{prefix}10 + {prefix}20 = {prefix}{result}", result != "30")
+                report = verify_draft(table("Item|Amount", f"A|{prefix}10", f"B|{prefix}20",
+                                            f"Total|{prefix}{result}"), rule_version="p2-v7")
+                self.assertEqual(report["counts"]["checked_cells"], 1, report)
+                self.assertEqual(report["would_block"], result != "30")
+        for word, value in zip("百千万亿", (100, 1000, 10000, 10**8)):
+            check(f"2{word}元 + 1元 = {value*2+1}元", False)
+            check(f"3 × 5 = 15{word}元", True)
+        check("10.2元 + 10.2元 = 20.5元", False)
+        check("10元 + 10元 = 21元", True)
+        check("£10.00 + £20.00 = £30.01", True)
+        squared = verify_draft("¥10 × ¥20 = ¥200", rule_version="p2-v7")
+        self.assertEqual(squared["counts"]["unsupported_reasons"], {"compound_currency": 1})
+        mixed = verify_draft("HK$5 + £2 = £7", rule_version="p2-v7")
+        self.assertEqual(mixed["counts"]["checked_inline_equations"], 0)
+        self.assertTrue(mixed["unsupported"])
+
+    def test_summary_period_direction_and_markdown(self):
+        cn = table("公司|指标|上期|本期", "甲|营收（元）|100|80")
+        en = table("Company|Metric|Prior|Current", "Alpha|Revenue ($)|60|80")
+
+        def rules(claim, data=cn, title="# 摘要", section="# Results"):
+            text = f"{title}\n{claim}\n\n{section}\n{data}"
+            return [f["rule"] for f in verify_draft(text, rule_version="p2-v7", mode="enforce")["tier_a"]]
+
+        value, direction = "table_prose_value", "table_prose_direction"
+        self.assertEqual(rules("甲营收增长20元。", cn.replace("100|80", "100|120")), [])
+        self.assertEqual(rules("甲营收减少了20元。"), [])
+        self.assertEqual(rules("甲营收增长20元。"), [direction])
+        self.assertEqual(rules("甲营收上升至无法确定的数值 [S1]。"), [direction])
+        self.assertEqual(rules("Alpha's revenue was $60.", en), [])
+        self.assertEqual(rules("Alpha's revenue increased by $20.", en), [])
+        self.assertEqual(rules("Alpha's revenue fell to $60.", en), [value, direction])
+        for heading in ("# Downside Stress Scenario", "# 2022年结果", "# 历史数据\n## 收入"):
+            self.assertEqual(rules("Alpha's revenue is $99.", en, section=heading), [])
+        for title in ("## 1. 摘要", "## 五、结论", "摘要\n===", "## 1. Executive Summary\n### Key Findings"):
+            self.assertEqual(rules("甲营收上升至99元 [S1]。", title=title), [value, direction])
+        for claim in ("- Alpha's revenue is $99.", "**Alpha**'s revenue is **$99**."):
+            self.assertEqual(rules(claim, en, "# Executive Summary", "Detailed Results\n---"), [value])
+        single = table("公司|营收（元）", "甲|80", "乙|60")
+        self.assertEqual(rules("综上所述，甲营收为99元，乙营收为77元。", single), [value, value])
+        self.assertEqual(rules("甲营收为0.99亿美元。", table("公司|营收（万美元）", "甲|8000")), [value])
+
+    def test_preview_scaled_amounts_and_table_references(self):
+        for sentence in ("Combined budget is $1.04 million + $1.04 million = $2.09 million.",
+                         "合计为 1.04万元 + 1.04万元 = 2.09万元。"):
+            result = verify_draft(sentence, rule_version="p2-v7")
+            self.assertFalse(result["tier_a"], result)
+            self.assertEqual(result["counts"]["checked_inline_equations"], 1)
+            self.assertTrue(verify_draft(sentence.replace("2.09", "2.19"), rule_version="p2-v7")["tier_a"])
+        self.assertTrue(verify_draft(table("项目|金额（万元）", "收入|20", "调整|(5)", "合计|99"),
+                                     rule_version="p2-v7")["tier_a"])
+        self.assertFalse(verify_draft("Comparing Table 2 – 1 = 0 baseline delta.", rule_version="p2-v7")["tier_a"])
+        result = verify_draft(table("Model|License", "A|MIT", "B|Apache"), rule_version="p2-v7")
+        self.assertEqual(compact_preflight(result)["checked_non_additive"], result["counts"]["checked_non_additive"])
+
+    def test_preview_escalation(self):
+        import review_layers
+        cases = ROOT / "tests/fixtures/contract_fixtures/contract4_heldout/cases.json"
+        sample = next(x for x in json.loads(cases.read_bytes()) if x["case"] == "tables")
+        receipt, _ = review_layers.preflight(sample["report"], None, "final.md", rule_version="p2-v7")
+        self.assertEqual(receipt["unsupported_count"], 3)
+        self.assertEqual(review_layers.static_decision(receipt, [], False, [])["layer"], 2)
+
+    def test_preview_context_and_remapping(self):
+        money = table("公司|指标|上期|本期", "甲|营收|100元|80元")
+        base = "## 数据\n" + money + "\n## 结论\n甲营收上升至99元。\n\n14+28=0\n"
+        def scan(text, previous=None):
+            with patch("verify_draft.perf_counter", return_value=0):
+                return verify_draft(text, rule_version="p2-v7", previous_ir=previous, mode="enforce")
+        self.assertEqual({f["rule"] for f in scan(base)["tier_a"]},
+                         {"table_prose_value", "table_prose_direction", "inline_arithmetic"})
+        prior = DocumentIR(base)
+        for text in ("## Intro\n" + table("Item|Amount", "A|1", "Total|5") + "\n" + base,
+                     base.replace("结论", "讨论"), base.replace("14+28=0", "").replace("## 数据", "14+28=0\n## 数据")):
+            self.assertEqual(scan(text, prior), scan(text))
+        for claim in ("乙营收上升至99元", "甲营收下降至80元", "甲预计营收上升至99元", "甲上期营收为100元"):
+            self.assertFalse(scan("## 数据\n" + money + "\n## 摘要\n" + claim)["tier_a"])
+        attrs = table("产品|颜色|地区", "A|蓝|北京", "B|绿|上海")
+        note = "数据来源：" + "统计局公开发布的按地区分类抽样调查原始资料" * 3
+        def repeated(block):
+            return scan("## A\n" + block + "\n\n## B\n" + block)
+        clean = repeated(attrs + "\n" + note)
+        self.assertFalse(clean["tier_a"])
+        self.assertEqual(clean["counts"]["checked_non_additive"], 2)
+        self.assertTrue(repeated(note)["tier_a"])
+        self.assertTrue(repeated(attrs + "\n" + note * 4)["tier_a"])
+        self.assertEqual(scan((table("项目|本期", "A|5") + "\n") * 3)["counts"]["unsupported"], 3)
+
     def test_mutations(self):
         scores = {f"M{i}": [] for i in range(1, 8)}
 
@@ -820,6 +944,7 @@ class PreflightGate(unittest.TestCase):
             text = git("show", ARCHIVE + ":" + path)
             self.assertTrue(text.strip())
             live = self.check_clean(text)
+            self.assertFalse(verify_draft(text, rule_version="p2-v7")["tier_a"], path)
             prior = verify_draft(text, rule_version="p2-v2")
             self.assertEqual(live["counts"]["unsupported_reasons"], prior["counts"]["unsupported_reasons"])
         print("Archive b88f513: 15/15 clean, false blocks 0/15 (Git objects only)")
