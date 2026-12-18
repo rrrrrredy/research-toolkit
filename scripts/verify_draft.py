@@ -4,8 +4,10 @@ from __future__ import annotations
 import sys
 
 if __name__ == "__main__" and sys.version_info < (3, 10):
-    raise SystemExit(f"Python {sys.version.split()[0]} detected. Research Toolkit requires Python 3.10+. "
-                     "Run with a newer interpreter such as /usr/local/bin/python3.")
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from python_guard import version_error
+    raise SystemExit(version_error())
 
 import argparse
 import ast
@@ -28,8 +30,8 @@ from draft_prose import PRIVATE_CITATION, prose_lines, repeated_paragraphs, with
 from material_calculation import draft_structure, markdown_structure
 from task_storage import safe_path
 
-SUPPORTED_RULE_VERSIONS = ("p2-v1", "p2-v2", "p2-v3", "p2-v4", "p2-v5")
-RULE_VERSION = "p2-v5"
+SUPPORTED_RULE_VERSIONS = ("p2-v1", "p2-v2", "p2-v3", "p2-v4", "p2-v5", "p2-v6")
+RULE_VERSION = "p2-v6"
 PLACEHOLDER = re.compile(r"(?<!\w)(?:TODO|TBD)(?!\w)|\[待补充\]|\{\{[^{}\n]+\}\}")
 REFERENCE = re.compile(r"\[((?:S|CP)\d+)\](?!\(|:)")
 TOTAL = {"合计", "总计", "total", "sum"}
@@ -111,7 +113,7 @@ _DATE = re.compile(r"\b[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}\b")
 _OPS = {ast.Add: "add", ast.Sub: "subtract", ast.Mult: "multiply", ast.Div: "divide"}
 
 
-def _inline_bounds(expr, *, exact=False):
+def _inline_bounds(expr, *, exact=False, factors=None):
     """Propagate each printed literal's rounding radius with outward rounding."""
     tree = ast.parse(expr, mode="eval").body
     if sum(1 for _ in ast.walk(tree)) > 64:
@@ -128,7 +130,12 @@ def _inline_bounds(expr, *, exact=False):
             if len(literal) > 40 or not _LITERAL.fullmatch(literal):
                 raise Unsupported("unsupported_literal")
             value = Decimal(literal)
-            return (value, value) if exact else Cell(value, "").interval
+            bounds = (value, value) if exact else Cell(value, "").interval
+            if factors and node.end_col_offset in factors:
+                # Scale the printed precision as well as the center. The power of ten is exact.
+                factor = factors[node.end_col_offset]
+                return bounds[0] * factor, bounds[1] * factor
+            return bounds
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
             low, high = visit(node.operand, depth + 1)
             return (high.copy_negate(), low.copy_negate()) if isinstance(node.op, ast.USub) else (low, high)
@@ -271,13 +278,41 @@ def _suspects(part):
             yield token.start()
 
 
-def _inline_pair(text, match, *, raw=None, extended=False, billing=False):
+_MAGNITUDES = {"hundred": 100, "thousand": 1000, "million": 10**6, "billion": 10**9,
+               "trillion": 10**12, "mn": 10**6, "bn": 10**9, "tn": 10**12,
+               "k": 1000, "m": 10**6, "b": 10**9, "t": 10**12}
+_MAGNITUDE = r"(?:(?i:hundred|thousand|million|billion|trillion|mn|bn|tn)|[kKMBT])(?:\b|(?=[\u4e00-\u9fff]))"
+_SCALE_AFTER_NUMBER = re.compile(rf"(?<=\d)\s*({_MAGNITUDE}|[十百千万亿])")
+_UNCLEAR_SCALE = re.compile(rf"(?:{_MAGNITUDE}|[十百千万亿]|(?i:ms|min|[kmgt]i?b|mhz|mbps)\b)")
+
+
+def _mask_scales(text):
+    """Keep original offsets. Key each multiplier by the end of its literal."""
+    scales = {}
+
+    def mask(m):
+        scales[m.start()] = (m.end(), m[1])
+        return " " * len(m[0])
+
+    masked = _SCALE_AFTER_NUMBER.sub(mask, text)
+    # A result followed by a scale word can also end a comma-separated equation.
+    if scales and "," in text:
+        chars = list(masked)
+        for end, _ in scales.values():
+            if masked.startswith(",", end) and _V3_RESULT.search(masked, end + 1, end + 258):
+                chars[end] = "，"
+        masked = "".join(chars)
+    return masked, scales
+
+
+def _inline_pair(text, match, *, raw=None, extended=False, billing=False, scales=None):
     start = match.start()
     while start and text[start - 1] in _INLINE_CHARS:
         start -= 1
         if match.start() - start > 256:
             return None
-    left = text[start:match.start()].strip()
+    span = text[start:match.start()]
+    left = span.strip()
     if not left or not any(c in left for c in "+-*/×÷−–"):
         return None
     before = text[max(0, start - 256):start]
@@ -295,7 +330,34 @@ def _inline_pair(text, match, *, raw=None, extended=False, billing=False):
     end = match.end()
     suffix = text[end:].removeprefix("**").lstrip() if raw is None else text[end:end + 256].lstrip()
     scale = 1
-    if raw is not None and suffix and suffix[0] in _SCALES:
+    factors = {}
+    if scales:
+        # The left side will be an ASCII expression without comma separators.
+        offset = start + len(span) - len(span.lstrip())
+        for number in re.finditer(r"[0-9][0-9.,]*", left):
+            token = scales.get(offset + number.end())
+            if token:
+                factor = _MAGNITUDES.get(token[1].casefold())
+                if not factor:
+                    raise Unsupported("ambiguous_scale")
+                factors[number.end() - left.count(",", 0, number.end())] = factor
+        if end in scales:
+            end, token = scales[end]
+            suffix = text[end:end + 256].lstrip()
+            if token in "十百千万亿":
+                unit = _BASE_UNIT.search(before)
+                if not unit or not suffix.startswith(unit[1]):
+                    raise Unsupported("ambiguous_scale")
+                scale = _SCALES[token]
+                end += len(text[end:end + 256]) - len(suffix) + len(unit[1])
+                suffix = text[end:end + 256].lstrip()
+            else:
+                scale = _MAGNITUDES[token.casefold()]
+    if scales is not None and _UNCLEAR_SCALE.match(suffix):
+        if scale != 1 or factors:
+            raise Unsupported("ambiguous_scale")
+        return None
+    if scales is None and raw is not None and suffix and suffix[0] in _SCALES:
         # Only compare scaled results when the base unit is explicit on both sides.
         unit = _BASE_UNIT.search(before)
         if not unit or not suffix[1:].startswith(unit[1]):
@@ -333,10 +395,10 @@ def _inline_pair(text, match, *, raw=None, extended=False, billing=False):
         return None
     if extended and not _compatible_units(source):
         return None
-    return expr, op, right.replace(",", ""), source, scale
+    return expr, op, right.replace(",", ""), source, scale, factors
 
 
-def inline_arithmetic_checks(lines, findings, skipped, *, legacy=False, coverage=None, billing=False):
+def inline_arithmetic_checks(lines, findings, skipped, *, legacy=False, coverage=None, billing=False, magnitudes=False):
     """Check numeric equations within a single prose line or Markdown cell."""
     with localcontext(Context(prec=96)):
         for line, text in enumerate(lines, 1):
@@ -353,20 +415,25 @@ def inline_arithmetic_checks(lines, findings, skipped, *, legacy=False, coverage
                     part = _amount_text(raw, billing=billing)
                     pending = set(_suspects(part))
                     coverage["unresolved_equations"] += len(pending)
+                scales = None
+                if magnitudes:
+                    part, scales = _mask_scales(part)
                 for match in (_INLINE_RESULT if legacy else _V3_RESULT).finditer(part):
-                    pair = _inline_pair(part, match, raw=None if legacy else raw,
-                                        extended=coverage is not None, billing=billing)
-                    if pair is None:
-                        continue
-                    expr, op, right, source, scale = pair
-                    exact = not legacy and op == "=" and "/" not in expr and "." not in expr + right
                     try:
+                        pair = _inline_pair(part, match, raw=None if legacy else raw,
+                                            extended=coverage is not None, billing=billing, scales=scales)
+                        if pair is None:
+                            continue
+                        expr, op, right, source, scale, factors = pair
+                        exact = not legacy and op == "=" and "/" not in expr and "." not in expr + right
                         # In an itemized price calculation, use the printed rates.
                         # Only the final displayed amount gets a rounding allowance.
                         priced = (coverage is not None and op == "=" and "/" not in expr
                                   and (re.search(_CURRENCY, source, re.I) or expr.count("*") >= 2))
-                        interval = _inline_bounds(expr, exact=exact or priced)
+                        interval = _inline_bounds(expr, exact=exact or priced, factors=factors)
                     except Unsupported as exc:
+                        if magnitudes:
+                            pending.discard(match.start())
                         skipped.append(dict(reason=str(exc), line=line, rule="inline_arithmetic"))
                         continue
                     except (SyntaxError, RecursionError, ArithmeticError):
@@ -377,6 +444,7 @@ def inline_arithmetic_checks(lines, findings, skipped, *, legacy=False, coverage
                         coverage["checked_inline_equations"] += 1
                         if match.start() in pending:
                             coverage["unresolved_equations"] -= 1
+                            pending.remove(match.start())
                     low, high = interval
                     observed = Decimal(right) * scale
                     radius = Decimal(0) if exact else Decimal("0.5").scaleb(observed.as_tuple().exponent) * scale
@@ -395,6 +463,15 @@ def inline_arithmetic_checks(lines, findings, skipped, *, legacy=False, coverage
                                              observed=str(observed),
                                              expected_interval=[decimal_text(low), decimal_text(high)],
                                              observed_interval=[decimal_text(actual_low), decimal_text(actual_high)]))
+                # A unit or qualifier between a scaled operand and an operator
+                # can prevent parsing. Disclose it without treating prose 约 as an equation.
+                if scales:
+                    for pos in sorted(pending):
+                        if part[pos] in "=≈~":
+                            fragment = re.split(r"[=≈~，。；;]", raw[max(0, pos-256):pos])[-1]
+                            result = _V3_RESULT.match(part, pos)
+                            if (result and result.end() in scales) or _SCALE_AFTER_NUMBER.search(fragment):
+                                skipped.append(dict(reason="ambiguous_scale", line=line, rule="inline_arithmetic"))
 
 
 def cell(raw, header_unit):
@@ -949,12 +1026,13 @@ def verify_draft(text, *, root=None, artifact="final.md", anchor_keys=None, mode
     sources = source_ids(root) if root else set()
     lines = prose_lines(text)
     prose = without_inline_code(lines).splitlines()
-    billing = rule_version == "p2-v5"
+    magnitudes = rule_version == "p2-v6"
+    billing = magnitudes or rule_version == "p2-v5"
     extended = billing or rule_version == "p2-v4"
     coverage = dict(checked_inline_equations=0, numeric_tables=0, unresolved_equations=0) if extended else {}
     if rule_version != "p2-v1":
         inline_arithmetic_checks(prose, findings, skipped, legacy=rule_version == "p2-v2",
-                                 coverage=coverage if extended else None, billing=billing)
+                                 coverage=coverage if extended else None, billing=billing, magnitudes=magnitudes)
     for line, content in enumerate(prose, 1):
         for rule, pattern in (("private_citation", PRIVATE_CITATION), ("placeholder", PLACEHOLDER)):
             for match in pattern.finditer(content):

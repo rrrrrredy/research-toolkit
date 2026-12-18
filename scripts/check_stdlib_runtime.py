@@ -109,6 +109,10 @@ def isolated(root, cwd, *args, first=""):
 
 
 def check_python_guard():
+    from python_guard import find_python, version_error
+    if find_python([Path("python3")]) or find_python([Path(sys.executable)]) != Path(sys.executable):
+        raise ValueError("Interpreter probe must verify an absolute Python 3.10+ executable.")
+    hint = version_error().split("Python 3.10+. ", 1)[1].encode()
     entries = [p.name for p in (PLUGIN / "scripts").glob("*.py")
                if 'if __name__ == "__main__":' in p.read_text(encoding="utf-8")]
     entries.extend(("build_plugin.py", "verify_release.py", "check_project.py", "check_version.py",
@@ -119,8 +123,8 @@ def check_python_guard():
     for name in entries:
         result = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", probe, str(ROOT / "scripts" / name)],
                                 capture_output=True, timeout=10)
-        if (not result.returncode or result.stdout or len(result.stderr.splitlines()) != 1
-                or not all(s in result.stderr for s in (b"3.9.6", b"Python 3.10+", b"/usr/local/bin/python3"))):
+        if (result.returncode != 1 or result.stdout or len(result.stderr.splitlines()) != 1
+                or not all(s in result.stderr for s in (b"3.9.6", b"Python 3.10+", hint))):
             raise ValueError(f"Missing early Python guard in {name}")
     print(f"PASS: {len(entries)} CLI entry points reject unsupported Python before imports.")
 

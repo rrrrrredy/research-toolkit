@@ -145,6 +145,17 @@ class DeliveryContractTests(unittest.TestCase):
         seal(self.root)
         self.assertTrue(self.evaluate()["ok"])
 
+        cmd = [sys.executable, "-B", "-X", "utf8", str(REPO / "scripts/check_delivery.py"),
+               str(self.root), "--contract-version", "2"]
+        human = subprocess.run(cmd, capture_output=True, check=True, encoding="utf-8")
+        for phrase in ("mechanical draft checks only", "NOT final/complete", "stage=review",
+                       "status=in_progress", "--require-complete", "completed=true"):
+            self.assertIn(phrase, human.stdout)
+        machine = subprocess.run([*cmd, "--json"], capture_output=True, check=True)
+        self.assertEqual(json.loads(machine.stdout), self.evaluate())
+        strict = subprocess.run([*cmd, "--require-complete"], capture_output=True)
+        self.assertEqual(strict.returncode, 1)
+
     def test_late_global_failure(self):
         self.append_review({"scope": "full_report", "result": "needs_revision", "issues": ["late blocker"]})
         seal(self.root)

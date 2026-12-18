@@ -60,7 +60,7 @@ class ObserverTests(unittest.TestCase):
                                            "tier_b", "unsupported", "tier_a_count", "tier_b_count", "unsupported_count",
                                            "checked_inline_equations", "checked_cells", "numeric_tables",
                                            "unresolved_equations"})
-            self.assertEqual((report["rule_version"], report["mode"]), ("p2-v5", "observe"))
+            self.assertEqual((report["rule_version"], report["mode"]), ("p2-v6", "observe"))
             self.assertTrue(report["would_block"])
             self.assertEqual(report["tier_a_count"], 3)
             self.assertEqual([x["rule"] for x in report["tier_a"]], ["private_citation", "repeated_paragraph", "total"])
@@ -523,17 +523,17 @@ class PreflightGate(unittest.TestCase):
         print(f"M8: {len(bad)}/{len(bad)} inline mutations, 0/{len(controls)} false blocks")
 
     def test_versioned_inline_boundaries(self):
-        self.assertEqual(SUPPORTED_RULE_VERSIONS, ("p2-v1", "p2-v2", "p2-v3", "p2-v4", "p2-v5"))
+        self.assertEqual(SUPPORTED_RULE_VERSIONS, ("p2-v1", "p2-v2", "p2-v3", "p2-v4", "p2-v5", "p2-v6"))
         for text, expected in (
                 ("20×5 = $300", (0, 0, 0, 1)), ("14 + 28 = 72", (0, 1, 1, 1)), ("**14 + 28 = 72**", (0, 0, 1, 1)),
                 ("1 + 2 = 4", (0, 0, 1, 1)), ("合计（元）：20×5 = 0.1千元", (0, 1, 0, 0)),
                 (r"\text{A}；14+28=72", (0, 0, 1, 1)), ("14+28=72, 7+8=40", (0, 1, 2, 2))):
-            for version, count in zip(SUPPORTED_RULE_VERSIONS, (*expected, expected[-1]), strict=True):
+            for version, count in zip(SUPPORTED_RULE_VERSIONS, (*expected, expected[-1], expected[-1]), strict=True):
                 with self.subTest(text=text, version=version):
                     result = verify_draft(text, mode="enforce", rule_version=version)
                     self.assertEqual((result["rule_version"], len(result["tier_a"]), result["blocked"]),
                                      (version, count, bool(count)))
-        for value in ("", "p2-v0", "p2-v6", True, [], {}):
+        for value in ("", "p2-v0", "p2-v7", True, [], {}):
             with self.assertRaises(ValueError):
                 verify_draft("", rule_version=value)
 
@@ -555,13 +555,54 @@ class PreflightGate(unittest.TestCase):
             item, = verify_draft(prefix + "14+28=72")["tier_a"]
             self.assertEqual(item["expression"], "14+28=72")
         for unit in ("十", "百", "千", "万", "亿", "k", "K", "M", "B", "%", "％", "‰"):
-            self.assertEqual(self.check_clean("20×5 = 0.1" + unit)["unsupported"], [])
+            prior = verify_draft("20×5 = 0.1" + unit, rule_version="p2-v5")
+            self.assertFalse(prior["would_block"])
+            self.assertEqual(prior["unsupported"], [])
+            if unit in ("%", "％", "‰"):
+                self.assertEqual(self.check_clean("20×5 = 0.1" + unit)["unsupported"], [])
         for text in ("合计（元）：20×5 = 0.1千元", "数量（件）：1,200 ÷ 2 = 0.6千件", "合计（元）：20×5=0.01万元",
                      "14*3=42", "10 * 2 = 20", "1+2=" + "9"*300, "1+"*300 + "1=2"):
             self.assertEqual(self.check_clean(text)["unsupported"], [])
         for text in ("合计（元）：20×5=0.3千元", "数量（件）：1,200 ÷ 2 = 0.9千件"):
             item, = verify_draft(text)["tier_a"]
             self.assertEqual(item["expression"], text.split("：")[1])
+
+    def test_bidirectional_magnitudes(self):
+        good = ("2,000 × 86,400 = 172.8 million", "1000 × 1500 = 1.5 million rows",
+                "500 × 2,000 = 1 million", "2,000 × 86,400 = **172.8 million** rows",
+                "2 × 1.5 million = 3 million", "1,500 K × 2 = 3 million", "1 M + 2 M = 3,000,000",
+                "2 million × 5 million = 10 trillion", "2 × 1.5 million = 3,000,000",
+                "3,000,000 ÷ 1.5 million = 2", "2 × 1,500 = 3 THOUSAND", "5 B × 2 = 10 bn")
+        bad = ("3 × 5 = 15 million rows", "2,000 × 86,400 = 173.8 million", "2 × 1.5 million = 3",
+               "1 million + 3 × 5 = 15", "3 × 5 = **15 MILLION** rows", "3 × 5 = 15 million美元")
+        for text in good + bad:
+            with self.subTest(text=text):
+                result = verify_draft(text, mode="enforce")
+                self.assertEqual(result["blocked"], text in bad)
+                self.assertEqual(result["counts"]["checked_inline_equations"], 1)
+                self.assertEqual(result["counts"]["unresolved_equations"], 0)
+        for word, factor in (("hundred", 100), ("thousand", 1000), ("million", 10**6),
+                             ("billion", 10**9), ("trillion", 10**12), ("mn", 10**6),
+                             ("bn", 10**9), ("tn", 10**12), ("k", 1000), ("K", 1000),
+                             ("M", 10**6), ("B", 10**9), ("T", 10**12)):
+            with self.subTest(word=word):
+                hit, = verify_draft("3 × 5 = 15 " + word)["tier_a"]
+                self.assertEqual(hit["observed"], str(15 * factor))
+                hit, = verify_draft("3" + word + " × 5 = 15")["tier_a"]
+                self.assertEqual(hit["expected_interval"], [str(15 * factor)] * 2)
+        for unit in ("ms", "min", "MB", "MiB", "GB", "TB", "MHz", "Mbps", "millionth"):
+            self.check_clean("3 × 5 = 15 " + unit)
+            self.check_clean("3" + unit + " × 5 = 15" + unit)
+        for text in ("3 × 5 = 15 hundred thousand", "3 × 5 = 15万亿", "3 × 5 = 15百万",
+                     "3 × 5 = 15 million MB", "3万 + 5 = 8", "3 × 5 = 15亿",
+                     "3 million USD × 2 = 6 million USD", "3 million rows + 2 × 3 = 6"):
+            with self.subTest(text=text):
+                counts = self.check_clean(text)["counts"]
+                self.assertEqual(counts["checked_inline_equations"], 0)
+                self.assertEqual(counts["unsupported_reasons"], {"ambiguous_scale": 1})
+        adjacent = verify_draft("3 × 5 = 15 million, 7 + 8 = 40")
+        self.assertEqual(len(adjacent["tier_a"]), 2)
+        print("Scales: 13 bidirectional multipliers, storage boundaries and ambiguous forms verified")
 
     def test_open_arithmetic(self):
         equations = (

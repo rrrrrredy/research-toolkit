@@ -122,6 +122,17 @@ def standard_route(workspace):
     standard = call(workspace, "start", {"task": "limited-route", "route": "standard",
         "brief": {"question": "Recompute the supplied terms", "output": "Markdown memo"}})
     assert standard["ready_for_collection"] and standard["routing"]["source_paths"] == []
+    assert standard["next_command"].endswith("--stdin-fields --enforce-draft")
+    short = {"task": "short-brief"}
+    incomplete = call(workspace, "start", {**short, "route": "standard", "brief": {"question": "Terms?"}})
+    assert incomplete["next_command"].endswith("--stdin-fields")
+    ready = call(workspace, "save", {**short, "brief": {"output": "Memo"}})
+    assert ready["next_command"].endswith("--stdin-fields --enforce-draft")
+    summary = call(workspace, "status", {**short, "view": "summary"})
+    assert summary["next_command"] == ready["next_command"]
+    implicit = call(workspace, "save", {**short, "draft": {"path": "final.md", "content": "Memo.",
+                    "host_task": "writer"}, "enforce_draft": True})
+    assert "review --workspace" in implicit["next_command"]
     saved_standard = call(workspace, "status", {"task": "limited-route", "stage": "draft"})
     assert saved_standard["progress"]["route"] == "standard"
     rejected = call(workspace, "start", {"task": "limited-route", "brief": {}, "route": "deep"}, expected_exit=1)
@@ -133,6 +144,7 @@ def opinion_only(workspace):
     topic = "opinion-only"
     review_start = call(workspace, "start", {"task": topic, "brief": BRIEF, "language": "zh",
         "route": "review_only"})
+    assert "review --workspace" in review_start["next_command"]
     review_root = Path(review_start["task_directory"])
     original = b"# Terms\r\nA positive addition necessarily exceeds the cap.\r\n"
     (review_root/"subject.md").write_bytes(original)
@@ -143,6 +155,7 @@ def opinion_only(workspace):
     wrong = call(workspace, "review", {**pure, "purpose": "report_delivery"}, expected_exit=1)
     assert "review_only" in wrong["error"]
     prepared = call(workspace, "review", pure)
+    assert "review --workspace" in prepared["next_command"] and "subject.md" in prepared["next_command"]
     assert prepared["completed"] is False and len(prepared["assignments"]) == 1
     job = prepared["assignments"][0]
     request = expand_assignment(prepared, job)
@@ -167,6 +180,7 @@ def opinion_only(workspace):
     assert "production/assembly" in rejected["error"]
     result = call(workspace, "review", submitted)
     assert result["completed"] and result["verdict"] == "needs_revision" and not result["assignments"]
+    assert result["next_command"].endswith("--require-complete")
     sealed = Path(result["artifact"])
     assert sealed.read_bytes() == opinion.encode("utf-8") and (review_root/"subject.md").read_bytes() == original
     assert cli("check_delivery.py", review_root, "--require-complete", "--json")["ok"]
@@ -568,9 +582,18 @@ def bound_delivery_and_batches(workspace):
     task = "batch"
     root = file_io_path(workspace / task)
     params = {"task": task, "evidence_paths": [], "include_assignment": True}
-    started = call(workspace, "start", {"task": task, "route": "deep", "brief": BRIEF})
+    started = call(workspace, "start", {"task": task, "route": "deep", "brief": {"question": BRIEF["question"]}})
     first = started["next_command"]
-    assert task in first and "save --workspace" in first and first.endswith("--stdin-fields --enforce-draft")
+    assert not started["ready_for_collection"] and task in first and "save --workspace" in first
+    assert first.endswith("--stdin-fields")
+    for stage in ("brief", "collect"):
+        wrong = call(workspace, "save", {"task": task, "brief": BRIEF}, "--enforce-draft", expected_exit=1)
+        assert first in wrong["error"] and stage in wrong["error"], wrong
+        if stage == "brief":
+            updated = call(workspace, "save", {"task": task, "brief": BRIEF})
+            assert updated["next_command"] == first
+            collect = call(workspace, "status", {"task": task, "stage": "collect", "view": "summary"})
+            assert collect["next_command"] == first
     missing = call(workspace, "save", {"task": task, "draft": {"path": "report.md", "main": True}},
                    "--enforce-draft", expected_exit=1)
     assert "draft.host_task" in missing["error"] and "{path, content, main, host_task}" in missing["error"]
@@ -583,10 +606,15 @@ def bound_delivery_and_batches(workspace):
                         "supporting_sources": ["S1"]}], "draft": draft}
     call(workspace, "save", {k: v for k, v in data.items() if k != "draft"})
     draft_stage = call(workspace, "status", {"task": task, "stage": "draft", "view": "summary"})
-    assert draft_stage["next_command"] == first
+    assert draft_stage["next_command"] == first + " --enforce-draft"
     denied = call(workspace, "save", {k: v for k, v in data.items() if k != "task"},
                   "--task", task, "--stdin-fields", "--enforce-draft", expected_exit=1)
     assert denied["saved"] and denied["preflight"]["blocked"] and not denied["ok"]
+    assert denied["next_command"] == draft_stage["next_command"]
+    invalid = call(workspace, "check-draft", None, "--task", task, "--enforce", expected_exit=1)
+    assert invalid["next_command"] == draft_stage["next_command"]
+    revise = call(workspace, "status", {"task": task, "stage": "revise", "view": "summary"})
+    assert revise["next_command"] == draft_stage["next_command"]
     draft["content"] = "The source reports twelve shipments.\n\nRevenue is unknown.\n"
     saved = call(workspace, "save", {"task": task, "draft": draft}, "--request", "-", "--enforce-draft")
     assert saved["ok"] and saved["preflight"]["ok"] and not saved["preflight"]["blocked"], saved
@@ -655,6 +683,8 @@ def bound_delivery_and_batches(workspace):
     sealed = call(workspace, "finish", {"task": task, "message": "Sent the report.\nRead the limits."})
     assert sealed["completed"] and "check_delivery.py" in sealed["next_command"]
     assert "report.md" in sealed["next_command"] and sealed["delivery_handoff"] == "verbatim"
+    assert "--require-complete" in sealed["next_command"]
+    print("PASS next_command: deep brief, collect, draft, revise, review, finish and final check")
     detailed = call(workspace, "finish", {"task": task, "message": sealed["message"]}, "--details")
     assert len(detailed["delivery_check"]["review_completion"]["selected_attempts"]) == 6
     approved = sealed["delivery_message"]

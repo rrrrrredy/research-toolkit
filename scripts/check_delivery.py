@@ -5,8 +5,10 @@ from __future__ import annotations
 import sys
 
 if __name__ == "__main__" and sys.version_info < (3, 10):
-    raise SystemExit(f"Python {sys.version.split()[0]} detected. Research Toolkit requires Python 3.10+. "
-                     "Run with a newer interpreter such as /usr/local/bin/python3.")
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from python_guard import version_error
+    raise SystemExit(version_error())
 
 import argparse
 import csv
@@ -1072,6 +1074,10 @@ def main() -> int:
     )
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif result["ok"] and not args.require_complete and not result["terminal_state"]:
+        print("PASS: mechanical draft checks only. Task is NOT final/complete "
+              f"(stage={result['stage']}, status={result['status']}). "
+              "Run with --require-complete after finish returns completed=true.")
     elif result["ok"]:
         label = "current task is final/complete and delivery checks pass" if args.require_complete else (
             f"legacy v{args.contract_version} record checks, not current-contract acceptance" if result["delivery_contract_version"] < 3 else "mechanical delivery checks")

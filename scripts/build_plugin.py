@@ -4,8 +4,10 @@ from __future__ import annotations
 import sys
 
 if __name__ == "__main__" and sys.version_info < (3, 10):
-    raise SystemExit(f"Python {sys.version.split()[0]} detected. Research Toolkit requires Python 3.10+. "
-                     "Run with a newer interpreter such as /usr/local/bin/python3.")
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from python_guard import version_error
+    raise SystemExit(version_error())
 
 import argparse
 import hashlib
@@ -22,7 +24,7 @@ RUNTIME = ["task_storage.py", "research_guidance.py", "check_delivery.py", "chec
 RUNTIME += ["material_calculation.py", "calc_ledger.py", "review_opinion.py", "cli_spec.py"]
 RUNTIME += ["research_routes.py", "standard_review.py", "reasoning_guard.py", "review_concurrency.py"]
 RUNTIME += ["draft_prose.py", "anchor_diagnostics.py", "verify_draft.py", "section_graph.py", "review_layers.py"]
-RUNTIME += ["task_snapshot.py", "delivery_overlay.py"]
+RUNTIME += ["task_snapshot.py", "delivery_overlay.py", "python_guard.py"]
 RUNTIME += ["review_plan.py", "review_assignment.py", "review_validation.py", "review_execution.py",
             "legacy_contract_v1.py"]
 MANIFEST = ".generated-files.json"

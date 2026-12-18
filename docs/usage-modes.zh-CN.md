@@ -56,7 +56,7 @@ $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 
 ### 减少 CLI 往返
 
-准备好执行相应动作后，在工具包目录运行 `next_command`。首次建议的存稿命令需要 `draft.path`、`draft.content`、`draft.main=true` 和真实主笔的 `draft.host_task`。仅保存记录时去掉 `--enforce-draft`。带 `--stdin-fields` 时，从标准输入传入只含剩余字段的 JSON 对象，勿重复命令已有参数。带 `--request -` 时传完整请求，含 `task`。不要同时传 `--request` 和 `--task`。
+准备好执行相应动作后，在工具包目录运行 `next_command`。深度研究登记需求、提纲、来源、主张和要求时用普通 `save`。写稿、修订或常规档需求就绪时，用 `save --enforce-draft`，填写 `draft.path`、`draft.content`、`draft.main=true` 和真实主笔的 `draft.host_task`。带 `--stdin-fields` 时，从标准输入传入只含剩余字段的 JSON 对象，勿重复命令已有参数。带 `--request -` 时传完整请求，含 `task`。不要同时传 `--request` 和 `--task`。
 
 用 `save --check-draft` 同次保存并观察预检结果，用 `save --enforce-draft` 强制预检，JSON 对应 `check_draft` 和 `enforce_draft`。若预检拦截且 `saved: true`，稿件已保存，可直接修正。即使通过也要读取覆盖计数。Tier B 的 `arithmetic_coverage_zero` 提醒审阅者独立核实算式和表格。
 
@@ -271,7 +271,7 @@ CLI 和 Python 操作复用已有的操作系统任务锁。同一任务的写�
 
 需求请求的格式为 `{"task":"comparison","language":"zh","brief":{"question":"...","audience":"...","scope":"...","output":"...","depth":"...","evidence_standard":"..."}}`。评审参数包括 `task`、任务内相对路径 `evidence_paths`，以及可选的 `artifact`（默认 `final.md`）和 `purpose`。也可通过标准输入提供 JSON。
 
-`finish` 返回 `completed: true` 时退出 0，返回 `completed: false` 时退出 1。当前报告通过独立最终复查后，将成稿与交付说明传给 `finish`，随后交付完整报告。成功准备独立任务的 `review` 退出 0。首次交付复用 `finish.delivery_check`，事后可用 `python3 scripts/check_delivery.py <task-directory> --require-complete --json` 只读复核。[交付契约](delivery-verification.zh-CN.md)。
+`finish` 返回 `completed: true` 时退出 0，返回 `completed: false` 时退出 1。当前报告通过独立最终复查后，将成稿与交付说明传给 `finish`。成功准备独立任务的 `review` 退出 0。确认 `completed: true` 后用 `python3 scripts/check_delivery.py <task-directory> --require-complete --json` 终验，再原样转发封存消息。阶段稿通过机械检查仍可能未完成。[交付契约](delivery-verification.zh-CN.md)。
 
 <a id="复用任务文件并保存自评材料"></a>
 

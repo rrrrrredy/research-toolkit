@@ -4,8 +4,10 @@ from __future__ import annotations
 import sys
 
 if __name__ == "__main__" and sys.version_info < (3, 10):
-    raise SystemExit(f"Python {sys.version.split()[0]} detected. Research Toolkit requires Python 3.10+. "
-                     "Run with a newer interpreter such as /usr/local/bin/python3.")
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from python_guard import version_error
+    raise SystemExit(version_error())
 
 import argparse
 import json
@@ -245,6 +247,15 @@ def save_records(workspace: Path, task: str, sources=None, claims=None, requirem
     root = task_root(workspace, task)
     inspect = check_draft or enforce_draft
     if inspect:
+        if enforce_draft and not (isinstance(draft, dict) and draft.get("main")):
+            state = load(root, "state/progress.json")
+            implicit_main = (state.get("route") == "standard" and isinstance(draft, dict)
+                             and draft.get("path") == "final.md" and "main" not in draft)
+            if not implicit_main and not state.get("current_artifact") and state.get("stage") in {"brief", "collect"}:
+                command = _command("python3", "scripts/research_workflow.py", "save", "--workspace",
+                                   str(workspace), "--task", task, "--stdin-fields")
+                raise ValueError(f"No main manuscript in {state['stage']}. "
+                                 f"Save the brief, outline or records without --enforce-draft. Run {command}")
         if not isinstance(draft, dict) or not nonempty(draft.get("path")):
             raise ValueError("save with draft checks requires draft.path and a manuscript. "
                              "Use draft: {path, content, main, host_task}.")
@@ -818,6 +829,11 @@ def next_command(action, request, workspace, result):
         args = [] if opinion else ["--artifact", artifact]
         return _command("python3", "scripts/check_delivery.py", str(root), "--require-complete", *args)
     name, options = "save", ["--stdin-fields"]
+    stage = state.get("stage")
+    manuscript = state.get("current_artifact")
+    # Compact status carries missing_fields instead of the full brief.
+    ready_to_write = stage == "draft" or (
+        state.get("route") == "standard" and not result.get("missing_fields", brief_missing(state)))
     if opinion and action in {"start", "status"}:
         name, options = "review", ["--stdin-fields"]
     elif action == "review" and result.get("delivery_ready"):
@@ -828,14 +844,15 @@ def next_command(action, request, workspace, result):
           or action == "status" and state.get("stage") == "review"):
         name, options = "review", ["--artifact", artifact, "--stdin-fields"]
     elif (result.get("action_required") == "revise"
-          or (action == "save" and state.get("current_artifact") and not state["current_artifact"].get("owner"))
-          or (action in {"save", "check-draft"} and result.get("ok") is False)
-          or (not state.get("current_artifact") and not opinion
-              and (action == "start" or state.get("stage") == "draft" and action in {"status", "save"}))):
+          or (action == "save" and manuscript and not manuscript.get("owner"))
+          or (action == "check-draft" and result.get("ok") is False)
+          or (action == "save" and result.get("preflight", {}).get("ok") is False)
+          or (action in {"start", "status", "save"} and not opinion
+              and ((stage == "revise" and not request.get("draft")) or (ready_to_write and not manuscript)))):
         name, options = "save", ["--stdin-fields", "--enforce-draft"]
     elif action in ("finish", "review"):
         name, options = "status", ["--view", "summary"]
-    elif state.get("current_artifact") or action == "check-draft":
+    elif manuscript or action == "check-draft":
         name, options = "check-draft", ["--artifact", artifact, "--enforce"]
     return _command("python3", "scripts/research_workflow.py", name, "--workspace", str(workspace),
                     "--task", task, *options)

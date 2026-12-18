@@ -1371,7 +1371,11 @@ class RoutedWorkflowTests(unittest.TestCase):
                 workflow.review(workspace, "revision", ["private.md"])
             with self.assertRaisesRegex(ValueError, "audit"):
                 workflow.review(workspace, "revision", [], audit=True)
+            def suggested(action, result):
+                return workflow.next_command(action, {"task": "revision"}, workspace, result)
+
             first = workflow.review(workspace, "revision", [], include_assignment=True)
+            self.assertIn("review --workspace", suggested("review", first))
             request = expand_assignment(first, first["assignments"][0])
             inline = workflow.review(workspace, "revision", [])["assignments"][0]["inline_targets"]
             self.assertEqual(inline["original.md"].encode("utf-8"), original)
@@ -1382,7 +1386,10 @@ class RoutedWorkflowTests(unittest.TestCase):
             self.assertNotIn("余量", request["instructions"])
             result = import_standard(workspace, "revision", first, standard_response(request, verdict="issues_found"))
             self.assertEqual(result["verdict"], "issues_found")
-            self.assertFalse(workflow.finish(workspace, "revision", "Delivery")["completed"])
+            self.assertTrue(suggested("review", result).endswith("--stdin-fields --enforce-draft"))
+            rejected = workflow.finish(workspace, "revision", "Delivery")
+            self.assertFalse(rejected["completed"])
+            self.assertIn("status --workspace", suggested("finish", rejected))
             fixed = report.replace("Any addition exceeds the cap.", "Additions up to 2,000 remain within the cap.")
             self.assertTrue(workflow.save_records(workspace, "revision", draft={**draft, "content": fixed})["ok"])
             second = workflow.review(workspace, "revision", [], include_assignment=True)
@@ -1398,7 +1405,11 @@ class RoutedWorkflowTests(unittest.TestCase):
                                            host_task="second-independent")["delivery_ready"])
             self.assertTrue(import_standard(workspace, "revision", second, valid,
                                            host_task="second-independent")["delivery_ready"])
-            self.assertTrue(workflow.finish(workspace, "revision", "See the corrected decision memo.")["completed"])
+            ready = workflow.review(workspace, "revision", [])
+            self.assertIn("finish --workspace", suggested("review", ready))
+            finished = workflow.finish(workspace, "revision", "See the corrected decision memo.")
+            self.assertTrue(finished["completed"])
+            self.assertIn("--require-complete", suggested("finish", finished))
             (root / "final.md").write_text(fixed + "Late writer edit.", encoding="utf-8")
             self.assertEqual(workflow.status(workspace, "revision")["progress"]["status"], "stale")
             # A stale receipt must not replace earlier blockers in either compact view.

@@ -2,6 +2,12 @@
 
 Releases are grouped by tag. A -dev heading describes unpublished work.
 
+## v4.6.1 — 2026-12-18
+
+- Apply English scale words and abbreviations on both sides of inline equations in `p2-v6`. Keep earlier rules available for replay.
+- Guide record collection separately from manuscript checks. Register claims, verify PDF pages and clauses, and confirm completion before forwarding the sealed message.
+- Show a verified Python 3.10+ interpreter when available and warn when only draft checks pass. [Release notes](docs/releases/v4.6.1.md)
+
 ## v4.6.0 — 2026-12-17
 
 - Explain the Python 3.10 minimum at CLI startup and preserve symlink handling in task snapshots.

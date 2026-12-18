@@ -56,7 +56,7 @@ The table describes the nine actions of the [shared CLI](#skill-only-and-cli-fal
 
 ### Fewer CLI calls
 
-Follow `next_command` from the toolkit directory when ready for that action. The first suggested save expects a manuscript with `draft.path`, `draft.content`, `draft.main=true` and the actual writer’s `draft.host_task`. For records alone omit `--enforce-draft`. With `--stdin-fields`, supply the remaining fields in one JSON object on stdin, omitting arguments already present in the command. With `--request -`, supply the whole request including `task` on stdin. A file request and `--task` are mutually exclusive.
+Follow `next_command` from the toolkit directory when ready for that action. In deep research, save the brief, outline, sources, claims and requirements without `--enforce-draft`. At draft or revision time, or once a standard brief is ready, use `save --enforce-draft` with `draft.path`, `draft.content`, `draft.main=true` and the actual writer’s `draft.host_task`. With `--stdin-fields`, supply the remaining fields in one JSON object on stdin, omitting arguments already present in the command. With `--request -`, supply the whole request including `task` on stdin. A file request and `--task` are mutually exclusive.
 
 Use `save --check-draft` to observe or `save --enforce-draft` to enforce the preflight in the same call. JSON accepts `check_draft` or `enforce_draft`. On rejection, `saved: true` means the draft remains available for correction. Read the coverage counts even on a clean result. A Tier B `arithmetic_coverage_zero` calls for independent verification.
 
@@ -269,7 +269,7 @@ Pass a JSON object via `--request FILE`, or use `--request -` or default stdin. 
 
 A brief request is `{"task":"comparison","language":"en","brief":{"question":"...","audience":"...","scope":"...","output":"...","depth":"...","evidence_standard":"..."}}`. Review arguments include `task`, task-relative `evidence_paths`, optional `artifact` (default `final.md`) and `purpose`. `check-draft` takes `task` and optional `artifact`, needs no delivery message and exits 1 on a failed check. JSON may also be supplied through stdin.
 
-`finish` exits 0 for `completed: true` and 1 for `completed: false`. After the current report passes independent final checking, call `finish` with the artifact and delivery message and deliver the complete report. A successful `review` preparation exits 0. Reuse `finish.delivery_check` on first delivery. To check retained completion later, run `python3 scripts/check_delivery.py <task-directory> --require-complete --json`. [Delivery contract](delivery-verification.md).
+`finish` exits 0 for `completed: true` and 1 for `completed: false`. After the current report passes independent final checking, call `finish` with the artifact and delivery message. A successful `review` preparation exits 0. Confirm `completed: true` and run `python3 scripts/check_delivery.py <task-directory> --require-complete --json` before forwarding the sealed message verbatim. A draft can pass mechanical checks without reaching final status. [Delivery contract](delivery-verification.md).
 
 <a id="reuse-task-files-and-retain-a-self-review-packet"></a>
 
