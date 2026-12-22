@@ -35,7 +35,7 @@ class SnapshotTests(unittest.TestCase):
         offline()
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.workspace = Path(tmp.name).resolve()
+        self.workspace = storage.file_io_path(tmp.name)
         self.root = self.workspace / "case"
         self.root.mkdir()
 

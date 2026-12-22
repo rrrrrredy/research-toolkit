@@ -89,7 +89,7 @@ class DeliveryContractTests(unittest.TestCase):
         self.assertTrue(checked["length_checks"][0]["bounds_met"])
         partial = workspace / "partial"
         partial.mkdir()
-        for name in ("check_delivery.py", "check_review_completion.py"):
+        for name in ("check_delivery.py", "check_review_completion.py", "service_policy.py"):
             shutil.copyfile(REPO / "scripts" / name, partial / name)
         for folder, expected in ((REPO / "scripts", 0), (partial, 1)):
             run = subprocess.run([sys.executable, "-I", "-B", str(folder / "check_delivery.py"), str(root),

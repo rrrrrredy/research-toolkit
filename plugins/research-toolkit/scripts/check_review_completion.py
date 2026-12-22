@@ -10,6 +10,8 @@ if __name__ == "__main__" and sys.version_info < (3, 10):
     raise SystemExit(version_error())
 
 if __name__ == "__main__":
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     from service_policy import guard_cli
     guard_cli()
 

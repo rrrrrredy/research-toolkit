@@ -235,6 +235,7 @@ class NoRedirect(http.HTTPRedirectHandler):
 
 def exchange_chat(config, body):
     check_host()
+    check_reviewer(config)
     check_target(body.get("model"))
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     key = os.environ.get(config.get("api_key_env", "RESEARCH_TOOLKIT_REVIEW_API_KEY"))

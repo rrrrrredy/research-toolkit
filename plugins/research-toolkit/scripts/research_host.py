@@ -55,6 +55,7 @@ class ResearchHost:
     def __init__(self, workspace, task, language="en", *, host=None, executable=None, max_active=2):
         if type(max_active) is not int or max_active < 1:
             raise ValueError("max_active: select at least one active native turn.")
+        check_host(host, executable)
         self.workspace, self.task, self.language = Path(workspace).resolve(), task, language
         self.root = task_root(self.workspace, task)
         self.prefix = "logs/host/" + uuid.uuid4().hex
@@ -895,7 +896,10 @@ def main():
     args = parser.parse_args()
     check_host(args.host, args.executable)
     if backend_configured():
-        load_review_config()
+        try:
+            load_review_config()
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
     if args.max_active < 1:
         parser.error("--max-active must be at least 1")
     if args.request is None and not args.complete:

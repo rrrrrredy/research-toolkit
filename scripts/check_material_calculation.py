@@ -231,7 +231,7 @@ class Calculations(unittest.TestCase):
         from concurrent.futures import ThreadPoolExecutor
         from threading import Barrier
         packet = {"sources": {"a.csv": "v\n10\n20\n30\n"}}
-        (self.root / "a.csv").write_text(packet["sources"]["a.csv"], encoding="utf-8")
+        (self.root / "a.csv").write_bytes(packet["sources"]["a.csv"].encode("utf-8"))
         barrier = Barrier(4)
 
         def worker(number):

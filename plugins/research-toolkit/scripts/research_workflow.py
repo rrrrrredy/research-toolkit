@@ -62,6 +62,9 @@ CURRENT_REVIEW_CONTRACT = 3
 def task_operation(function):
     @wraps(function)
     def locked(workspace, task, *args, **kwargs):
+        check_host()
+        if function.__name__ == "start" and backend_configured():
+            load_review_config()
         root = task_root(workspace, task, create=function.__name__ == "start")
         with task_lock(root, read_only=function.__name__ == "check_draft"):
             return function(workspace, task, *args, **kwargs)
@@ -501,7 +504,6 @@ def review(workspace: Path, task: str, evidence_paths: list[str], artifact=None,
            runner=run_reviewer, budget=None, host_results=None) -> dict:
     """Prepare or receive independent agent tool work using the existing review interface."""
     import host_review
-    root = task_root(workspace, task)
     if type(include_assignment) is not bool:
         raise ValueError("include_assignment must be true or false.")
     if reviewer == "self" or self_review is not None:
@@ -512,6 +514,7 @@ def review(workspace: Path, task: str, evidence_paths: list[str], artifact=None,
     native = config is None and not backend_configured() and reviewer != "external"
     if not native:
         trusted = validate_review_config(config) if config is not None else load_review_config()
+    root = task_root(workspace, task)
     with task_lock(root):
         progress = load(root, "state/progress.json")
         if artifact is None:
@@ -729,6 +732,13 @@ def _prepare_delivery(root, progress, artifact, message):
     measured = {row["requirement_id"]: row for row in length_checks if measure and row["bounds_met"]
                 and row["status"] in {"pending", "open", "in_progress"}}
     terminal = {**progress, "stage": "final", "status": "complete", "next_action": "Delivered.", "open_issues": []}
+    sealed = progress.get("stage") == "final" and progress.get("status") == "complete"
+    newline = os.linesep
+    if sealed:
+        # Reproduce the original JSON serialization across operating systems.
+        # Publication still requires byte equality for every sealed file.
+        with safe_path(root, "state/progress.json").open("rb") as stream:
+            newline = "\r\n" if stream.readline().endswith(b"\r\n") else "\n"
     with overlay_context(root, {}) as view:
         if measured:
             requirements, errors = inspect_jsonl(safe_path(root, requirement_name), "Requirement")
@@ -760,7 +770,7 @@ def _prepare_delivery(root, progress, artifact, message):
                     summary["basis"] = "Content reviews with evidenced no-change decisions; original verdicts retained."
                     view.stage("logs/review.jsonl", _appended_review(root, summary).encode("utf-8"))
 
-        view.stage("state/progress.json", json_bytes(terminal))
+        view.stage("state/progress.json", json_bytes(terminal, newline))
         view.stage("delivery_message.md", text_bytes(message))
         receipt = {"schema_version": 1, "status": "pass", "scope": "global_final_delivery",
                    **({"length_checks": length_checks} if length_checks else {}),
@@ -769,7 +779,7 @@ def _prepare_delivery(root, progress, artifact, message):
                    "reviewer": plan.get("reviewer", "independent"),
                    "review_strength": plan.get("review_strength", "independent"),
                    "artifacts": {p: sha256_file(safe_path(root, p)) for p in required}}
-        view.stage("state/final_delivery.json", json_bytes(receipt))
+        view.stage("state/final_delivery.json", json_bytes(receipt, newline))
         result = evaluate_delivery(root, artifact=artifact)
         if not result["ok"]:
             return {"completed": False, "delivery_check": result}, None
@@ -786,7 +796,7 @@ def _prepare_delivery(root, progress, artifact, message):
     if checked_review_files(root, progress, artifact) != reviewed_files:
         return {"completed": False, "error": "Reviewed files changed during delivery verification."}, None
     targets = {name: delivery_target(root, name) for name in pending}
-    if progress.get("stage") == "final" and progress.get("status") == "complete":
+    if sealed:
         if not all(path.is_file() and path.read_bytes() == pending[name] for name, path in targets.items()):
             return {"completed": False, "error": "The sealed delivery differs from the requested candidate."}, None
         pending = None

@@ -33,8 +33,8 @@ def text_bytes(text):
     return text.replace("\n", os.linesep).encode("utf-8")
 
 
-def json_bytes(value):
-    return text_bytes(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
+def json_bytes(value, newline=os.linesep):
+    return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").replace("\n", newline).encode("utf-8")
 
 
 class OverlayView(TaskSnapshot):

@@ -506,6 +506,9 @@ class GuardTests(unittest.TestCase):
 
         bad = "http://127.0.0.1:1"
         proxies = {k: bad for k in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")}
+        if os.name == "nt":
+            # urllib initializes the Windows certificate store even for the HTTP test.
+            proxies["SystemRoot"] = os.environ["SystemRoot"]
         with HTTPServer(("127.0.0.1", 0), Handler) as server, patch.dict(os.environ, proxies, clear=True):
             thread = Thread(target=server.serve_forever, daemon=True)
             thread.start()

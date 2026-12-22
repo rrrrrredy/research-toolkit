@@ -58,7 +58,8 @@ def copy_reference(workspace, task, message, artifact):
     candidate_parent = str(file_io_path(workspace))
     with tempfile.TemporaryDirectory(prefix="research-delivery-", dir=candidate_parent) as tmp, ExitStack() as locks:
         candidate = Path(tmp)/"task"
-        shutil.copytree(root, candidate, symlinks=True)
+        # The reference copy acquires its own lock. Windows prohibits copying the held byte.
+        shutil.copytree(root, candidate, symlinks=True, ignore=shutil.ignore_patterns(".research-toolkit.lock"))
         # The copy has different inodes. Validate it under its own independent lock.
         locks.enter_context(task_lock(candidate))
         requirement_name = "state/requirements.jsonl"
@@ -245,7 +246,7 @@ class EquivalenceTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.work = Path(temp.name).resolve()
+        self.work = file_io_path(temp.name)
 
     def clone(self, case, label):
         return shutil.copytree(self.base / case, self.work / label / "case")

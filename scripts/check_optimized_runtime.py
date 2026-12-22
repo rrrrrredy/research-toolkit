@@ -58,8 +58,10 @@ def exercise(workspace, optimized):
             if result.stdout.decode("utf-8").replace("\r\n", "\n") != expected_text:
                 raise AssertionError((action, options, "unexpected CLI JSON formatting"))
         # Canonical JSON comparison also distinguishes bool/int and absent/null.
-        normalized = json.dumps(value, sort_keys=True, ensure_ascii=False).replace(
-            json.dumps(str(workspace))[1:-1], "$WORKSPACE")
+        normalized = json.dumps(value, sort_keys=True, ensure_ascii=False)
+        # FileNotFoundError embeds repr(path), escaping Windows separators twice.
+        for prefix in (repr(str(workspace))[1:-1], str(workspace)):
+            normalized = normalized.replace(json.dumps(prefix)[1:-1], "$WORKSPACE")
         rows.append((action, result.returncode, normalized))
         return value
 

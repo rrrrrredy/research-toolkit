@@ -65,7 +65,10 @@ def materialize(root, files):
 
 
 def snapshot(root):
-    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    # A Windows writer holds a byte-range lock even on the empty lock file.
+    # Keep its presence and contents in the comparison without reading the locked byte.
+    return {p.relative_to(root).as_posix(): (b"" if p.stat().st_size == 0 else p.read_bytes())
+            for p in root.rglob("*") if p.is_file()}
 
 
 def inspect_saved(root, files, key):

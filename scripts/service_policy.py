@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 import sys
 from urllib.parse import urlsplit
 
@@ -46,12 +47,23 @@ def check_command(argv):
     executable = re.sub(r"\.(exe|cmd|bat|ps1)$", "", executable)
     if executable in {"claude", "claude-code", "anthropic"}:
         raise UnsupportedService()
+    if executable in {"sh", "bash", "zsh", "cmd", "powershell", "pwsh"} and len(argv) >= 3:
+        if argv[1].casefold() in {"-c", "-lc", "/c", "-command"}:
+            # Only a literal command at the start of the shell invocation, never its input.
+            try:
+                command = shlex.split(argv[2], posix=executable in {"sh", "bash", "zsh"})
+            except ValueError:
+                return  # Not a literal argv. Do not try to interpret shell syntax.
+            if command:
+                command[0] = command[0].strip('"')
+                check_command(command[1:] if command[0] in {"exec", "&"} else command)
+            return
     if executable in {"node", "npx", "npm", "bun", "bunx", "pnpm", "yarn", "env"}:
         for arg in argv[1:]:
             path = arg.replace("\\", "/").casefold()
             if re.search(r"(?:^|/)@anthropic-ai/claude-code(?:$|@|/)", path):
                 raise UnsupportedService()
-        if executable == "env":
+        if executable in {"env", "npx", "bunx"}:
             for i, arg in enumerate(argv[1:], 1):
                 if not arg.startswith("-") and "=" not in arg:
                     check_command(argv[i:])

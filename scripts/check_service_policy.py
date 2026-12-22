@@ -65,6 +65,7 @@ def main():
                       dict(base_url="https://platform.claude.com/v1"), dict(base_url="https://claude.ai"),
                       dict(backend="claude"), dict(format="claude-json"),
                       dict(backend="command", command=[str(command), "-p"]),
+                      dict(backend="command", command=["bash", "-lc", "exec claude -p"]),
                       dict(backend="command", command=["npx", "@anthropic-ai/claude-code", "-p"])):
             path.write_text(json.dumps({"reviewers": [dict(entry, id="valid")],
                                         "auditor": dict(entry, id="audit", **extra)}), encoding="utf-8")

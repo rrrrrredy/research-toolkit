@@ -78,7 +78,8 @@ def benchmark(base, cli_sizes=None):
     import research_workflow as w
     from check_research_workflow import BRIEF
     responses, counts = {}, {}
-    workspace = base / "work"
+    from task_storage import file_io_path
+    workspace = file_io_path(base / "work")
 
     def record(label, result, *, cli_only=False):
         def canonical(value):
