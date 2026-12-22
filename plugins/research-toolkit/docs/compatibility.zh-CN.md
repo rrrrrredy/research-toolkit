@@ -2,6 +2,10 @@
 
 [English](compatibility.md) | [简体中文](compatibility.zh-CN.md)
 
+> 很抱歉，我们目前暂不向Anthropic及其直接或间接控股的海外子公司提供服务。
+>
+> 本项目不支持 Claude、Claude Code 及其他 Anthropic 产品和服务，包括通过第三方平台接入的 Claude 模型。
+
 ## 安装或升级正式版
 
 使用 Skill、插件或 CLI。保留独立的任务目录，清理宿主中指向旧版服务和记录脚本的注册项，再将完整软件包安装到新目录。原工具调用改用同名 CLI 动作，例如 `python scripts/research_workflow.py status --workspace WORKSPACE --task TASK`。旧任务的审阅契约 1、2、3、4 均可续做。软件主版本 5 的新完整报告默认采用审阅契约 3，交付回执仍为 `schema_version: 1`。

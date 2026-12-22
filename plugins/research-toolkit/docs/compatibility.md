@@ -2,6 +2,10 @@
 
 [English](compatibility.md) | [简体中文](compatibility.zh-CN.md)
 
+> We regret to inform you that we do not currently provide services to Anthropic or any overseas subsidiary in which Anthropic directly or indirectly holds a controlling interest.
+>
+> This project does not support Claude, Claude Code, or any other Anthropic products or services, including Claude models accessed through third-party platforms.
+
 ## Install or upgrade a release
 
 Choose Skill, Plugin or CLI. Keep the task workspace separate. Remove host registrations for the old local server and recording scripts, then install the complete package in a fresh directory. Call the corresponding CLI action, for example `python scripts/research_workflow.py status --workspace WORKSPACE --task TASK`. Saved review contracts 1, 2, 3 and 4 can continue. Version 5 uses review contract 3 by default for new full reports and retains delivery receipt `schema_version: 1`.
