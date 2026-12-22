@@ -125,7 +125,9 @@ def copy_reference(workspace, task, message, artifact):
         if load(root, "state/progress.json") != progress:
             return {"completed": False, "error": "Task state changed during delivery verification."}
         if receipt["artifacts"]["logs/review.jsonl"] != review_log_hash:
-            save_text(root, "logs/review.jsonl", safe_path(candidate, "logs/review.jsonl").read_text(encoding="utf-8"))
+            # Transfer the candidate log verbatim, including any pre-existing CRLF lines.
+            log = safe_path(candidate, "logs/review.jsonl").read_bytes().decode("utf-8")
+            save_text(root, "logs/review.jsonl", log, newline="")
         if measured_requirements is not None:
             save_text(root, requirement_name, measured_requirements)
         # A replay of an already sealed delivery must not replace the original files.
@@ -307,7 +309,10 @@ class EquivalenceTests(unittest.TestCase):
                 self.assertEqual(stamps(root), original_stamps)
                 self.assertFalse(evaluate_delivery(root, require_complete=True)["ok"])
             # Only the absolute workspace prefix differs across the two independent copies.
-            results.append((json.dumps(result, ensure_ascii=False, sort_keys=True).replace(json.dumps(str(root))[1:-1], "$TASK"), final))
+            rendered = json.dumps(result, ensure_ascii=False, sort_keys=True)
+            for prefix in (repr(str(root))[1:-1], str(root)):
+                rendered = rendered.replace(json.dumps(prefix)[1:-1], "$TASK")
+            results.append((rendered, final))
         self.assertEqual(results[0], results[1])
         print(f"Equivalent {case}: completed={succeed}, {len(results[0][1])} files compared")
         return json.loads(results[0][0]), results[0][1]
