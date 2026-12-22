@@ -18,7 +18,9 @@ import time
 import uuid
 from urllib.parse import unquote
 
-from agent_session import native_id, open_session
+from agent_session import HOSTS, native_id, open_session
+from service_policy import UnsupportedService, check_host
+from review_runner import backend_configured, load_review_config
 from codex_session import CodexRequestError
 import host_review
 import research_workflow as workflow
@@ -872,6 +874,7 @@ class ResearchHost:
 
 
 def main():
+    sys.stderr.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", type=Path, required=True)
     parser.add_argument("--task", required=True)
@@ -879,10 +882,20 @@ def main():
     parser.add_argument("--complete", action="store_true", help="Review the registered draft and deliver it after verification")
     parser.add_argument("--max-active", type=int, default=2, help="Maximum simultaneous native work and review turns (default 2)")
     parser.add_argument("--language", default="en")
-    parser.add_argument("--host", choices=("claude", "opencode", "codex"),
+    def host_argument(value):
+        try:
+            check_host(value)
+        except UnsupportedService as exc:
+            raise argparse.ArgumentTypeError(str(exc)) from None
+        return value
+
+    parser.add_argument("--host", choices=HOSTS, type=host_argument,
                         help="Current agent tool; otherwise use RESEARCH_TOOLKIT_HOST, agent tool context or a sole installed CLI")
     parser.add_argument("--executable", help="Agent tool executable when it is not available on PATH")
     args = parser.parse_args()
+    check_host(args.host, args.executable)
+    if backend_configured():
+        load_review_config()
     if args.max_active < 1:
         parser.error("--max-active must be at least 1")
     if args.request is None and not args.complete:
@@ -928,4 +941,7 @@ def main():
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except UnsupportedService as exc:
+        raise SystemExit(str(exc)) from None

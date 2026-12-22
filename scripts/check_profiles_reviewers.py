@@ -12,7 +12,6 @@ import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import research_workflow as w
@@ -368,16 +367,16 @@ class BackendTests(unittest.TestCase):
         if "PATH" in host:
             self.assertEqual(inherited["PATH"], host["PATH"])
 
-    def test_claude_adapter_uses_fresh_tool_free_session_and_keeps_response(self):
-        result = SimpleNamespace(returncode=0, stdout=json.dumps({"subtype": "success", "is_error": False,
-            "session_id": "claude-session", "result": '{"report_verdict":"needs_revision"}'}), stderr="")
-        with patch.object(r.shutil, "which", return_value="claude"), patch.object(r, "run_bounded", return_value=result) as run:
-            response = r.run_reviewer({"backend": "claude", "model": "claude-configured"}, {"report": "evidence"}, Path.cwd())
-        self.assertEqual(response["execution_id"], "claude-session")
-        argv = run.call_args.args[0]
-        self.assertIn("--no-session-persistence", argv)
-        self.assertEqual(argv[argv.index("--tools")+1], "")
-        self.assertNotIn("--continue", argv)
+    def test_unsupported_review_never_launches_or_sends(self):
+        with patch.object(r, "run_bounded") as run, patch.object(r, "exchange_chat") as send:
+            for config in (dict(backend="claude", model="claude-configured"),
+                           dict(backend="command", model="other", command=["claude", "-p"]),
+                           dict(backend="generic", model="other", base_url="https://api.anthropic.com/v1"),
+                           dict(backend="generic", model="anthropic/claude-3", base_url="https://openrouter.ai/api/v1")):
+                with self.subTest(config=config), self.assertRaisesRegex(ValueError, "Anthropic"):
+                    r.run_reviewer(config, {"report": "evidence"}, Path.cwd())
+            run.assert_not_called()
+            send.assert_not_called()
 
     def test_generic_rejects_truncated_or_anonymous_responses_and_redacts_http_errors(self):
         config = {"backend": "generic", "model": "synthetic", "base_url": "https://example.org/v1"}

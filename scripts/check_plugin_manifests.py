@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline contract for the two marketplaces and three native plugin manifests."""
+"""Offline contract for the marketplace and both plugin manifests."""
 import json
 from pathlib import Path
 import shutil
@@ -35,15 +35,14 @@ class ManifestChecks(unittest.TestCase):
         self.assertEqual(text, build.payload()[build.DISCOVERY_SKILL].decode().replace("\r\n", "\n"))
 
     def test_reject_metadata_drift_duplicate_or_escaping_source(self):
-        shared, codex, claude = versions.PLUGIN_MANIFESTS
+        shared, codex = versions.PLUGIN_MANIFESTS
         for name, location, value in (
             (shared, ("homepage",), "http://example.org"), (shared, ("repository",), "../repo"),
             (shared, ("author",), {}), (shared, ("name",), "other"),
-            (codex, ("skills",), "../skills"), (claude, ("skills",), ["./skills/"]),
-            (claude, ("description",), "drift"), (versions.CLAUDE_MARKET, ("plugins", 0, "source"), "../"),
+            (codex, ("skills",), "../skills"),
             (versions.CODEX_MARKET, ("plugins", 0, "source", "path"), "/tmp/plugin"),
             (versions.CODEX_MARKET, ("plugins", 0, "name"), "other"),
-            (versions.CODEX_MARKET, ("plugins",), []), (versions.CLAUDE_MARKET, ("plugins",), []),
+            (versions.CODEX_MARKET, ("plugins",), []),
         ):
             with self.subTest(name=name, location=location):
                 path = self.root / name
@@ -60,7 +59,8 @@ class ManifestChecks(unittest.TestCase):
     def test_reject_additional_discovery(self):
         for name in ("plugin.json", "skills/other/SKILL.md", ".cursor-plugin/marketplace.json",
                      ".antigravity-plugin/plugin.json", "gemini-extension.json",
-                     ".extra/marketplace.json", "plugins/research-toolkit/skills/alias/SKILL.md"):
+                     ".extra/marketplace.json", ".claude-plugin/marketplace.json",
+                     "plugins/research-toolkit/.claude-plugin/plugin.json", "plugins/research-toolkit/skills/alias/SKILL.md"):
             with self.subTest(name=name):
                 path = self.root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -74,11 +74,11 @@ class ManifestChecks(unittest.TestCase):
                 build.validate_manifests(self.root)
 
     def test_failed_version_replacement_rolls_back(self):
-        updates = [(name, "{}") for name in (*versions.PLUGIN_MANIFESTS, versions.CLAUDE_MARKET)]
+        updates = [(name, "{}") for name in versions.PLUGIN_MANIFESTS]
         replace = Path.replace
 
         def fail_last(source, target):
-            if target == self.root / versions.CLAUDE_MARKET:
+            if target == self.root / versions.PLUGIN_MANIFESTS[-1]:
                 raise OSError("simulated write failure")
             return replace(source, target)
 

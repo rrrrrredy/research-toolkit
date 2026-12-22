@@ -42,6 +42,7 @@ CHECKS = (
     'scripts/check_delivery_equivalence.py',
     'scripts/check_profiles_reviewers.py',
     'scripts/check_host_execution.py',
+    'scripts/check_service_policy.py',
     'scripts/check_reasoning_guard.py',
     'scripts/check_review_concurrency.py',
     'scripts/check_incremental_review.py',

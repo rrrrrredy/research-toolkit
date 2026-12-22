@@ -384,17 +384,15 @@ class GuardTests(unittest.TestCase):
             self.assertEqual(wire["audit"]["same_as_slot"], "r1")
             self.assertEqual(wire["assignment"]["analyses"]["x"]["same_as"], "report")
             self.assertEqual(wire["assignment"]["sources"], packet["sources"])
-            # Exercise the CLI adapter, including the no-tools Claude transport.
+            # Exercise the external command adapter.
             from subprocess import CompletedProcess
-            for backend, output in (("command", {"execution_id": "test", "content": "exact"}),
-                                    ("claude", {"session_id": "test", "subtype": "success", "result": "exact"})):
-                proc = CompletedProcess(["worker"], 0, json.dumps(output), "")
-                with patch.object(review_runner, "run_bounded", return_value=proc) as run:
-                    review_runner.run_reviewer(dict(backend=backend, model="offline", command=["worker"]),
-                                               job, Path.cwd(), instruction_version=2)
-                sent = json.loads(run.call_args.args[1].split("\n")[-1])
-                self.assertEqual(sent["assignment"], wire["assignment"])
-                self.assertEqual(sent["response_template"], response_template(job))
+            proc = CompletedProcess(["worker"], 0, json.dumps({"execution_id": "test", "content": "exact"}), "")
+            with patch.object(review_runner, "run_bounded", return_value=proc) as run:
+                review_runner.run_reviewer(dict(backend="command", model="offline", command=["worker"]),
+                                           job, Path.cwd(), instruction_version=2)
+            sent = json.loads(run.call_args.args[1].split("\n")[-1])
+            self.assertEqual(sent["assignment"], wire["assignment"])
+            self.assertEqual(sent["response_template"], response_template(job))
             restored = retained_wire(json.loads(json.dumps(wire, sort_keys=True)), expand=True)
             restored["assignment"] = expand_report_alias(restored["assignment"])
             self.assertEqual(restored, original)

@@ -17,7 +17,7 @@ import subprocess
 
 
 SKILL_FILES = (
-    "SKILL.md", "SKILL.zh-CN.md", "scripts/check_delivery.py", "scripts/check_review_completion.py",
+    "SKILL.md", "SKILL.zh-CN.md", "scripts/check_delivery.py", "scripts/check_review_completion.py", "scripts/service_policy.py",
     "docs/review-completion.md", "docs/review-completion.zh-CN.md",
     "docs/delivery-verification.md", "docs/delivery-verification.zh-CN.md",
 )
@@ -56,7 +56,7 @@ def compare_payload(installed: Path, payload: dict[str, bytes]) -> dict:
         files.append(item)
     return {
         "payload_matches": all(item["status"] == "match" for item in files),
-        "scope": "SKILL.md and its Chinese companion, reference Markdown, delivery/review checkers and their record guides; other files and runtime loading are not verified",
+        "scope": "SKILL.md and its Chinese companion, reference Markdown, service policy, delivery/review checkers and their record guides; other files and runtime loading are not verified",
         "files": files,
     }
 

@@ -21,7 +21,7 @@ class PackagedInterfaceChecks(unittest.TestCase):
                      "hooks", "scripts/usage_opencode.mjs", "scripts/usage_events.py", "scripts/usage_host.py",
                      "scripts/install_usage.py", "docs/usage-data.md", "docs/usage-data.zh-CN.md"):
             self.assertFalse((b.PLUGIN / name).exists(), name)
-        for name in ("plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/plugin.json"):
+        for name in ("plugin.json", ".codex-plugin/plugin.json"):
             def check_keys(data):
                 self.assertTrue({"hooks", "mcpServers"}.isdisjoint(data), name)
                 return data
@@ -266,7 +266,7 @@ class PluginEntrypointChecks(unittest.TestCase):
         result = self.command("build_plugin.py")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         version = (self.root / "VERSION").read_text().strip()
-        for name in ("plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/plugin.json"):
+        for name in ("plugin.json", ".codex-plugin/plugin.json"):
             self.assertEqual(json.loads((self.plugin / name).read_text())["version"], version)
         after = self.snapshot()
         self.assertEqual(self.command("build_plugin.py", "--check").returncode, 0)
@@ -281,7 +281,7 @@ class PluginEntrypointChecks(unittest.TestCase):
         self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
         version = (self.root / "VERSION").read_text(encoding="utf-8").strip()
         filename = f"research-toolkit-plugin-v{version}.zip"
-        files = {*b.payload(), b.MANIFEST, "README.md", "README.zh-CN.md", "plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/plugin.json"}
+        files = {*b.payload(), b.MANIFEST, "README.md", "README.zh-CN.md", "plugin.json", ".codex-plugin/plugin.json"}
         expected = ["research-toolkit/" + name for name in sorted(files)]
         outputs = []
         for i in (1, 2):

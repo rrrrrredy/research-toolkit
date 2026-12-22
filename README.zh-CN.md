@@ -2,6 +2,10 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [MIT](LICENSE)
 
+> 很抱歉，我们目前暂不向Anthropic及其直接或间接控股的海外子公司提供服务。
+>
+> 本项目不支持 Claude、Claude Code 及其他 Anthropic 产品和服务，包括通过第三方平台接入的 Claude 模型。
+
 **只有一个题目或方向，也可以从零开展研究。** AI Agent 查找一手来源、核对证据和数字，交给独立审阅者复核。读者能从报告中的关键判断追到原文，也能看清证据的边界。
 
 <a id="使用"></a>

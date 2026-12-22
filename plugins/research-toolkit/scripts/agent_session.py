@@ -10,9 +10,10 @@ import subprocess
 import time
 
 from review_process import ProcessCleanupError
+from service_policy import check_host, check_target
 
 
-HOSTS = ("claude", "opencode", "codex")
+HOSTS = ("opencode", "codex")
 PROCESS_EXIT_TIMEOUT = 5
 
 
@@ -37,21 +38,19 @@ def stop_native_process(process, job):
 
 def select_host(host=None):
     host = host or os.environ.get("RESEARCH_TOOLKIT_HOST")
+    check_host(host)
     if not host:
-        detected = [name for name, present in (
-            ("claude", os.environ.get("CLAUDECODE")),
-            ("codex", os.environ.get("CODEX_THREAD_ID"))) if present]
-        if not detected:
-            detected = [name for name in HOSTS if shutil.which(name)]
+        detected = ["codex"] if os.environ.get("CODEX_THREAD_ID") else [name for name in HOSTS if shutil.which(name)]
         if len(detected) == 1:
             host = detected[0]
     if host not in HOSTS:
-        raise ValueError("host: specify the current agent tool with --host claude, opencode or codex "
+        raise ValueError("host: specify the current agent tool with --host opencode or codex "
                          "(or RESEARCH_TOOLKIT_HOST). No agent tool is selected as a fallback.")
     return host
 
 
 def executable_for(host, executable=None):
+    check_host(host, executable)
     value = executable or shutil.which(host + ".exe") or shutil.which(host)
     if not value:
         raise OSError(f"{host}: executable not found; use the installed agent tool or --executable PATH.")
@@ -61,16 +60,9 @@ def executable_for(host, executable=None):
     if os.name == "nt" and path.suffix.lower() in {".cmd", ".bat"}:
         # Resolve common npm installations without running a shell or putting
         # prompts in command-line quoting. Other wrappers can supply the binary.
-        candidates = {
-            "claude": [(path.parent / "node_modules/@anthropic-ai/claude-code/cli.js")],
-            "opencode": [(path.parent / "node_modules/opencode-ai/bin/opencode.exe")],
-        }.get(host, [])
-        for candidate in candidates:
-            if candidate.is_file():
-                if candidate.suffix == ".js" and shutil.which("node"):
-                    return [shutil.which("node"), str(candidate)]
-                if candidate.suffix == ".exe":
-                    return [str(candidate)]
+        candidate = path.parent / "node_modules/opencode-ai/bin/opencode.exe"
+        if host == "opencode" and candidate.is_file():
+            return [str(candidate)]
         raise OSError(f"{host}: {path} is a shell wrapper; pass --executable with the native executable path.")
     return [str(path)]
 
@@ -80,6 +72,7 @@ def native_id(host, previous):
         return None
     prefix, separator, identity = previous.partition(":")
     if separator:
+        check_target(prefix)
         if prefix != host or not identity:
             raise ValueError(f"host_task {previous!r} belongs to another agent tool; resume its owner with --host {prefix}.")
         return identity
@@ -155,5 +148,5 @@ def open_session(cwd, directory, host=None, executable=None):
     host = select_host(host)
     if host == "codex":
         return CodexAgentSession(cwd, directory, executable)
-    from cli_agent_session import CLIAgentSession
-    return CLIAgentSession(cwd, directory, host, executable_for(host, executable))
+    from cli_agent_session import OpenCodeSession
+    return OpenCodeSession(cwd, directory, executable_for(host, executable))

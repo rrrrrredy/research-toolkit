@@ -4,7 +4,13 @@
 
 ## Install or upgrade a release
 
-Choose Skill, Plugin or CLI. Keep the task workspace separate. Remove host registrations for the old local server and recording scripts, then install the complete package in a fresh directory. Call the corresponding CLI action, for example `python scripts/research_workflow.py status --workspace WORKSPACE --task TASK`. Saved review contracts 1, 2, 3 and 4 can continue. Version 4 uses review contract 3 by default for new full reports and retains delivery receipt `schema_version: 1`.
+Choose Skill, Plugin or CLI. Keep the task workspace separate. Remove host registrations for the old local server and recording scripts, then install the complete package in a fresh directory. Call the corresponding CLI action, for example `python scripts/research_workflow.py status --workspace WORKSPACE --task TASK`. Saved review contracts 1, 2, 3 and 4 can continue. Version 5 uses review contract 3 by default for new full reports and retains delivery receipt `schema_version: 1`.
+
+## Upgrading to v5
+
+Install the new package in a fresh directory to avoid retaining obsolete plugin files. Only Codex and OpenCode have bundled dispatch drivers. Remove unsupported host and review settings before starting work. Check the new configuration with `python scripts/research_workflow.py check-reviewer`.
+
+Use `status` from a supported environment to inspect older tasks. Preserve the recorded owners, manuscripts and approvals. Sessions tied to a retired driver cannot resume. Use an explicit handoff where the workflow permits one, or start a new task with the original materials. The service policy does not change the [MIT license](../LICENSE).
 
 ## Current review contract
 

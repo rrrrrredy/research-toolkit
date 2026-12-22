@@ -178,7 +178,7 @@ def check_cli_transport(workspace):
     page = workspace / "packet.md"
     page.write_text("Synthetic retained page.", encoding="utf-8")
     for mode in ("success", "incomplete", "silent", "active"):
-        session = cli_agent_session.CLIAgentSession(workspace, workspace / mode, "opencode", command("opencode", mode))
+        session = cli_agent_session.OpenCodeSession(workspace, workspace / mode, command("opencode", mode))
         try:
             if mode == "silent":
                 with patch.object(cli_agent_session, "STARTUP_TIMEOUT", 2):
@@ -404,9 +404,13 @@ def check_routed_completion(workspace):
 def main():
     with tempfile.TemporaryDirectory(prefix="rtk-host-", dir=os.environ.get("IRF_TEST_TMPDIR")) as folder:
         workspace = Path(folder)
-        check_cli_transport(workspace)
-        check_codex_protocol_failure(workspace)
-        check_continuation(workspace)
+        binary = workspace / ("claude.exe" if os.name == "nt" else "claude")
+        binary.touch(mode=0o755)
+        with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test",
+                                    "PATH": folder + os.pathsep + os.environ.get("PATH", "")}):
+            check_cli_transport(workspace)
+            check_codex_protocol_failure(workspace)
+            check_continuation(workspace)
         check_completion(workspace)
         check_routed_completion(workspace)
     print("Optional host execution passed readiness, cleanup, two-slot scheduling, revision, and automatic verified delivery.")

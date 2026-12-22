@@ -4,7 +4,13 @@
 
 ## 安装或升级正式版
 
-使用 Skill、插件或 CLI。保留独立的任务目录，清理宿主中指向旧版服务和记录脚本的注册项，再将完整软件包安装到新目录。原工具调用改用同名 CLI 动作，例如 `python scripts/research_workflow.py status --workspace WORKSPACE --task TASK`。旧任务的审阅契约 1、2、3、4 均可续做。软件主版本 4 的新完整报告默认采用审阅契约 3，交付回执仍为 `schema_version: 1`。
+使用 Skill、插件或 CLI。保留独立的任务目录，清理宿主中指向旧版服务和记录脚本的注册项，再将完整软件包安装到新目录。原工具调用改用同名 CLI 动作，例如 `python scripts/research_workflow.py status --workspace WORKSPACE --task TASK`。旧任务的审阅契约 1、2、3、4 均可续做。软件主版本 5 的新完整报告默认采用审阅契约 3，交付回执仍为 `schema_version: 1`。
+
+## 升级到 v5
+
+请将完整包安装到新目录，避免沿用旧插件文件。内置派工驱动保留 Codex 与 OpenCode。开始工作前移除已停止支持的宿主和审阅配置，运行 `python scripts/research_workflow.py check-reviewer` 检查新配置。
+
+可在受支持的环境中用 `status` 查看旧任务，保留原执行者、稿件和审批记录。已移除驱动的会话无法续跑。流程允许时可显式交接，或使用原始材料新建任务。服务政策不改变 [MIT 许可证](../LICENSE)。
 
 ## 当前审阅契约
 

@@ -1,4 +1,4 @@
-"""Claude Code and OpenCode native CLI sessions behind the Agent event boundary."""
+"""OpenCode native CLI sessions behind the Agent event boundary."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -18,13 +18,14 @@ from review_process import ProcessCleanupError, WindowsJob, WINDOWS_GATE
 STARTUP_TIMEOUT = 60
 
 
-class CLIAgentSession:
+class OpenCodeSession:
+    name = "opencode"
     supports_steer = False
 
-    def __init__(self, cwd, directory, host, executable):
+    def __init__(self, cwd, directory, executable):
         self.cwd, self.directory = Path(cwd).resolve(), Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
-        self.name, self.executable = host, executable
+        self.executable = executable
         self.events, self.runs = queue.Queue(), []
         self.lock = threading.Lock()
         self.closed = False
@@ -50,13 +51,9 @@ class CLIAgentSession:
         if not paths:
             raise ValueError("Prepared research execution needs the retained reading pages for this invocation.")
         cwd = Path(workdir).resolve() if workdir else self.cwd
-        if self.name == "claude":
-            command += ["-p", "--output-format", "stream-json", "--verbose"]
-            command += ["--resume", previous] if previous else ["--session-id", str(uuid.uuid4())]
-        else:
-            command += ["run", "--format", "json", "--dir", str(cwd)]
-            if previous:
-                command += ["--session", previous]
+        command += ["run", "--format", "json", "--dir", str(cwd)]
+        if previous:
+            command += ["--session", previous]
         run = {"turn": turn, "previous": previous, "read_paths": paths, "cwd": cwd,
                "ready": queue.Queue(), "launch_lock": threading.Lock(),
                "process": None, "job": None, "stopped": False}
@@ -82,15 +79,14 @@ class CLIAgentSession:
         return identity, turn
 
     def _run(self, run, command, prompt):
-        session, failure, result = None, None, None
+        session, failure = None, None
         text_parts, final_reason = {}, None
         stderr_path = self.directory / (run["turn"] + ".stderr.txt")
         try:
             env = os.environ.copy()
             # This is a separate native session, not a nested turn of the parent.
             # Keep account/model settings, but do not inherit parent identity.
-            for key in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CODEX_THREAD_ID"):
-                env.pop(key, None)
+            env.pop("CODEX_THREAD_ID", None)
             # Keep the installed tool's tools, permissions and provider settings.
             # Research may require searches, downloads and executable calculations.
             with run["launch_lock"], stderr_path.open("w", encoding="utf-8") as stderr:
@@ -119,37 +115,28 @@ class CLIAgentSession:
                 self.record(run["turn"], "receive", raw)
                 if not isinstance(raw, dict):
                     raise ValueError("Native CLI protocol event must be a JSON object.")
-                identity = raw.get("session_id") if self.name == "claude" else raw.get("sessionID")
+                identity = raw.get("sessionID")
                 if isinstance(identity, str) and identity and not session:
                     if run["previous"] and identity != run["previous"]:
                         raise ValueError("Native CLI resumed a different session than the recorded owner.")
                     session = self.name + ":" + identity
                     run["ready"].put(session)
-                if self.name == "claude":
-                    if raw.get("type") == "result":
-                        result = raw
-                else:
-                    if raw.get("type") == "error":
-                        failure = raw.get("error") or "Native CLI reported an error."
-                    part = raw.get("part", {})
-                    if raw.get("type") == "text":
-                        text_parts[part["id"]] = part
-                    if raw.get("type") == "step_finish":
-                        final_reason = part.get("reason")
+                if raw.get("type") == "error":
+                    failure = raw.get("error") or "Native CLI reported an error."
+                part = raw.get("part", {})
+                if raw.get("type") == "text":
+                    text_parts[part["id"]] = part
+                if raw.get("type") == "step_finish":
+                    final_reason = part.get("reason")
             try:
                 code = process.wait(timeout=PROCESS_EXIT_TIMEOUT)
             except subprocess.TimeoutExpired as exc:
                 raise RuntimeError(f"{self.name}: process did not exit after closing its output; see {stderr_path}.") from exc
             self._stop(run)
-            if self.name == "claude":
-                content = result.get("result", "") if result else ""
-                completed = result and not result.get("is_error") and result.get("subtype") == "success"
-                final_reason = result.get("stop_reason") if result else None
-            else:
-                parts = list(text_parts.values())
-                last_message = parts[-1].get("messageID") if parts else None
-                content = "\n\n".join(p["text"] for p in parts if p.get("messageID") == last_message)
-                completed = final_reason == "stop"
+            parts = list(text_parts.values())
+            last_message = parts[-1].get("messageID") if parts else None
+            content = "\n\n".join(p["text"] for p in parts if p.get("messageID") == last_message)
+            completed = final_reason == "stop"
             if not session:
                 raise RuntimeError(f"{self.name}: no native session returned (exit {code}); see {stderr_path}.")
             if not failure and (code != 0 or not completed):
@@ -160,7 +147,7 @@ class CLIAgentSession:
             self.events.put({"kind": "completed", "session": session, "turn": run["turn"],
                 "status": "completed" if code == 0 and completed and not failure else "failed",
                 "finish_reason": final_reason,
-                "raw": {"exit_code": code, "error": failure, "result": result, "finish_reason": final_reason}})
+                "raw": {"exit_code": code, "error": failure, "result": None, "finish_reason": final_reason}})
         except Exception as exc:
             try:
                 self._stop(run)

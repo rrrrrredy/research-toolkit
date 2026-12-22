@@ -13,6 +13,10 @@ if __name__ == "__main__" and sys.version_info < (3, 10):
     from python_guard import version_error
     raise SystemExit(version_error())
 
+if __name__ == "__main__":
+    from service_policy import guard_cli
+    guard_cli()
+
 import argparse
 from collections import Counter, defaultdict, deque
 from difflib import SequenceMatcher

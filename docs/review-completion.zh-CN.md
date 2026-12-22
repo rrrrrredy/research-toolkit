@@ -14,7 +14,7 @@
 
 以下完整评审、审计和验收链适用于深度档与已有完整流程。
 
-Agent 工具运行 Agent，Toolkit 准备输入、保存产出并返回仍待完成的工作。Codex／Claude Code 子 Agent 使用 Agent 工具已有能力，无需另配 API。
+Agent 工具运行 Agent，Toolkit 准备输入、保存产出并返回仍待完成的工作。Codex 子 Agent 使用 Agent 工具已有能力，无需另配 API。
 
 | 任务 | 独立职责 |
 | --- | --- |

@@ -202,7 +202,7 @@ Reviews retain the full task, report and relevant source files, not just URLs. N
 
 ### Review with native agents
 
-Use the subagent capability already present in Codex, Claude Code or the chosen agent tool. `review` prepares assignments and binds the complete task, report and original evidence. Run independent review, audit and readiness assessment in stages that fit the available slots. The author and assembling agents stay outside these independent contexts. Native delegation uses the agent tool's existing access.
+Use the subagent capability already present in Codex or another supported agent tool. `review` prepares assignments and binds the complete task, report and original evidence. Run independent review, audit and readiness assessment in stages that fit the available slots. The author and assembling agents stay outside these independent contexts. Native delegation uses the agent tool's existing access.
 
 Contract 3, the default for deep and full reports, uses three independent groups across seven perspectives, followed by audit and blind acceptance. Explicit [Contract 4](compatibility.md) uses two groups across all seven perspectives, risk-based audit and independent acceptance. Standard has one independent current-version check. Pure review uses one independent opinion. [Review contract](review-completion.md)
 
@@ -225,11 +225,10 @@ Use this only when choosing a separate command or endpoint to execute review. It
 | Backend | Configuration |
 | --- | --- |
 | `codex` | `RESEARCH_TOOLKIT_REVIEW_BACKEND=codex`; uses the installed, signed-in CLI. Optional `RESEARCH_TOOLKIT_REVIEW_MODEL`. |
-| `claude` | `RESEARCH_TOOLKIT_REVIEW_BACKEND=claude`; uses the installed CLI and its existing configuration. |
 | `generic` | Backend `generic`, `RESEARCH_TOOLKIT_REVIEW_BASE_URL` and `RESEARCH_TOOLKIT_REVIEW_MODEL`; an authentication environment variable only if the selected endpoint requires one. |
 | Trusted command | `RESEARCH_TOOLKIT_REVIEW_CONFIG` points to a JSON configuration with an argv list and `format: "json"`. |
 
-External review JSON configuration should name `backend` explicitly. Existing `command`, `format: "json"` and tool-specific formats remain recognized. A model-only entry now reports the required `reviewer.backend` field instead of selecting Codex implicitly. Native-agent execution needs no such configuration.
+External review JSON configuration should name `backend` explicitly. Use `command` with `format: "json"` or the built-in `codex-jsonl` format for Codex. A model-only entry now reports the required `reviewer.backend` field instead of selecting Codex implicitly. Native-agent execution needs no such configuration.
 
 Native-agent and configured execution fulfill the same current review responsibilities. A legacy self-review result remains historical evidence; it cannot replace a required independent review, audit or acceptance.
 
@@ -374,7 +373,7 @@ Full-report review retains the original requirement rows and binds their meaning
 <a id="agent-host-execution"></a>
 ### Agent execution adapter
 
-An Agent can execute selected analysis/writing units and independent assignments with `scripts/research_host.py`. Shared research logic uses a tool-independent session interface; Claude Code, OpenCode and Codex connect through their installed CLI/session protocols, using the agent tool's existing login and model configuration. Source collection and research planning use the existing agent tool tools. No separate API setup is needed.
+An Agent can execute selected analysis/writing units and independent assignments with `scripts/research_host.py`. OpenCode and Codex use their installed CLIs, existing login and model settings. Choose a supported model in the host before dispatch. The host supplies the tools for gathering sources and planning research. No separate API setup is needed.
 
 Native subagent tools can already run the same assignments and return results through CLI. Use that path when the agent tool is managing the workers directly. The execution adapter handles launch, continuation and original-result import when those operations are delegated to a local script. Use one execution path for a work unit, so the native dispatcher and the script do not start duplicate workers. Other agent tools use the shared native assignment and result contract; adding a CLI driver does not change the research workflow.
 
@@ -388,7 +387,7 @@ For an existing task with source `S1` already registered, a request file can reu
 ```
 
 ```bash
-python scripts/research_host.py --host claude --workspace <task-store> --task study --request work.json --language en
+python scripts/research_host.py --host opencode --workspace <task-store> --task study --request work.json --language en
 ```
 
 For a registered manuscript with a recorded producer, add `--complete` instead of the work-list request to run independent review and authorized revision through terminal delivery, or receive a specific blocker. The adapter limits simultaneous work and review turns to two by default. Use `--max-active` with a positive limit that fits the host. A successful run returns `status: "completed"` and `completed: true`.
@@ -403,9 +402,9 @@ The coordinator validates these records with the existing save logic and saves t
 
 Select work, dependencies and domain review for the actual question. `review` uses the existing arguments and responsibilities; full-report review still includes all required independent perspectives, audit and acceptance. The adapter submits a dependent writer only after its upstream is ready. It stores original responses, native session IDs, turn identifiers and raw execution events under `logs/host/`, then uses existing `save` and review-result validation. CLI turn identifiers identify one captured invocation; the native session ID comes from the agent tool. Saved input bindings come from the actual delivered packet.
 
-While the adapter is running, changed inputs return to the same producer. The Codex driver can steer an active turn. Claude Code and OpenCode CLI drivers resume the recorded session after the active invocation finishes: the first output retains its old inputs, then a continuation receives the current packet. A review revision uses `resume_host_task` from the existing assignment. New Claude Code/OpenCode IDs include their agent tool name, and old unqualified Codex IDs remain resumable. An ID from another agent tool is not silently reused or replaced. Re-running a request after interruption reuses saved outputs and owners. Execution failures and negative reviews retain their original results. With `--complete`, the adapter can send verified defects to the writer and review the revised draft before delivery.
+While the adapter is running, changed inputs return to the same producer. The Codex driver can steer an active turn. OpenCode resumes the recorded session after the active invocation finishes. The first output retains its old inputs, then a continuation receives the current packet. A review revision uses `resume_host_task` from the existing assignment. New OpenCode IDs include their agent tool name, and old unqualified Codex IDs remain resumable. An ID from another agent tool is not silently reused or replaced. Re-running a request after interruption reuses saved outputs and owners. Execution failures and negative reviews retain their original results. With `--complete`, the adapter can send verified defects to the writer and review the revised draft before delivery.
 
-The local CLI adapter waits up to 60 seconds for Claude Code or OpenCode to emit its session ID. After startup, research can continue for as long as the native turn remains active. If the host exits without a successful terminal result or loses its connection, inspect the retained protocol and any partial responses under `logs/host/`. `Ctrl+C` stops the local host processes and records active assignments as unfinished. Re-running the same request reuses completed work and continues the remaining assignments using their recorded owners.
+The local CLI adapter waits up to 60 seconds for OpenCode to emit its session ID. After startup, research can continue for as long as the native turn remains active. If the host exits without a successful terminal result or loses its connection, inspect the retained protocol and any partial responses under `logs/host/`. `Ctrl+C` stops the local host processes and records active assignments as unfinished. Re-running the same request reuses completed work and continues the remaining assignments using their recorded owners.
 
 When an ordinary work-list request returns, that batch has settled. Use the existing requirement records and `finish` for final delivery. With `--complete`, the adapter calls `finish` itself when the report passes its independent final check. The adapter uses the existing task directory and closes its own agent tool connection when it exits.
 
@@ -413,7 +412,7 @@ When an ordinary work-list request returns, that batch has settled. Use the exis
 
 `review_readiness.status=host_native` selects native independent agents; it does not detect whether the current conversation exposes those tools. Arrange the required independent work using the agent application’s available capabilities. `review_strength` names the required mode; `completed_slots` and actual results describe completed work.
 
-Claude Code and OpenCode use their configured tool permissions. Toolkit adds no separate filesystem sandbox or permission overrides.
+OpenCode uses its configured tool permissions. Toolkit adds no separate filesystem sandbox or permission overrides.
 
 For explicitly configured `generic` HTTP reviewers, `api_key_env` is an environment variable name, not a key value. `http_timeout_seconds` defaults to 1800 seconds of socket inactivity; it is configurable for the endpoint’s response behavior, not a research duration limit. `max_response_bytes` defaults to 16 MiB. Timeout and oversized-response errors retain the assignment without accepting a partial result. Old research-runtime timeout fields remain ignored.
 

@@ -15,12 +15,12 @@ import json
 from pathlib import Path, PurePosixPath
 import tempfile
 import zipfile
-from check_version import (CLAUDE_MARKET, CODEX_MARKET, MANIFESTS, PLUGIN_MANIFESTS,
+from check_version import (CODEX_MARKET, MANIFESTS, PLUGIN_MANIFESTS,
                            check as check_version, safe_repo_file, version_fields)
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT/"plugins/research-toolkit"
-RUNTIME = ["task_storage.py", "research_guidance.py", "check_delivery.py", "check_review_completion.py", "research_workflow.py", "research_records.py", "record_changes.py", "release_updates.py", "extract_source_text.py", "run_observation.py", "review_runner.py", "review_process.py", "task_lock.py", "task_context.py", "task_reading.py", "host_review.py", "codex_session.py", "agent_session.py", "cli_agent_session.py", "research_host.py"]
+RUNTIME = ["task_storage.py", "research_guidance.py", "check_delivery.py", "check_review_completion.py", "research_workflow.py", "research_records.py", "record_changes.py", "release_updates.py", "extract_source_text.py", "run_observation.py", "review_runner.py", "review_process.py", "service_policy.py", "task_lock.py", "task_context.py", "task_reading.py", "host_review.py", "codex_session.py", "agent_session.py", "cli_agent_session.py", "research_host.py"]
 RUNTIME += ["material_calculation.py", "calc_ledger.py", "review_opinion.py", "cli_spec.py"]
 RUNTIME += ["research_routes.py", "standard_review.py", "reasoning_guard.py", "review_concurrency.py"]
 RUNTIME += ["draft_prose.py", "anchor_diagnostics.py", "verify_draft.py", "section_graph.py", "review_layers.py"]
@@ -40,11 +40,11 @@ def validate_manifests(root: Path) -> None:
     """
     for name in ("plugin.json", "skills", ".agents/skills", ".cursor-plugin",
                  ".antigravity-plugin", "gemini-extension.json", ".codex-plugin",
-                 ".claude-plugin/plugin.json"):
+                 ".claude-plugin", "plugins/research-toolkit/.claude-plugin"):
         if (root / name).exists() or (root / name).is_symlink():
             raise ValueError(f"Unexpected root discovery entry: {name}")
     for path in root.rglob("marketplace.json"):
-        if path.relative_to(root).as_posix() not in (CODEX_MARKET, CLAUDE_MARKET):
+        if path.relative_to(root).as_posix() != CODEX_MARKET:
             raise ValueError(f"Unexpected marketplace: {path}")
 
     docs = {}
@@ -53,7 +53,7 @@ def validate_manifests(root: Path) -> None:
         for item in version_fields(name, doc):
             item.pop("version", None)
         docs[name] = doc
-    generic, codex, claude = (docs[name] for name in PLUGIN_MANIFESTS)
+    generic, codex = (docs[name] for name in PLUGIN_MANIFESTS)
     slug = "research-toolkit"
     owner = {"name": "rrrrrredy"}
     url = "https://github.com/rrrrrredy/research-toolkit"
@@ -71,13 +71,10 @@ def validate_manifests(root: Path) -> None:
     if generic != {**common, "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
                    "extensions": {"com.openai": {"interface": interface}}}:
         raise ValueError("Invalid shared plugin manifest or mismatched Codex interface")
-    if claude != common or codex != {**common, "skills": "./skills/", "interface": interface}:
+    if codex != {**common, "skills": "./skills/", "interface": interface}:
         raise ValueError("Plugin metadata or Skill path differs from the shared manifest")
 
     source = "./plugins/research-toolkit"
-    if docs[CLAUDE_MARKET] != {"name": slug, "owner": owner, "metadata": {"description": description},
-                              "plugins": [{"name": slug, "description": description, "source": source}]}:
-        raise ValueError("Invalid Claude Code marketplace entry or local source")
     if docs[CODEX_MARKET] != {
         "name": slug, "interface": {"displayName": interface["displayName"]},
         "plugins": [{"name": slug, "source": {"source": "local", "path": source},
@@ -233,7 +230,7 @@ def package(output: Path) -> Path:
         raise ValueError("Choose a package destination outside the plugin tree.")
 
     # Never sweep the checkout for extra files. Normalize checked text as in digest().
-    names = {*payload(), MANIFEST, "plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/plugin.json", "README.md", "README.zh-CN.md"}
+    names = {*payload(), MANIFEST, "plugin.json", ".codex-plugin/plugin.json", "README.md", "README.zh-CN.md"}
     files = {}
     for name in sorted(names):
         path = safe_repo_file(ROOT, (PLUGIN / name).relative_to(ROOT).as_posix())

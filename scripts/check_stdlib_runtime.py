@@ -21,6 +21,7 @@ urllib uuid zipfile
 """.split())
 FORBIDDEN = {"tomllib", "mcp", "usage_events", "usage_host", "install_usage", "research_mcp"}
 REMOVED = (
+    ".claude-plugin/marketplace.json", "CLAUDE.md", "agents/claude.md", "agents/claude-code.md",
     "requirements-mcp.txt", ".mcp.json", "mcp.json", "examples/mcp", "hooks",
     "scripts/research_mcp.py", "scripts/check_mcp_contract.py", "scripts/check_usage_sharing.py",
     "scripts/usage_events.py", "scripts/usage_host.py", "scripts/install_usage.py",
@@ -54,10 +55,6 @@ def check_tree(root):
             if not any(isinstance(k, ast.Constant) and k.value == "delivery_observation"
                        for d in ast.walk(tree) if isinstance(d, ast.Dict) for k in d.keys):
                 raise ValueError(f"{path}: missing delivery observation")
-        if path.stem == "review_runner":
-            if not any(isinstance(k, ast.Constant) and k.value == "--strict-mcp-config"
-                       for seq in ast.walk(tree) if isinstance(seq, ast.List) for k in seq.elts):
-                raise ValueError(f"{path}: missing Claude process isolation")
     for path in [*(root / name for name in REMOVED), *(root / "docs").glob("usage-data*.md")]:
         if path.exists() or path.is_symlink():
             raise ValueError(f"Retired path remains: {path}")
@@ -132,7 +129,7 @@ def check_python_guard():
 def main():
     check_python_guard()
     counts = [check_tree(root) for root in (ROOT, PLUGIN)]
-    for name in ("plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/plugin.json"):
+    for name in ("plugin.json", ".codex-plugin/plugin.json"):
         json.loads((PLUGIN / name).read_bytes(), object_hook=check_keys)
     with tempfile.TemporaryDirectory() as tmp:
         isolated(ROOT, tmp)
@@ -146,7 +143,7 @@ def main():
         if guide.get("stage") != "brief" or not guide.get("guidance") or reviewer.get("status") != "host_native":
             raise ValueError("Unexpected isolated CLI response")
     print(f"PASS: Python 3.10 syntax and stdlib imports ({counts[0]} repository, {counts[1]} plugin).")
-    print("PASS: retired paths and manifest keys absent. Local evidence and Claude isolation retained.")
+    print("PASS: retired paths and manifest keys absent. Local delivery observations retained.")
     print("PASS: independent review imports and facade identity in both isolated trees.")
     print("PASS: isolated plugin CLI (-I -B -S): guide --stage brief, check-reviewer.")
 

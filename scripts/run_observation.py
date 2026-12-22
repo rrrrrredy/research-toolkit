@@ -30,7 +30,7 @@ def capture_usage(capture):
         elif capture.get("format") == "codex-jsonl":
             raw = [e.get("usage", {}) for line in capture.get("stdout", "").split("\n") if line.strip()
                    for e in [json.loads(line)] if e.get("type") == "turn.completed"]
-        elif capture.get("format") in {"json", "claude-json"}:
+        elif capture.get("format") == "json":
             raw = [json.loads(capture["stdout"]).get("usage", {})]
     except (ValueError, KeyError, TypeError, AttributeError):
         return None
@@ -45,15 +45,6 @@ def capture_usage(capture):
         if cached is None and isinstance(details, dict):
             cached = details.get("cached_tokens")
         values["cached_input_tokens"] = cached
-        # Claude reports cache reads/writes separately from its input_tokens.
-        if capture.get("format") == "claude-json":
-            read, write = usage.get("cache_read_input_tokens"), usage.get("cache_creation_input_tokens")
-            if all(type(v) is int and v >= 0 for v in (values["input_tokens"], read, write)):
-                values["input_tokens"] += read + write
-                values["cached_input_tokens"] = read
-                values["cache_write_input_tokens"] = write
-            else:
-                values.pop("input_tokens")  # Do not report a partial total as complete.
         for key, value in values.items():
             if type(value) is int and value >= 0:
                 totals[key] = totals.get(key, 0) + value

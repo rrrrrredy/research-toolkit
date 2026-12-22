@@ -19,10 +19,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = "plugins/research-toolkit"
 PLUGIN_MANIFESTS = tuple(f"{PLUGIN}/{name}" for name in
-                         ("plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/plugin.json"))
-CLAUDE_MARKET = ".claude-plugin/marketplace.json"
+                         ("plugin.json", ".codex-plugin/plugin.json"))
 CODEX_MARKET = ".agents/plugins/marketplace.json"
-MANIFESTS = (*PLUGIN_MANIFESTS, CLAUDE_MARKET, CODEX_MARKET)
+MANIFESTS = (*PLUGIN_MANIFESTS, CODEX_MARKET)
 
 
 def safe_repo_file(root: Path, relative: str) -> Path:
@@ -47,12 +46,6 @@ def version_fields(name, manifest):
         raise ValueError(f"{name}: expected a JSON object")
     if name == CODEX_MARKET:
         return ()
-    if name == CLAUDE_MARKET:
-        entries = manifest.get("plugins")
-        if (not isinstance(manifest.get("metadata"), dict) or not isinstance(entries, list)
-                or len(entries) != 1 or not isinstance(entries[0], dict)):
-            raise ValueError(f"{name}: expected metadata and exactly one plugin")
-        return manifest["metadata"], entries[0]
     return (manifest,)
 
 
@@ -164,7 +157,7 @@ def self_test() -> None:
             shutil.copyfile(ROOT / name, dest)
         shutil.copytree(ROOT / "docs/releases", trial / "docs/releases")
         assert not check(trial)
-        for name in (*PLUGIN_MANIFESTS, CLAUDE_MARKET):
+        for name in PLUGIN_MANIFESTS:
             path = trial / name
             value = json.loads(path.read_bytes())
             for field in version_fields(name, value):
@@ -179,8 +172,9 @@ def self_test() -> None:
         (trial / "CHANGELOG.md").write_text("# Missing current entry\n", encoding="utf-8")
         assert check(trial, write=True), "Writing mirrors must not invent a changelog"
         assert before == [(trial / name).read_bytes() for name in MANIFESTS]
-        (trial / "CHANGELOG.md").write_text("## v4.0.0-dev\n", encoding="utf-8")
-        (trial / "VERSION").write_text("4.0.0-dev\n", encoding="utf-8")
+        major = (ROOT / "VERSION").read_text().split(".")[0]
+        (trial / "CHANGELOG.md").write_text(f"## v{major}.0.0-dev\n", encoding="utf-8")
+        (trial / "VERSION").write_text(f"{major}.0.0-dev\n", encoding="utf-8")
         assert not check(trial, write=True) and not check(trial)
         assert check(trial, release=True)
         policy_path = trial / "release/upgrade-support.json"

@@ -2,6 +2,11 @@
 
 Releases are grouped by tag. A -dev heading describes unpublished work.
 
+## v5.0.0 — 2026-12-22
+
+- Remove the Claude Code marketplace, plugin manifest, host driver and review backend. Stop recognized Anthropic service calls before dispatch, including explicitly named models on third-party gateways.
+- Keep the MIT license and historical research records. Read the [upgrade instructions and scope](docs/releases/v5.0.0.md) before switching hosts.
+
 ## v4.7.1 — 2026-12-18
 
 - Keep HTML source notes out of tables and reject calculations that mix incompatible units or treat identifiers as amounts. Serialize concurrent updates to the calculation ledger.

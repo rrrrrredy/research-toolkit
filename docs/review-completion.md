@@ -14,7 +14,7 @@ Read the whole current manuscript and the revision original. Reopen the decisive
 
 The following full review, audit and acceptance sequence applies to deep and existing full-workflow reports.
 
-The agent tool runs the agents. Toolkit prepares their inputs, preserves outputs and reports which work remains. Codex/Claude Code subagents use the agent tool's existing access; no separate API setup is required.
+The agent tool runs the agents. Toolkit prepares their inputs, preserves outputs and reports which work remains. Codex subagents use the agent tool's existing access; no separate API setup is required.
 
 | Assignment | Independent responsibility |
 | --- | --- |

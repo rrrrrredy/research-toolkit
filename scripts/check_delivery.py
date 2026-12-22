@@ -21,6 +21,8 @@ from typing import Any
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from service_policy import guard_cli
+    guard_cli()
 
 from check_review_completion import content_review_rows, inspect_review_completion
 
@@ -28,7 +30,7 @@ try:
     import task_snapshot
     from task_snapshot import exists, is_file, open_binary
 except ModuleNotFoundError as exc:
-    # The standalone offline checker is also distributed as a two-script pair.
+    # The standalone offline checker is also distributed with only the review checker and service policy.
     if exc.name != "task_snapshot":
         raise
     task_snapshot = None

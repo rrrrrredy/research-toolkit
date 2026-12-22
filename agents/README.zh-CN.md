@@ -2,6 +2,10 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
+> 很抱歉，我们目前暂不向Anthropic及其直接或间接控股的海外子公司提供服务。
+>
+> 本项目不支持 Claude、Claude Code 及其他 Anthropic 产品和服务，包括通过第三方平台接入的 Claude 模型。
+
 ## 直接读取使用
 
 把 [SKILL.md](../SKILL.md) 和需要的 `references/` 文件交给 Agent，或让它读取仓库。可按[快速开始](../README.zh-CN.md#使用)选择入口，也可以只请它审阅现稿。[从零研究与修订](../docs/conduct-research.md)
@@ -16,7 +20,7 @@
 
 ## 安装后重复使用
 
-每个宿主只启用一种安装方式。[Codex](codex.md) 和 [Claude Code](claude-code.md) 可从市场安装插件，两款 CLI 都用本地仓库完成了安装与卸载实测。[Antigravity](antigravity.md) 使用完整 ZIP，已验证目录结构与本地命令，未测试桌面端加载。其他客户端可选项目级 Skill、文件或 CLI。
+每个宿主只启用一种安装方式。[Codex](codex.md) 可从市场安装插件，已用本地仓库实测 CLI 的安装与卸载。[Antigravity](antigravity.md) 使用完整 ZIP，已验证目录结构与本地命令，未测试桌面端加载。其他客户端可选项目级 Skill、文件或 CLI。
 
 使用[固定版本的精简包](../docs/installation-versioning.md#install-a-version-pinned-skill)或当前源码。支持本地 Skill 的工具共用以下安装方法，目录与激活方式见各工具指南。
 
@@ -33,7 +37,6 @@
 | --- | --- | --- |
 | Cursor | 项目级原生 Skill | [安装与开始](cursor.md) |
 | Codex CLI / IDE | 市场插件或项目级 Skill | [安装与开始](codex.md) |
-| Claude Code | 市场插件或项目级 Skill | [安装与开始](claude-code.md) |
 | OpenCode | 项目级原生 Skill，需允许技能调用 | [安装与开始](opencode.md) |
 | Kimi Code CLI | 项目级原生 Skill | [安装与开始](kimi-code.md) |
 | Antigravity | 插件 ZIP 或项目级 Skill | [安装与开始](antigravity.md) |
@@ -59,7 +62,6 @@
 | --- | --- | --- | --- | --- | --- |
 | Cursor | 已发布 | — | — | — | [记录](../agents/cursor.md) |
 | Codex CLI / IDE | 已发布 | CLI 生命周期已验证 | 有运行记录 | codex | [记录](../agents/codex.md) |
-| Claude Code | 已发布 | CLI 生命周期已验证 | 有接入说明 | claude | [记录](../agents/claude-code.md) |
 | OpenCode | 已发布 | — | 有接入说明 | opencode | [记录](../scripts/cli_agent_session.py) |
 | Kimi Code CLI | 已发布 | — | — | — | [记录](../agents/kimi-code.md) |
 | Antigravity | 已发布 | ZIP 结构已验证 | — | — | [记录](../agents/antigravity.md) |
@@ -76,4 +78,4 @@
 | DeepSeek Harness（可选） | 已发布 | — | 有接入说明 | — | [记录](../agents/deepseek-harness.md) |
 <!-- hosts:end -->
 
-未列出的工具可按其官方 Skill 说明接入，或直接提供材料。[安装与更新](../docs/installation-versioning.md) · [本地工具与派工](../docs/usage-modes.zh-CN.md#agent-host-execution) · [评测依据](https://github.com/rrrrrredy/research-toolkit-evals)
+支持范围内未列出的工具可按其官方 Skill 说明接入，或直接提供材料。[安装与更新](../docs/installation-versioning.md) · [本地工具与派工](../docs/usage-modes.zh-CN.md#agent-host-execution) · [评测依据](https://github.com/rrrrrredy/research-toolkit-evals)

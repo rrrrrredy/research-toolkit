@@ -18,6 +18,7 @@ import shlex
 from functools import wraps
 
 import cli_spec
+from service_policy import check_host
 from delivery_overlay import delivery_target, json_bytes, original_hashes, overlay_context, text_bytes
 from draft_prose import PRIVATE_CITATION, prose_lines, repeated_paragraphs, without_inline_code
 from task_lock import task_lock
@@ -507,11 +508,14 @@ def review(workspace: Path, task: str, evidence_paths: list[str], artifact=None,
         raise ValueError("Author self-review cannot complete independent review. Use the agent tool's separate agents and submit host_result.")
     if reviewer not in {None, "independent", "external"}:
         raise ValueError("reviewer must be independent or external; omit it for native agents.")
+    check_host()
+    native = config is None and not backend_configured() and reviewer != "external"
+    if not native:
+        trusted = validate_review_config(config) if config is not None else load_review_config()
     with task_lock(root):
         progress = load(root, "state/progress.json")
         if artifact is None:
             artifact = bound_artifact(progress)
-        native = config is None and not backend_configured() and reviewer != "external"
         if host_results is not None:
             if host_result is not None:
                 raise ValueError("Use host_result for one reply or host_results for a list, never both.")
@@ -530,7 +534,6 @@ def review(workspace: Path, task: str, evidence_paths: list[str], artifact=None,
         if native:
             return host_review.review(sys_module(), root, progress, evidence_paths, artifact, purpose,
                 revision, include_assignment, host_result, scope, perspectives, domains, audit)
-        trusted = validate_review_config(config) if config is not None else load_review_config()
     return host_review.run_configured(sys_module(), root, progress, evidence_paths, artifact, purpose,
         revision, include_assignment, host_result, scope, perspectives, domains, trusted, runner, audit,
         access=lambda: task_lock(root), budget=budget)
@@ -795,7 +798,7 @@ def workspace_default() -> Path:
     configured = os.environ.get("RESEARCH_TOOLKIT_WORKSPACE")
     if configured:
         return Path(configured)
-    plugin_data = os.environ.get("PLUGIN_DATA") or os.environ.get("CLAUDE_PLUGIN_DATA")
+    plugin_data = os.environ.get("PLUGIN_DATA")
     return (Path(plugin_data) if plugin_data else Path.home()/".research-toolkit")/"tasks"
 
 
@@ -978,6 +981,13 @@ def main():
     parser.add_argument("--stream", action="store_true",
                         help="Submit successive native review batches as JSON lines on stdin.")
     args = parser.parse_args()
+    try:
+        check_host()
+        if args.action in ("start", "review") and backend_configured():
+            load_review_config()
+    except (ValueError, OSError) as exc:
+        print(_display({"ok": False, "error": str(exc)}, args.pretty))
+        return 1
     if args.details and (args.action not in ("review", "finish") or args.summary or args.stream or args.scaffold_audit):
         parser.error("use review --details or finish --details without --summary, --stream or --scaffold-audit")
     if (args.check_draft or args.enforce_draft) and args.action != "save":

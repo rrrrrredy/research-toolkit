@@ -8,7 +8,7 @@ Use one repository and one normative SKILL. A release, an installed copy, a loca
 
 ## Choose one installation per host
 
-[Codex](../agents/codex.md) and [Claude Code](../agents/claude-code.md) can install from a marketplace. Register the repository root, which contains both market listings. Each points to `./plugins/research-toolkit`. The CLI checks used a local checkout. To reproduce a specific release, use a checkout of that tag.
+For [Codex](../agents/codex.md), register the repository root as a marketplace. Its listing points to `./plugins/research-toolkit`. The CLI checks used a local checkout. To reproduce a specific release, use a checkout of that tag.
 
 [Antigravity](../agents/antigravity.md) takes the entire directory from the verified ZIP, including hidden files. Its desktop UI was not tested. The ZIP contains no marketplace. Its `skills/research-toolkit/SKILL.md` loads `../../SKILL.md` inside the plugin. Keep the directory intact for plugin use. Skip the standalone Skill installation below if you already enabled a plugin.
 
@@ -56,9 +56,9 @@ From a trusted clone containing the intended release commit:
 python scripts/check_installation.py /path/to/installed/research-toolkit --reference <full-commit-sha>
 ```
 
-The command is read-only. It compares SKILL.md, all reference Markdown, the delivery and review-completion checkers, and their record guides against actual Git object contents, normalizing only text newlines. It does not trust an installed Git HEAD, README version or INSTALLATION.json as proof of content identity. It does not fetch, install, write a manifest or overwrite files.
+The command is read-only. It compares SKILL.md, all reference Markdown, the service policy, the delivery and review-completion checkers and their record guides against actual Git object contents, normalizing only text newlines. It does not trust an installed Git HEAD, README version or INSTALLATION.json as proof of content identity. It does not fetch, install, write a manifest or overwrite files.
 
-The delivery checker imports `scripts/check_review_completion.py`; keep both scripts when copying a partial installation. The record guides are `docs/review-completion.md` and `docs/delivery-verification.md`. Historical references are compared with the files actually present in those commits.
+Keep `scripts/check_delivery.py`, `scripts/check_review_completion.py` and `scripts/service_policy.py` together when copying the v5 delivery checker. The record guides are `docs/review-completion.md` and `docs/delivery-verification.md`. Historical references are compared with the files actually present in those commits.
 
 Exit 0 means the selected payload matches; 1 means a modified/missing/unreadable file; 2 means the reference could not be read. A difference is not itself a diagnosis that the variant is broken. Read the differing files before choosing what to retain. The command intentionally does not inspect other local files or prove which copy the runtime actually loaded.
 
@@ -83,7 +83,7 @@ Do not create a second maintained Skill repository merely for another language o
 
 ## Package version and release
 
-Choose the release number using the [compatibility policy](compatibility.md). The root `VERSION` supplies the package, all three plugin manifests and both Claude marketplace version fields. The Codex marketplace references the plugin by local path and has no version field. Add the current entry to `CHANGELOG.md` and write `docs/releases/v<version>.md`. Keep historical entries intact.
+Choose the release number using the [compatibility policy](compatibility.md). The root `VERSION` supplies the package and the shared and Codex plugin manifests. The Codex marketplace references the plugin by local path and has no version field. Add the current entry to `CHANGELOG.md` and write `docs/releases/v<version>.md`. Keep historical entries intact.
 
 ### Prepare the candidate
 

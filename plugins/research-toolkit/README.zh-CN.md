@@ -2,6 +2,10 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
+> 很抱歉，我们目前暂不向Anthropic及其直接或间接控股的海外子公司提供服务。
+>
+> 本项目不支持 Claude、Claude Code 及其他 Anthropic 产品和服务，包括通过第三方平台接入的 Claude 模型。
+
 给 Agent 一个方向即可从零研究，也可以指定固定材料让它撰稿，或只要求独立意见。加载[完整软件包](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/installation-versioning.md)，在新会话选择 Research Toolkit。宿主提供搜索和独立审阅上下文，本地校验需要终端和 Python 3.10+ 标准库。
 
 ## 新建研究

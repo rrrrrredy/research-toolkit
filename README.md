@@ -2,6 +2,10 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [MIT](LICENSE)
 
+> We regret to inform you that we do not currently provide services to Anthropic or any overseas subsidiary in which Anthropic directly or indirectly holds a controlling interest.
+>
+> This project does not support Claude, Claude Code, or any other Anthropic products or services, including Claude models accessed through third-party platforms.
+
 **Start with just a topic.** Your AI agent finds primary sources, checks claims and figures, and obtains independent review. The report shows where each key finding came from and where the evidence runs out.
 
 <a id="usage"></a>

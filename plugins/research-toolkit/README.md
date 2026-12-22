@@ -2,6 +2,10 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
+> We regret to inform you that we do not currently provide services to Anthropic or any overseas subsidiary in which Anthropic directly or indirectly holds a controlling interest.
+>
+> This project does not support Claude, Claude Code, or any other Anthropic products or services, including Claude models accessed through third-party platforms.
+
 Give your agent a topic. It can research from scratch, write from authorized materials or independently review a manuscript. Load the [complete package](https://github.com/rrrrrredy/research-toolkit/blob/main/docs/installation-versioning.md) and select Research Toolkit in a new session. The host supplies search and separate reviewer contexts. Local checks need a terminal and Python 3.10+ with the standard library.
 
 ## Start a study

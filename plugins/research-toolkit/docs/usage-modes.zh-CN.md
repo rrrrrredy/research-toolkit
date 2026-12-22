@@ -204,7 +204,7 @@ HTML、纯文本和 Markdown 可以将日期独占一行，下一非空行写版
 
 ### 使用原生子 Agent 审阅
 
-直接使用 Codex、Claude Code 等 Agent 工具的子 Agent 能力。`review` 准备任务并绑定完整需求、报告和原始证据。按当前可用名额分批完成独立审阅、审计与就绪判断。作者和统稿 Agent 不承担这些独立任务。原生委派沿用 Agent 工具已有访问权限。
+直接使用 Codex 等受支持的 Agent 工具的子 Agent 能力。`review` 准备任务并绑定完整需求、报告和原始证据。按当前可用名额分批完成独立审阅、审计与就绪判断。作者和统稿 Agent 不承担这些独立任务。原生委派沿用 Agent 工具已有访问权限。
 
 深度档和完整流程默认采用契约 3，三组覆盖七项视角，随后独立审计及验收。显式选择[契约 4](compatibility.zh-CN.md)时，两组覆盖同样七个视角，按风险升级审计，独立验收不变。常规档做一次当前版本的独立核查，纯审交付一份独立意见。[审阅契约](review-completion.zh-CN.md)
 
@@ -227,11 +227,10 @@ CLI 可用 `review --summary`，查看进度数量和下一步。`submission_rec
 | 后端 | 配置 |
 | --- | --- |
 | `codex` | `RESEARCH_TOOLKIT_REVIEW_BACKEND=codex`，使用已安装、已登录的 CLI；可选 `RESEARCH_TOOLKIT_REVIEW_MODEL`。 |
-| `claude` | `RESEARCH_TOOLKIT_REVIEW_BACKEND=claude`，使用已安装 CLI 及其现有配置。 |
 | `generic` | 后端 `generic`、`RESEARCH_TOOLKIT_REVIEW_BASE_URL`、`RESEARCH_TOOLKIT_REVIEW_MODEL`；所选端点需要认证时才使用认证环境变量。 |
 | 可信命令 | `RESEARCH_TOOLKIT_REVIEW_CONFIG` 指向含 argv 列表及 `format: "json"` 的 JSON 配置。 |
 
-外部评审 JSON 配置应显式填写 `backend`。已有 `command`、`format: "json"` 或 Agent 工具专属格式仍按原方式识别；只有模型名称而未写后端的配置会指出 `reviewer.backend` 的正确写法，不再默认为 Codex。Agent 工具原生路径无需此配置。
+外部评审 JSON 配置应显式填写 `backend`。自定义命令使用 `command` 和 `format: "json"`，Codex 使用内置的 `codex-jsonl` 格式。仅提供模型名称时会提示补充 `reviewer.backend`。Agent 工具原生路径无需此配置。
 
 Agent 工具原生与自配执行方式履行相同的当前审阅职责。旧自评结果保留其历史含义，不能替代独立审阅、审计或验收。
 
@@ -376,7 +375,7 @@ Agent 工具继续返回的审阅、审计或验收任务。摘要用于定位�
 <a id="agent-host-execution"></a>
 ### Agent 执行适配器
 
-Agent 可以通过 `scripts/research_host.py` 执行选定的分析／写作单元与独立审阅任务。共享研究逻辑使用通用会话接口，Claude Code、OpenCode 和 Codex 分别通过自身已安装的 CLI／会话协议接入，沿用 Agent 工具已有的登录和模型配置。来源收集和研究规划使用 Agent 工具已有能力，无需另配 API。
+Agent 可以通过 `scripts/research_host.py` 执行选定的分析／写作单元与独立审阅任务。OpenCode 和 Codex 通过已安装的 CLI 接入，沿用宿主的登录和模型配置。派工前请在宿主中选择受支持的模型。来源收集和研究规划使用 Agent 工具已有能力，无需另配 API。
 
 Agent 工具的原生子 Agent 已能执行同一份任务，并通过 CLI 回传结果；Agent 工具直接管理工作者时，沿用这条路径。需要交由本地脚本执行时，Agent 执行适配器负责启动、续接和原始结果回存。同一研究单元采用一种执行路径，避免 Agent 工具调度和脚本重复派工。其他 Agent 工具也使用共同的原生任务与结果契约；新增 CLI 接入不改变研究流程。
 
@@ -390,7 +389,7 @@ Agent 工具的原生子 Agent 已能执行同一份任务，并通过 CLI 回�
 ```
 
 ```bash
-python scripts/research_host.py --host claude --workspace <task-store> --task study --request work.json --language zh
+python scripts/research_host.py --host opencode --workspace <task-store> --task study --request work.json --language zh
 ```
 
 已经登记主稿和实际生产者时，可用 `--complete` 替代工作列表请求，让独立审阅和获授权的修订推进到交付完成，或返回具体阻塞。适配器默认同时运行两个工作或审阅轮次。用 `--max-active` 指定宿主能容纳的正整数。成功时返回 `status: "completed"` 和 `completed: true`。
@@ -405,9 +404,9 @@ python scripts/research_host.py --host claude --workspace <task-store> --task st
 
 工作、依赖和领域专审按实际问题选择。`review` 使用现有参数与职责，全稿仍包含所有必要的独立视角、审计和验收。适配器在上游真实就绪后才派发依赖它的写作者；在 `logs/host/` 保留原始回复、实际会话标识、轮次标识和原始执行事件，再调用已有 `save` 与评审结果校验。CLI 轮次标识对应一次被记录的调用，原生会话标识来自 Agent 工具返回。保存的材料绑定来自实际送达的输入包。
 
-适配器运行期间，工作输入变化会回到同一生产者。Codex 接入可向执行中的轮次追加消息；Claude Code 与 OpenCode CLI 接入则在当前调用结束后续接原会话：首份结果保留旧输入绑定，后续调用接收当前输入包。审阅修订使用已有任务返回的 `resume_host_task`。新保存的 Claude Code／OpenCode 标识带 Agent 工具名称，旧的无前缀 Codex 标识仍可续接；不同 Agent 工具的标识不会被悄悄混用或替换。中断后再次执行请求会复用已保存的成果与负责人。执行失败和负面审阅均保留原始结果。使用 `--complete` 时，适配器可将确认的缺陷交给写作者修复，复查新稿后再交付。
+适配器运行期间，工作输入变化会回到同一生产者。Codex 接入可向执行中的轮次追加消息。OpenCode CLI 在当前调用结束后续接原会话，首份结果保留旧输入绑定，后续调用接收当前输入包。审阅修订使用已有任务返回的 `resume_host_task`。新保存的 OpenCode 标识带 Agent 工具名称，旧的无前缀 Codex 标识仍可续接；不同 Agent 工具的标识不会被悄悄混用或替换。中断后再次执行请求会复用已保存的成果与负责人。执行失败和负面审阅均保留原始结果。使用 `--complete` 时，适配器可将确认的缺陷交给写作者修复，复查新稿后再交付。
 
-本地 CLI 适配器最多等待 60 秒接收 Claude Code 或 OpenCode 的会话 ID。原生轮次启动后，研究可以在该轮次持续运行。如果宿主退出时缺少成功结束事件，或连接中断，请检查 `logs/host/` 下保留的协议和部分回复。按 `Ctrl+C` 停止本地宿主进程，并将运行中的任务记为未完成。再次执行同一请求会复用已完成的成果，按已记录的负责人接续其他任务。
+本地 CLI 适配器最多等待 60 秒接收 OpenCode 的会话 ID。原生轮次启动后，研究可以在该轮次持续运行。如果宿主退出时缺少成功结束事件，或连接中断，请检查 `logs/host/` 下保留的协议和部分回复。按 `Ctrl+C` 停止本地宿主进程，并将运行中的任务记为未完成。再次执行同一请求会复用已完成的成果，按已记录的负责人接续其他任务。
 
 普通工作清单请求结束表示该批工作已有结果。最终交付使用已有要求记录与 `finish`。使用 `--complete` 时，报告通过独立最终复查后，适配器会自行调用 `finish`。适配器使用已有任务目录，进程退出时关闭自己启动的 Agent 工具连接。
 
@@ -415,7 +414,7 @@ python scripts/research_host.py --host claude --workspace <task-store> --task st
 
 `review_readiness.status=host_native` 选择原生独立 Agent 执行方式，不代表已检测当前会话具有这些工具。按 Agent 产品实际提供的能力安排独立工作。`review_strength` 表示要求的审阅方式，`completed_slots` 与实际结果表示已经完成的工作。
 
-Claude Code 与 OpenCode 使用各自配置的工具权限。Toolkit 不另设文件沙箱，也不添加绕过权限的参数。
+OpenCode 使用宿主配置的工具权限。Toolkit 不另设文件沙箱，也不添加绕过权限的参数。
 
 明确配置的 `generic` HTTP 审阅后端中，`api_key_env` 填环境变量名，不填密钥。`http_timeout_seconds` 默认为 1800 秒的套接字无响应时间，可按端点响应方式配置，不限制研究总时长。`max_response_bytes` 默认为 16 MiB。超时或响应超限会保留任务并报出传输错误，不接受半截结果；旧的研究运行时限字段仍不启用。
 

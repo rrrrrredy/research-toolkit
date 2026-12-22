@@ -33,7 +33,7 @@ Choose the [entry](https://github.com/rrrrrredy/research-toolkit/blob/main/READM
 - **Plugin:** install the [package](usage-modes.md#install-the-plugin), reopen the session and select Toolkit. The package includes the Skill and CLI.
 - **CLI:** use Python 3.10+ and `scripts/research_workflow.py` with the standard library.
 
-Codex, Claude Code and other capable agent tools run their own research and review agents. No separate API setup is needed for these native tasks. The same model can serve different independent contexts. [Agent tool setup](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.md) explains installation; [review completion](review-completion.md) explains native assignments and retained responses.
+Codex and other supported agent tools run their own research and review agents. No separate API setup is needed for these native tasks. The same model can serve different independent contexts. [Agent tool setup](https://github.com/rrrrrredy/research-toolkit/blob/main/agents/README.md) explains installation; [review completion](review-completion.md) explains native assignments and retained responses.
 
 ### Research from scratch
 
